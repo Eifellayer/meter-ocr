@@ -35,7 +35,7 @@ from checks import (
     compare_sample, crop_register, lighting_ocr_profiles, read_register, read_with_retries, record_sample,
     anchored_leading_digits, anchored_hidden_digits, within_anchor_bounds, anchor_bounds,
     learned_flow_limit, slow_roller_digit, hidden_roller_flow, hidden_roller_interval, hidden_fill_reachable, hidden_fill_with_turning_roller,
-                    estimated_hidden_digits, HIDDEN_ESTIMATE_AFTER, HIDDEN_ESTIMATE_NOTICE,
+                    estimated_hidden_digits, shadow_decimal_estimate, HIDDEN_ESTIMATE_AFTER, HIDDEN_ESTIMATE_NOTICE,
                     only_known_hidden_unclear, HIDDEN_FILLED_NOTICE, HIDDEN_FILLED_TURNING_NOTICE,
     automatic_interval_minutes, defer_duplicate_cycle,
     LAST_DIGIT_NOTICE, LAST_DIGIT_PASS, LAST_DIGIT_RETRIES, SUCCESSFUL_CHECKS,
@@ -1869,10 +1869,23 @@ def main():
                                  "reflection_estimate_enabled": True}, request_check=False)
                 # Saving the reading must not look like a changed configuration to the running setup.
                 calibration_configuration = calibration_configuration_now()
-                glare_confirmed["id"] = verification_id
+                rules_now = get_auto_rules()
+                calibration.known_reading = manual_reading_anchor(rules_now, zone)
+                calibration.known_flow = rules_now.get("max_flow_lph") or 0
                 calibration_next = time.monotonic()
                 wake_worker.set()
-                debug_log.record(kind="setup_glare_confirmed", positions=prompt["positions"])
+                # 0.5.19: without a comparison sensor the visible whole digits were checked against
+                # nothing. If they contradict the entered reading, the frame is not taken; the setup
+                # keeps looking and asks again for a frame that fits.
+                if calibration.visible_fits_known_reading(prompt.get("visible", ""), rules_now["integer_digits"],
+                                                         time.time()):
+                    glare_confirmed["id"] = verification_id
+                    debug_log.record(kind="setup_glare_confirmed", positions=prompt["positions"])
+                else:
+                    calibration.drop_glare()
+                    calibration.glare_mismatch = True
+                    debug_log.record(kind="setup_glare_mismatch", positions=prompt["positions"],
+                                     visible=prompt.get("visible", ""))
             elif action == "skip-verification":
                 current_id = calibration.skippable_verification_id() if calibration else None
                 if (not current_id or verification_id != current_id
@@ -1924,6 +1937,11 @@ def main():
                 # 0.5.14 (B2): a digit marked as hidden by hand is known to
                 # the setup from the first picture; before, only reflections it detected itself counted.
                 calibration.marked_positions = tuple(hidden_reflection_slots(rules, source))
+                # 0.5.19: a recently entered reading checks the whole digits of a frame with a hidden digit.
+                entered = manual_reading_anchor(rules, zone)
+                if entered is not None and 0 <= time.time() - entered["time"] <= 24 * 60 * 60:
+                    calibration.known_reading = entered
+                    calibration.known_flow = rules.get("max_flow_lph") or 0
                 calibration_preview.clear()
                 calibration_images.clear()
                 calibration_configuration = configuration
@@ -2634,7 +2652,7 @@ def main():
         request_id = manual_options["request_id"] if manual else None
         if manual:
             update_progress(request_id, "running", "Lade Zählerbild und Referenzdaten …")
-        # a fine search that finds nothing for hours gives up instead of
+        # A fine search that finds nothing for hours gives up instead of
         # running forever. A running background search for the last roller ends here.
         if (not manual and calibration is not None and calibration.background
                 and calibration.purpose != "relocate" and calibration.state in ("waiting", "testing")):
@@ -2774,7 +2792,7 @@ def main():
                     print(f"Prüfstatus konnte nicht übertragen werden: {error}")
                 check_reminder(reminder, history, now, review_after)
             waiting = next((job for job in idle_state["jobs"] if job), None)
-            # the background search for the last roller must not block the
+            # The background search for the last roller must not block the
             # waiting-time work (shadow experiments, re-reads). Only a real setup does.
             if waiting is not None and (calibration is None or calibration.background
                                         or calibration.state not in ("waiting", "testing")):
@@ -3636,7 +3654,7 @@ def main():
                                 )
                                 partly_filled = None
                                 if not anchored:
-                                    # 0.5.11 (seen live 22.11., 13:28: "10511.?3?"): while gas flows the last
+                                    # 0.5.11 (seen live: "10511.?3?"): while gas flows the last
                                     # roller is turning as well. Fill the hidden digit with fewer compared
                                     # decimals and leave the turning roller open; the check is then
                                     # confirmed one decimal coarser like any check with a turning roller.
@@ -3725,6 +3743,19 @@ def main():
                                           f"(≤ {flow_limit} l/h) ergänzt: {ocr} -> {value}")
                                     ocr, ocr_confirmed, ocr_readings = value, True, slow_readings
                                     ocr_method = "slow_roller"
+                            # 0.5.19, shadow mode only: how well unclear decimals could be estimated from
+                            # the last confirmed reading and the flow. Nothing is changed or published.
+                            if not ocr_confirmed and not hidden_slots:
+                                counted_now = history.get("consumption") or {}
+                                if (type(counted_now.get("reading_litres")) is int
+                                        and type(counted_now.get("timestamp")) in (int, float)):
+                                    shadow = shadow_decimal_estimate(
+                                        ocr_readings, {"value": counted_now["reading_litres"],
+                                                       "time": counted_now["timestamp"]},
+                                        read_state["captured"], comparison_decimals, integer_digits,
+                                        hidden_roller_flow(history, active_rules["max_flow_lph"]))
+                                    if shadow:
+                                        debug_log.record(kind="shadow_decimal_estimate", read=ocr, **shadow)
                         register = read_state["register"]
                         integer_width = read_state["integer_width"]
                         whole_boxes = read_state["whole_boxes"]

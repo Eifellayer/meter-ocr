@@ -3015,6 +3015,22 @@ function renderGlareConfirm(status, active, background) {{
     const out = box.querySelector('.glare-confirm-text');
     if (out.textContent !== text) out.textContent = text;
   }}
+  // 0.5.19: the frame did not fit the entered reading – say so while the setup keeps looking.
+  const mismatch = active && !background && !prompt && status && status.glare_mismatch === true;
+  for (const box of document.querySelectorAll('.glare-confirm')) {{
+    let note = box.nextElementSibling;
+    if (!note || !note.classList.contains('glare-mismatch')) {{
+      if (!mismatch) continue;
+      note = document.createElement('p');
+      note.className = 'glare-mismatch';
+      box.after(note);
+    }}
+    note.hidden = !mismatch;
+    const text = lang === 'en' ?
+      'The digits read in this frame do not fit the meter reading you entered. The setup keeps looking for a better frame and will ask again.' :
+      'Die gelesenen Ziffern passen nicht zum eingetragenen Zählerstand. Die Einrichtung sucht weiter nach einem besseren Rahmen und fragt dann noch einmal.';
+    if (note.textContent !== text) note.textContent = text;
+  }}
 }}
 function renderSetupCandidates(list, candidates) {{
   const en = lang === 'en';
@@ -5951,7 +5967,7 @@ def start_panel(
                     problem(503)
                     return
                 if field("return_to") == "overview":
-                    # stay on the overview and say that the value was taken over.
+                    # Stay on the overview and say that the value was taken over.
                     self.redirect("?saved=reading&ui=overview" + keep_mode)
                     return
                 self.redirect("?saved=fallback&ui=settings" + keep_mode + "#fallback-form")

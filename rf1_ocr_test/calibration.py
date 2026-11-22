@@ -751,6 +751,31 @@ def refinement_layouts(layout, rules, readings):
                           method="refined")
 
 
+def visible_fits_reading(visible, integer_digits, known, flow_lph, stamp):
+    """True when the whole digits of ``visible`` ("?" = unknown) can show the known reading.
+
+    ``known`` is {"value": litres, "time": epoch seconds}. The reachable range runs from one
+    cubic metre below the reading (a picture taken just before the entry) up to the reading plus
+    maximum flow × elapsed time plus one cubic metre. Missing data always passes.
+    """
+    whole = str(visible or "")[:integer_digits]
+    if (not isinstance(known, dict) or type(known.get("value")) is not int or known["value"] < 0
+            or type(known.get("time")) not in (int, float) or len(whole) != integer_digits
+            or not any(char.isdigit() for char in whole)):
+        return True
+    elapsed = max(0.0, (stamp if type(stamp) in (int, float) else known["time"]) - known["time"])
+    flow = flow_lph if type(flow_lph) in (int, float) and flow_lph > 0 else 0
+    low = max(0, known["value"] // 1000 - 1)
+    high = (known["value"] + int(flow * elapsed / 3600)) // 1000 + 1
+    if high - low > 2000:
+        return True
+    for cubic_metres in range(low, high + 1):
+        shown = str(cubic_metres).zfill(integer_digits)
+        if len(shown) == integer_digits and all(char == "?" or char == digit for char, digit in zip(whole, shown)):
+            return True
+    return False
+
+
 @dataclass
 class Calibration:
     limit: int
@@ -808,6 +833,11 @@ class Calibration:
     reflected_positions: tuple = ()
     # Reflection found by the app itself (no marked positions): layout, positions, visible digits, images.
     auto_glare: dict | None = None
+    # 0.5.19: a reading entered by hand ({"value": litres, "time": epoch}) and the flow limit;
+    # a frame with a hidden digit must show whole cubic metres that fit it.
+    known_reading: dict | None = None
+    known_flow: float = 0.0
+    glare_mismatch: bool = False
     auto_reflection: bool = False
     # Slots the user marked as hidden by a reflection (0-based); trusted without glare detection.
     marked_positions: tuple = ()
@@ -879,7 +909,7 @@ class Calibration:
     def best_of_group(self, layout):
         """The frame of this register that read most digits surely over several images.
 
-        the setup saved the first confirmed −12° frame although −13°/−14°
+        The setup saved the first confirmed −12° frame although −13°/−14°
         read better. Only frames with at least two images count; ties keep the confirmed frame.
         """
         group = self.group_of(layout)
@@ -1012,6 +1042,8 @@ class Calibration:
             if reference_digits is not None and any(
                     char != reference_digits[index] for index, char in enumerate(visible) if char != "?"):
                 continue
+            if not self.visible_fits_known_reading(visible, digits):
+                continue
             previous = self.auto_glare
             if (previous is not None and similar_layout(layout, previous["layout"])
                     and previous["positions"] == tuple(weak) and previous["visible"][:-1] == visible[:-1]):
@@ -1019,6 +1051,7 @@ class Calibration:
             else:
                 count = 1
             self.auto_glare = {"layout": layout, "positions": tuple(weak), "visible": visible, "count": count}
+            self.glare_mismatch = False
             if on_selected is not None:
                 on_selected(layout, readings)
             if count >= MIN_IMAGES:
@@ -1028,6 +1061,18 @@ class Calibration:
                 self.auto_reflection = True
             return True
         return False
+
+    def visible_fits_known_reading(self, visible, integer_digits, stamp=None):
+        """Do the visible whole digits fit the reading entered by hand (0.5.19)?
+
+        Without a comparison sensor the reflection confirmation compared the visible digits
+        against nothing, so a misread whole digit (e.g. 5 instead of 2) could be taken. The whole
+        cubic metres must lie between the entered reading and what the meter can reach since then
+        (maximum flow × time, at least one cubic metre either side). Without a known reading
+        nothing can be checked and the frame passes.
+        """
+        return visible_fits_reading(visible, integer_digits, self.known_reading, self.known_flow,
+                                    self.current_stamp if stamp is None else stamp)
 
     def reflection_crop_ready(self):
         return self.reflected_layout is not None and self.reflected_confirmations >= MIN_IMAGES
@@ -1156,6 +1201,7 @@ class Calibration:
                 "confirmations": self.confirmations, "required": MIN_IMAGES,
                 "reflected_confirmations": self.glare_hits(),
                 "glare_prompt": self.glare_prompt(),
+                "glare_mismatch": self.glare_mismatch,
                 "row_found": self.row_found, "agreement_threshold": self.agreement_threshold,
                 "coarse_threshold": COARSE_AGREEMENT, "digit_found_threshold": DIGIT_FOUND_COARSE,
                 "full_hits": self.full_hits, "partial_hits": self.partial_hits,
@@ -1183,6 +1229,10 @@ class Calibration:
             return None
         positions = [slot + 1 for slot in glare["positions"]]
         return {"id": ",".join(map(str, positions)), "positions": positions, "visible": glare.get("visible", "")}
+
+    def drop_glare(self):
+        """Forget a reflection candidate that contradicts the entered reading (0.5.19)."""
+        self.auto_glare = None
 
     def confirm_glare(self):
         """The user confirmed the reflection: take the frame without waiting for three pictures."""
@@ -1277,7 +1327,7 @@ class Calibration:
                          "hits": len(group["hits"]) if group is not None else self.confirmations,
                          "merged": max(0, len(group["layouts"]) - 1) if group is not None else 0,
                          "found": self.digit_found.get(candidate), "role": "confirm"})
-        # registers with hits are always listed, also when their frames were
+        # Registers with hits are always listed, also when their frames were
         # pushed out of the five-place shortlist by frames with a higher percentage but no hits.
         listed = [self.group_of(row_layout) for row_layout in self.shortlist] + [self.group_of(candidate)
                                                                                   if candidate is not None else None]
@@ -1666,7 +1716,7 @@ class Calibration:
             group["percent"] = max(group.get("percent", 0), percentage)
         if required_agreement:
             score = (percentage, round(crop_quality(frame, layout), 2), required_agreement)
-            # a frame that read better on an earlier image must keep that score;
+            # A frame that read better on an earlier image must keep that score;
             # a later, worse image of the same frame no longer pushes it down (e.g. to 75 %).
             previous = self.shortlist.get(layout)
             if previous is not None and self.score_stamps.get(layout) != self.current_stamp:

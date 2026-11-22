@@ -50,7 +50,7 @@ class HiddenRollerTests(unittest.TestCase):
 
 
 class TurningLastRollerTests(unittest.TestCase):
-    """0.5.11, live 22.11.2026 13:28: reading entered as 10511,534, the check read "10511.?3?"."""
+    """0.5.11: reading entered as 10511,534, the check read "10511.?3?"."""
 
     anchor = {"time": 1000.0, "value": 10511534}
 

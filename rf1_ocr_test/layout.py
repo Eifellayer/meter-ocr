@@ -1127,7 +1127,7 @@ def digit_presence(register, boxes, skip=()):
 def empty_digit_slots(register, boxes, skip=()):
     """Digit frames that clearly hold no glyph while most of the others do (0.5.16).
 
-    a frame row shifted by one field put its first frame on the bare
+    A frame row shifted by one field put its first frame on the bare
     housing left of the counter, and the OCR still read a "1" there. Such a frame must not count
     as a read digit. Returns the indices, or an empty list when the strip as a whole is unclear.
     """

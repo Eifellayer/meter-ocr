@@ -255,7 +255,7 @@ class CalibrationTests(TestCase):
         self.assertEqual(0, strict.confirmations)
 
     def test_fine_tuned_frames_of_the_same_register_keep_counting(self):
-        # every image read the right register, but each refined frame
+        # Every image read the right register, but each refined frame
         # (−12° instead of −13°, box nudged) counted as new: 16 images, 0 confirmations.
         rules = {**RULES, "decimals": 3, "fraction_digits": 3, "attempts": 3}
         reference = calibration.two_decimal_reading("12345.239")

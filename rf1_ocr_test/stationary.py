@@ -13,6 +13,11 @@ from PIL import ImageChops, ImageOps, ImageStat
 # Mean absolute grey difference (0–255) below which a roller counts as unchanged. A first guess
 # from flash and sensor noise; to be checked against the debug log before it is used for anything.
 SAME_THRESHOLD = 12.0
+# 0.5.54, from 478 shadow comparisons: rollers at rest differ by 1.5–2, a roller that moved on by
+# 5–8, so the fixed threshold called 158 moved counters "stationary". A roller now also counts as
+# moved when it differs clearly more than the others of the same picture pair.
+MOVED_FLOOR = 4.0
+MOVED_RATIO = 2.5
 # Small camera or crop jitter: compare with shifts of up to this many pixels and keep the best.
 MAX_SHIFT = 3
 SIZE = (24, 40)
@@ -63,6 +68,8 @@ def compare(previous, current, *, threshold=SAME_THRESHOLD):
         if before is None or after is None:
             return None
         diffs.append(round(_difference(before, after), 1))
-    moving = [index + 1 for index, value in enumerate(diffs) if value >= threshold]
+    rest = sorted(diffs)[len(diffs) // 2]
+    relative = max(MOVED_FLOOR, MOVED_RATIO * rest)
+    moving = [index + 1 for index, value in enumerate(diffs) if value >= min(threshold, relative)]
     return {"against": previous.get("image"), "diff": diffs, "moving": moving, "stationary": not moving,
-            "threshold": threshold}
+            "threshold": round(min(threshold, relative), 1)}

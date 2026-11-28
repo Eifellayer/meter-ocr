@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.54
+
+- **Selbstreparatur findet den neuen Rahmen schneller.** Passt der gespeicherte Rahmen nicht mehr (etwa weil sich die Kamera um ein paar Pixel gesetzt hat), prüft die Reparatur jetzt zuerst den Rahmen, den beide Leseprofile gleich lesen. Bisher kam der größere, alte Rahmen zuerst: Seine Winkelvarianten verbrauchten die Zeit jedes Bildes, und der neu gefundene Rahmen wurde nicht mehr gezählt. So konnte eine Reparatur mehrmals hintereinander scheitern, obwohl sie den richtigen Rahmen schon gelesen hatte.
+- **Reparatur darf zu Ende bestätigen.** Hat die Reparatur einen ersten Treffer, bekommt sie einmalig 15 weitere Versuche und 5 Minuten, um ihn zu bestätigen. Bisher endete sie oft direkt nach dem ersten Treffer und begann zwei Stunden später wieder von vorn.
+- **Schattenmodus „Stillstand“:** Eine Rolle gilt jetzt auch dann als bewegt, wenn sie sich deutlich stärker verändert hat als die übrigen Rollen desselben Bildpaars. Die feste Schwelle hatte bewegte Zählwerke meist als stehend gemeldet. Weiterhin nur Protokoll, es wird nichts daraus entschieden.
+- *English:* The automatic repair finds the new frame faster: when the saved frame no longer fits (for example after the camera settled by a few pixels), the repair first takes the frame both read profiles read alike. Before, the larger old frame came first; its angle variants used up the time of every picture and the frame found anew was no longer counted, so a repair could fail several times although it had already read the right frame. A repair with a first hit gets 15 more attempts and 5 minutes once to finish confirming it. Shadow mode “standstill”: a roller also counts as moved when it changed clearly more than the other rollers of the same pair of pictures; the fixed threshold reported most moving counters as stationary. Still log only.
+
 ## 0.5.53
 
 - **Selbsteinrichtung in jeder Lage der Kamera.** Die Selbsteinrichtung sucht die Ziffernreihe jetzt von mehreren Startwinkeln aus und richtet sie nach der gemessenen Neigung fein aus. Ein Zählwerk, das etwa 30° schräg im Bild steht, wurde bisher trotz der erweiterten Suche oft nicht oder um ein bis zwei Rollen verschoben gefunden.

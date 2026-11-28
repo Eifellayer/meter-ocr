@@ -301,6 +301,9 @@ def neighbour_layout(frame, angle, detected, whole_digits, fraction_digits):
 
 # Start angles for the glyph row: it is found up to about 20° off level and reports its own
 # tilt, so three starts cover every tilt up to 45° without relying on the measured skew (0.5.53).
+# Extra attempts of an automatic repair once a frame has its first confirmation.
+REPAIR_GRACE_ATTEMPTS = 15
+REPAIR_GRACE_SECONDS = 5 * 60
 GLYPH_START_ANGLES = (0, 30, -30)
 # Colour difference between whole and decimal rollers that counts as a cue, in percent of the
 # brightness of a cell.
@@ -1288,6 +1291,7 @@ class Calibration:
     duration: int = TIME_LIMIT
     attempt_limit: int = MAX_ATTEMPTS
     previous_layout: Layout | None = None
+    repair_grace: bool = False
     known_good_layout: Layout | None = None
     reflected_layout: Layout | None = None
     reflected_positions: tuple = ()
@@ -2789,8 +2793,14 @@ class Calibration:
                 return None
             coarse.sort(key=lambda item: (item[1] == perfect, ranked_crop(item),
                                          self.shortlist.get(item[1], (0, 0))), reverse=True)
+        elif self.automatic:
+            # 0.5.54: the repair first takes the frame both profiles read alike. Before, the larger
+            # frame came first: the old frame that no longer fits used up the attempts of every
+            # picture with its angle variants, and the frame found anew was not counted in time.
+            coarse.sort(key=lambda item: (item[0][0], item[0][1], item[0][4], item[0][2], item[0][3]), reverse=True)
         else:
             coarse.sort(key=lambda item: item[0], reverse=True)
+        largest_area = max((item[0][2] for item in coarse), default=0)
         refined = False
         threshold = self.agreement_threshold
         confirmable = self.rank_candidates and not (committed or preferred) and any(
@@ -2806,7 +2816,7 @@ class Calibration:
                 # Only a search aid: its angle and place already steer the fine search.
                 continue
             if (not self.rank_candidates and not score[0] and not self.confirmations
-                    and coarse[0][0][2] > 2.5 * score[2]):
+                    and largest_area > 2.5 * score[2]):
                 continue
             if on_selected is not None:
                 on_selected(layout, readings)
@@ -3037,6 +3047,12 @@ class Calibration:
             self.focused = False
             if self.confirmations > self.best_confirmations:
                 self.best, self.best_confirmations = layout, self.confirmations
+            if self.automatic and not self.repair_grace:
+                # 0.5.54: a repair that has found a frame may finish confirming it. Before, it ran
+                # out of attempts right after the first hit and started from nothing two hours later.
+                self.repair_grace = True
+                self.attempt_limit += REPAIR_GRACE_ATTEMPTS
+                self.duration += REPAIR_GRACE_SECONDS
             if reference_pending:
                 on_decision("accepted_geometry")
             elif self.confirmations >= MIN_IMAGES and not (self.anchored or self.advanced):

@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.5.60 – 29.11.2026
+
+- **Bild nur vom Zählerfeld für das Dashboard.** Nach jeder automatischen Ablesung legt die App zusätzlich `/media/rf1/zaehlerfeld.jpg` ab: nur die Ziffern mit den farbigen Prüfrahmen, knapp um die Rahmen zugeschnitten – keine Seriennummer, nichts außerhalb des Zählerfelds. In Home Assistant lässt sich daraus mit der Integration „Local File“ eine Kamera-Entität machen, die sich mit jeder Ablesung aktualisiert.
+- *English:* Picture of only the digit field for dashboards. After every automatic reading the app also stores `/media/rf1/zaehlerfeld.jpg`: only the digits with the coloured check frames, cut closely around the frames – no serial number, nothing outside the digit field. Home Assistant's "Local File" integration turns it into a camera entity that updates with every reading.
+
 ## 0.5.59 – 29.11.2026
 
 - **Selbsteinrichtung liest unscharfe, blasse Kamerabilder ohne Vorwissen.** Auf einem flauen, leicht unscharfen Bild fand die Einrichtung das Zählwerk zwar sofort, las aber kaum eine Ziffer: Die Texterkennung scheitert an weichen, kontrastarmen Einzelziffern und las dabei vereinzelt sogar falsch (eine 9 als 4). Ohne gelernte Ziffernbilder – also bei einer neuen Installation oder nach dem vollständigen Reset – kam die Einrichtung so nicht zum Ziel.

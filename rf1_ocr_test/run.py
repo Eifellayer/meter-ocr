@@ -103,6 +103,11 @@ LAST_WHEEL_STREAM_SPACING = .35
 MAX_TRANSFER_BYTES = 11_000
 DESTINATION = Path(f"/media/{NAMESPACE}/kontrollbild.jpg")
 GOOD_IMAGE = Path(f"/media/{NAMESPACE}/letzter_treffer.jpg")
+# 0.5.60: only the digit field with the check frames, for a dashboard camera in Home Assistant
+# (e.g. the "Local File" camera on this path). Nothing outside the digit frames is kept, so no
+# serial number or meter plate ends up in the picture.
+DIGIT_FIELD_IMAGE = Path(f"/media/{NAMESPACE}/zaehlerfeld.jpg")
+DIGIT_FIELD_MARGIN = .2
 TEST_IMAGE = Path("/data/ocr-testvorschau.jpg")
 AUTOMATIC_PREVIEW = Path("/data/ocr-automatikvorschau.jpg")
 TEST_SOURCE_IMAGE = Path("/data/ocr-testbild.jpg")
@@ -1603,6 +1608,21 @@ def draw_test_preview(register, integer_width, whole_boxes, fraction_boxes, read
                        fill=color)
         draw.text((l + 3, t + 2), label, fill=(255, 255, 255))
     return annotated
+
+
+def digit_field(picture, boxes, margin=DIGIT_FIELD_MARGIN):
+    """The picture cut to the digit frames plus a small margin; None without frames."""
+    frames = [tuple(int(value) for value in box) for box in boxes if box]
+    if not frames:
+        return None
+    left, top = min(box[0] for box in frames), min(box[1] for box in frames)
+    right, bottom = max(box[2] for box in frames), max(box[3] for box in frames)
+    pad = round((bottom - top) * margin)
+    area = (max(0, left - pad), max(0, top - pad),
+            min(picture.width, right + pad), min(picture.height, bottom + pad))
+    if area[2] <= area[0] or area[3] <= area[1]:
+        return None
+    return picture.crop(area).convert("RGB")
 
 
 def transfer_jpeg(picture):
@@ -4541,6 +4561,11 @@ def main():
                             preview.save(buffer, "JPEG", quality=88, optimize=True)
                             atomic_write(AUTOMATIC_PREVIEW, buffer.getvalue(), 0o600)
                             automatic_preview_ready = True
+                        field = digit_field(preview, [*whole_boxes, *fraction_boxes])
+                        if field is not None:
+                            with io.BytesIO() as buffer:
+                                field.save(buffer, "JPEG", quality=88, optimize=True)
+                                atomic_write(DIGIT_FIELD_IMAGE, buffer.getvalue(), 0o644)
                         # 0.5.12: plain cut-out of the counter, without frames,
                         # shown below the request to enter the meter reading.
                         with io.BytesIO() as buffer:

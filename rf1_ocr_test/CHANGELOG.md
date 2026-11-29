@@ -2,6 +2,12 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.5.57 – 29.11.2026
+
+- **Kennzahlen zu jeder Prüfung.** Das Debug-Protokoll hält jetzt zu jeder Prüfung fest, was sie gekostet hat: Dauer, Rechenzeit, Zahl der Durchläufe der Texterkennung (und wie viele davon gleichzeitig liefen), Arbeitsspeicher der App und freier Arbeitsspeicher des Geräts. Unter *Werkzeuge › Systemauslastung* steht die letzte Prüfung in einer Zeile. Damit lässt sich belegen, wie viel Last die App erzeugt und ob Verbesserungen wirken. Am Lesen selbst ändert sich nichts.
+- **Einstellungen und Werkzeuge als Listen.** Die Bereiche unter *Einstellungen* und *Werkzeuge* sind jetzt gruppierte Listen mit hohen Zeilen über die ganze Breite, wie von Smartphones gewohnt; der Pfeil rechts zeigt, ob ein Bereich offen ist. Auf Geräten mit Touch-Bedienung sind die Knöpfe unter *Werkzeuge zur Erkennung* größer und untereinander angeordnet. Weitere Seiten folgen.
+- *English:* Figures for every check: the debug log now records what each check cost – duration, processor time, number of text recognition runs (and how many ran at once), memory of the app and free memory of the device. *Tools › System load* shows the last check in one line. Reading itself is unchanged. Settings and tools as lists: the sections under *Settings* and *Tools* are now grouped lists with tall full-width rows, as on smartphones; the arrow on the right shows whether a section is open. On touch devices the buttons under *Recognition tools* are larger and stacked. More pages will follow.
+
 ## 0.5.56 – 29.11.2026
 
 - **Datum zur Version.** Neben der Versionsnummer steht jetzt, von wann die Version ist: unten in der App, in README, Anleitung und Roadmap. Im Changelog trägt jede Version ab 0.5.19 ihr Veröffentlichungsdatum.

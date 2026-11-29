@@ -424,7 +424,7 @@ def register_shift(image, window, whole_digits, fraction_digits, reach=2, colour
     return shift, flipped
 
 
-def glyph_register_layout(frame, whole_digits, fraction_digits, start=0, evidence=None, upside_down=False):
+def glyph_register_layout(frame, whole_digits, fraction_digits, start=0, evidence=None, upside_down=False, zoom=1):
     """Propose the meter window from a row of bright digits, levelled by the measured tilt.
 
     ``start`` levels the picture first (0.5.53): a counter hanging e.g. 33° askew is not found as
@@ -432,13 +432,13 @@ def glyph_register_layout(frame, whole_digits, fraction_digits, start=0, evidenc
     """
     count = whole_digits + fraction_digits
     turned = turn_crop(frame, start, expand=False) if start else frame
-    found = find_glyph_register(turned, count, with_tilt=True)
+    found = find_glyph_register(turned, count, with_tilt=True, zoom=zoom)
     if found is None:
         return None
     angle = max(-SEARCH_ANGLE_LIMIT, min(SEARCH_ANGLE_LIMIT, start + round(-found[1])))
     if angle != start:
         turned = turn_crop(frame, angle, expand=False) if angle else frame
-        found = find_glyph_register(turned, count, with_tilt=True)
+        found = find_glyph_register(turned, count, with_tilt=True, zoom=zoom)
         if found is None:
             return None
     window = found[0]
@@ -450,7 +450,7 @@ def glyph_register_layout(frame, whole_digits, fraction_digits, start=0, evidenc
         if upside_down:
             return None
         twin = glyph_register_layout(frame.transpose(Image.Transpose.ROTATE_180), whole_digits, fraction_digits,
-                                     start, upside_down=True)
+                                     start, upside_down=True, zoom=zoom)
         if twin is None:
             return None
         l, t, r, b = twin.box
@@ -481,6 +481,61 @@ def glyph_register_layout(frame, whole_digits, fraction_digits, start=0, evidenc
     if proposal is None:
         return None
     return replace(proposal, method="register_window")
+
+
+def small_counter_layouts(frame, whole_digits, fraction_digits, starts=(0,)):
+    """Frames on a counter that is small in a large picture, e.g. a phone photo of the whole meter (0.5.55).
+
+    The normal search shrinks a picture to 400×300 and wants digits of at least a twentieth of
+    its shorter side. Here the picture is searched in bands with the shape of a camera picture,
+    at twice the resolution: a portrait photo in overlapping bands across its whole width, a
+    landscape picture as a whole. Frames whose decimal colour was seen come first.
+    """
+    width, height = frame.size
+    band = min(height, round(width * 3 / 4))
+    tops = list(range(0, height - band + 1, max(1, band // 2))) or [0]
+    if tops[-1] + band < height:
+        tops.append(height - band)
+    found = []
+    for top in tops:
+        part = frame.crop((0, top, width, top + band)) if band < height else frame
+        for start in starts:
+            seen_colour = []
+            layout = glyph_register_layout(part, whole_digits, fraction_digits, start, seen_colour, zoom=2)
+            if layout is None:
+                continue
+            l, t, r, b = layout.box
+            # The bands overlap by half: the row nearest the middle of its band was searched with
+            # the most room around it; near an edge a row was found cut or merged with its label.
+            off_centre = abs((t + b) / 2 - part.height / 2) / part.height
+            found.append((any(seen_colour), -off_centre, replace(layout, box=(l, t + top, r, b + top))))
+    found.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    unique = []
+    for _, _, layout in found:
+        if all(layout.box != other.box or layout.rotation != other.rotation for other in unique):
+            unique.append(layout)
+    return unique
+
+
+def counter_layout(frame, whole_digits, fraction_digits):
+    """The frame on the counter of a single picture, without reading it (0.5.55): an uploaded test picture.
+
+    None when no row of digits is found.
+    """
+    skew = estimate_skew(frame)
+    starts = GLYPH_START_ANGLES
+    if skew is not None and all(abs(skew - start) > 8 for start in starts):
+        starts = (*starts, skew)
+    plain = []
+    for start in starts:
+        seen_colour = []
+        layout = glyph_register_layout(frame, whole_digits, fraction_digits, start, seen_colour)
+        if layout is not None:
+            if any(seen_colour):
+                return layout
+            plain.append(layout)
+    small = small_counter_layouts(frame, whole_digits, fraction_digits, starts[:1] + starts[3:])
+    return (small or plain or [None])[0]
 
 
 def settled_layout(frame, layout, whole_digits, fraction_digits):
@@ -622,13 +677,20 @@ def raw_layouts(frame, overlay, rules, offset, current=None, prefer_configured=F
         starts = (0,) if upright else GLYPH_START_ANGLES
         if skew is not None and all(abs(skew - start) > 8 for start in starts):
             starts = (*starts, skew)
+        glyph_found = False
         for start in starts:
             seen_colour = []
             glyph_window = glyph_register_layout(frame, whole, fraction, start, seen_colour)
+            glyph_found = glyph_found or glyph_window is not None
             if glyph_window is not None and unique(glyph_window):
                 if anchors is not None and any(seen_colour):
                     anchors.append(glyph_window)
                 yield glyph_window
+        if not glyph_found and not upright:
+            # 0.5.55: a counter too small for the search above (a meter far from the camera).
+            for glyph_window in small_counter_layouts(frame, whole, fraction, (0,) if skew is None else (0, skew))[:2]:
+                if unique(glyph_window):
+                    yield glyph_window
         windows = []
         for angle in angles:
             if abs(angle) > SEARCH_ANGLE_LIMIT:

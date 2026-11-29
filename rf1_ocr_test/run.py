@@ -52,7 +52,7 @@ from checks import (
 from calibration import (Calibration, Layout, CAPTURE_INTERVAL, PERFECT_CONFIRMATION_INTERVAL, DEFAULT_LIMIT, MIN_IMAGES, MIN_IMAGE_LIMIT, MAX_IMAGES, MAX_ATTEMPTS,
                          DEFAULT_INTENSIVE_AGREEMENT, SHORTLIST_LIMIT, TIME_LIMIT, LAST_DIGIT_CAPTURE_INTERVAL,
                          image_quality_hints, orientation_agreement, presort_ranks, register_light_hints, two_decimal_reading,
-                         uncertain_slots, valid_intensive_agreement)
+                         counter_layout, uncertain_slots, valid_intensive_agreement)
 from consumption import (DEFAULT_FLOW_LPH, LOWER_READING, LOWER_PENDING, LOWER_RECOVERED, MAX_FLOW_LPH,
                          CALORIFIC_RANGE, CONVERSION_RANGE, STATE_FACTOR_RANGE, ImplausibleReading, energy_kwh, plausible_lower_drop, track_lower_series,
                          valid_energy_factor, BASE_PRICE_RANGE, WORK_PRICE_RANGE, kwh_factor, period_values,
@@ -727,8 +727,36 @@ def apply_manual_reference(sample, reference, decimals, integer_digits):
     sample.pop("slfork_process_error", None)
 
 
+# Digits of an uploaded photo are enlarged to about this height before reading (0.5.55).
+UPLOAD_DIGIT_HEIGHT = 150
+
+
+def uploaded_foreign(frame):
+    """True when an uploaded test picture does not have the size of the camera pictures (0.5.55)."""
+    try:
+        with Image.open(GOOD_IMAGE) as camera_picture:
+            return camera_picture.size != frame.size
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return True
+
+
+def searched_register(frame, whole_digits, fraction_digits):
+    """The counter of a single picture found by the digit row search, enlarged for reading (0.5.55)."""
+    layout = counter_layout(frame, whole_digits, fraction_digits)
+    if layout is None or not layout.digit_boxes:
+        return None
+    register = turn_crop(crop_register(frame, layout.box), layout.rotation)
+    factor = max(1.0, min(4.0, UPLOAD_DIGIT_HEIGHT / max(1, register.height)))
+    if factor > 1:
+        register = register.resize((round(register.width * factor), round(register.height * factor)),
+                                   Image.Resampling.LANCZOS)
+    boxes = scale_digit_boxes(layout.digit_boxes, register.size)
+    width = boxes[whole_digits - 1][2] if fraction_digits else register.width
+    return register, width, boxes[:whole_digits], boxes[whole_digits:], "raw_auto"
+
+
 def select_register(frame, overlay, manual_crop, manual_width, rotation=0, whole_digits=5, fraction_digits=3,
-                    *, detect_raw=False, digit_boxes=None):
+                    *, detect_raw=False, digit_boxes=None, search_counter=False):
     if overlay is not None:
         try:
             with Image.open(io.BytesIO(overlay)) as annotated:
@@ -740,6 +768,11 @@ def select_register(frame, overlay, manual_crop, manual_width, rotation=0, whole
         except (OSError, ValueError, Image.DecompressionBombError):
             pass
     if detect_raw:
+        if search_counter:
+            # An uploaded picture: the search of the self-setup finds tilted and small counters.
+            found = searched_register(frame, whole_digits, fraction_digits)
+            if found is not None:
+                return found
         layout = find_raw_digit_row(frame, whole_digits, fraction_digits)
         if layout:
             crop, width, boxes = layout
@@ -3511,7 +3544,11 @@ def main():
                         # coordinates from its processed alg.jpg. Try detecting
                         # the digit strip on the full raw image first, even if
                         # the normal processed-image crop is saved manually.
-                        detect_raw = crop_rules["crop_mode"] == "auto" or (raw_fallback and not manual)
+                        # 0.5.55: an uploaded picture of another size (a phone photo) cannot use the
+                        # frame of the camera picture; the counter is searched in it instead.
+                        foreign_upload = manual_upload and uploaded_foreign(frame)
+                        detect_raw = (crop_rules["crop_mode"] == "auto" or foreign_upload
+                                      or (raw_fallback and not manual))
                         custom_boxes = crop_rules.get("digit_boxes") if not detect_raw else None
                         if crop_rules["crop_mode"] == "manual":
                             rotation = crop_rules.get("rotation", 0)
@@ -3562,6 +3599,7 @@ def main():
                             return select_register(
                                 original, current_overlay, manual_crop, manual_width, view_rotation,
                                 integer_digits, fraction_digits, detect_raw=detect_raw, digit_boxes=custom_boxes,
+                                search_counter=manual_upload,
                             )
 
                         register, integer_width, whole_boxes, fraction_boxes, source = prepare_register(

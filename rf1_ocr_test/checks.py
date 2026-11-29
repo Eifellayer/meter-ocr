@@ -137,6 +137,82 @@ def read_register(picture, light_digits, digits=5, *, force_polarity=False, prof
             reads.add(value)
     return next(iter(reads)) if len(reads) == 1 else None
 
+# Cell row (0.5.59): the digit cells cut to their middle, enlarged and set side by side on a
+# white sheet, read as one line. Tesseract reads soft, low-contrast digits of a blurred camera
+# picture far better in a line than one by one. The variants cut the sides differently, so a
+# misread caused by the cut (an 8 trimmed into a 5 or 6) rarely repeats in all of them.
+# (side trim, enlargement, segmentation mode)
+CELL_ROW_VARIANTS = ((0, 2, 7), (.18, 2, 7), (.25, 2, 7))
+_cell_row_cache = {}
+
+
+def cell_row_sheet(register, boxes, dark_ink_from_light, trim, scale):
+    """The digit cells side by side on white, digits dark."""
+    cells = []
+    for left, top, right, bottom in boxes:
+        inset = (right - left) * trim
+        cell = register.crop((round(left + inset), top, round(right - inset), bottom)).convert("L")
+        cell = cell.resize((max(1, cell.width * scale), max(1, cell.height * scale)), Image.Resampling.BICUBIC)
+        cell = ImageOps.autocontrast(cell, cutoff=1)
+        cells.append(ImageOps.invert(cell) if dark_ink_from_light else cell)
+    gap = 12 * scale
+    sheet = Image.new("L", (sum(cell.width for cell in cells) + gap * (len(cells) + 1),
+                            max(cell.height for cell in cells) + 2 * gap), 255)
+    x = gap
+    for cell in cells:
+        sheet.paste(cell, (x, gap))
+        x += cell.width + gap
+    return sheet
+
+
+def read_cell_row(register, boxes, light_digits, *, force_polarity=False, deadline=None):
+    """Digits of all cells read as one line; "?" wherever the variants do not all agree.
+
+    Returns a string as long as ``boxes`` or None when nothing could be read.
+    """
+    if not boxes:
+        return None
+    key = (register.mode, register.size, hashlib.sha256(register.tobytes()).digest(),
+           tuple(map(tuple, boxes)), light_digits, force_polarity)
+    if key in _cell_row_cache:
+        return _cell_row_cache[key]
+    polarities = (bool(light_digits),) if force_polarity else (bool(light_digits), not light_digits)
+    results = []
+    for light in polarities:
+        reads = []
+        for trim, scale, segmentation in CELL_ROW_VARIANTS:
+            timeout = min(12, deadline - time.monotonic()) if deadline is not None else 12
+            if timeout <= 0:
+                raise TimeoutError("OCR deadline reached")
+            sheet = cell_row_sheet(register, boxes, light, trim, scale)
+            with io.BytesIO() as png:
+                sheet.save(png, "PNG")
+                try:
+                    with check_cost.ocr_run():
+                        text = subprocess.run(
+                            ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", str(segmentation),
+                             "-c", "tessedit_char_whitelist=0123456789"],
+                            input=png.getvalue(), capture_output=True, timeout=timeout, check=True,
+                        ).stdout.decode("ascii", errors="ignore").strip()
+                except (OSError, subprocess.SubprocessError):
+                    text = ""
+            if len(text) == len(boxes) and text.isdigit():
+                reads.append(text)
+        if len(reads) >= 2:
+            results.append("".join(column[0] if len(set(column)) == 1 else "?" for column in zip(*reads)))
+    if not results:
+        value = None
+    elif len(results) == 1:
+        value = results[0]
+    else:
+        # Both polarities gave a line: only digits both agree on (a wrong polarity rarely reads at all).
+        value = "".join(a if a == b else "?" for a, b in zip(*results))
+    if len(_cell_row_cache) > 64:
+        _cell_row_cache.clear()
+    _cell_row_cache[key] = value
+    return value
+
+
 def reduce_uneven_lighting(image):
     """Estimate broad shadows on a small image while excluding the dark strokes."""
     background = image.copy()

@@ -4,7 +4,7 @@
 
 ## Deutsch
 
-**Version 0.5.59 vom 29.11.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
+**Version 0.5.60 vom 29.11.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
 
 ### Einrichtung
 
@@ -127,7 +127,7 @@ Nach einem App-Update oder Neustart lädt die geöffnete Weboberfläche selbst n
 
 ## English
 
-**Version 0.5.59 (29 Nov 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
+**Version 0.5.60 (29 Nov 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
 
 ### Setup
 

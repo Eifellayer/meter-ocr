@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.5.58 – 29.11.2026
+
+- **Werkseinstellungen mit „Statistik behalten“ behalten die gelernten Ziffernbilder.** Die App lernt im Betrieb, wie die Ziffern deines Zählers aussehen, und liest damit auch dunkle oder unscharfe Rollen sicher. Bisher löschte auch der Reset mit „Statistik behalten“ diese Ziffernbibliothek; eine neue Einrichtung konnte danach Rollen nicht mehr lesen, die die Prüfungen vorher zuverlässig gelesen hatten. Wer „Statistik behalten“ wählt, behält denselben Zähler – jetzt auch dessen Ziffernbilder. Der vollständige Reset löscht weiterhin alles.
+- *English:* A factory reset with “keep statistics” keeps the learned digit images. The app learns while running what the digits of your meter look like and reads dim or blurred rollers with them. The reset with “keep statistics” used to delete this digit library too, and a new setup could then no longer read rollers that the checks had read reliably before. Keeping the statistics means keeping the same meter – now including its digit images. The full reset still deletes everything.
+
 ## 0.5.57 – 29.11.2026
 
 - **Kennzahlen zu jeder Prüfung.** Das Debug-Protokoll hält jetzt zu jeder Prüfung fest, was sie gekostet hat: Dauer, Rechenzeit, Zahl der Durchläufe der Texterkennung (und wie viele davon gleichzeitig liefen), Arbeitsspeicher der App und freier Arbeitsspeicher des Geräts. Unter *Werkzeuge › Systemauslastung* steht die letzte Prüfung in einer Zeile. Damit lässt sich belegen, wie viel Last die App erzeugt und ob Verbesserungen wirken. Am Lesen selbst ändert sich nichts.

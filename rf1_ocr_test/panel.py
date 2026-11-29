@@ -1792,7 +1792,7 @@ Bei anhaltenden Problemen benachrichtigen
 <dialog class="setup-dialog" id="reset-dialog" aria-labelledby="reset-title">
 <h2 id="reset-title">Werkseinstellungen wiederherstellen?</h2>
 <p id="reset-full-info">Gespeicherte Bildquelle, OCR- und Benachrichtigungseinstellungen, Prüfhistorie, Verbrauchsstatistik und Testbilder werden zurückgesetzt. Home-Assistant-App-Konfiguration und Entitätsnamen bleiben erhalten.</p>
-<p id="reset-keep-info" hidden>Bildquelle, OCR- und Benachrichtigungseinstellungen, Prüfhistorie und Testbilder werden zurückgesetzt. Bestätigte Zählerstands- und Verbrauchsstatistiken sowie der kumulierte Verbrauch bleiben erhalten. Anschließend ist eine neue Einrichtung erforderlich.</p>
+<p id="reset-keep-info" hidden>Bildquelle, OCR- und Benachrichtigungseinstellungen, Prüfhistorie und Testbilder werden zurückgesetzt. Bestätigte Zählerstands- und Verbrauchsstatistiken, der kumulierte Verbrauch und die von deinem Zähler gelernten Ziffernbilder bleiben erhalten. Anschließend ist eine neue Einrichtung erforderlich.</p>
 <form method="post" action="werkreset" id="reset-form">
 <input type="hidden" name="lang" value="{language}"><input type="hidden" name="mode" value="{language_mode}">
 <input type="hidden" name="csrf" value="{csrf}">

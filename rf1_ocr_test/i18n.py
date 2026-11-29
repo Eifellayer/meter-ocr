@@ -606,8 +606,8 @@ EN_UI = {
     "Werkseinstellungen – Statistik behalten": "Factory Reset – Keep Statistics",
     "Gespeicherte Bildquelle, OCR- und Benachrichtigungseinstellungen, Prüfhistorie, Verbrauchsstatistik und Testbilder werden zurückgesetzt. Home-Assistant-App-Konfiguration und Entitätsnamen bleiben erhalten.":
         "Saved image source, OCR and notification settings, check history, consumption statistics and test images will be reset. Home Assistant app configuration and entity IDs remain.",
-    "Bildquelle, OCR- und Benachrichtigungseinstellungen, Prüfhistorie und Testbilder werden zurückgesetzt. Bestätigte Zählerstands- und Verbrauchsstatistiken sowie der kumulierte Verbrauch bleiben erhalten. Anschließend ist eine neue Einrichtung erforderlich.":
-        "Image source, OCR and notification settings, check history and test images will be reset. Verified reading and consumption statistics and the cumulative total are kept. You must set up the app again.",
+    "Bildquelle, OCR- und Benachrichtigungseinstellungen, Prüfhistorie und Testbilder werden zurückgesetzt. Bestätigte Zählerstands- und Verbrauchsstatistiken, der kumulierte Verbrauch und die von deinem Zähler gelernten Ziffernbilder bleiben erhalten. Anschließend ist eine neue Einrichtung erforderlich.":
+        "Image source, OCR and notification settings, check history and test images will be reset. Verified reading and consumption statistics, the cumulative total and the digit images learned from your meter are kept. You must set up the app again.",
     "Werkseinstellungen wiederhergestellt. Verbrauchsstatistik und Gesamtverbrauch sind erhalten. Die Einrichtung öffnet sich erneut.":
         "Factory settings restored. Consumption statistics and cumulative total were kept. Setup will open again.",
     "Setzt die AI-Meter-Reader-Einstellungen und Prüfhistorie auf Standardwerte zurück und entfernt gespeicherte Testbilder. Die Home-Assistant-App-Konfiguration und vorhandenen Entitäten bleiben erhalten.":

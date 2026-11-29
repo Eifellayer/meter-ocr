@@ -32,7 +32,7 @@ class AppIdentityTests(unittest.TestCase):
     def test_release_metadata_preserves_stable_app_identity(self):
         config = yaml.safe_load((APP / "config.yaml").read_text(encoding="utf-8"))
         repository = yaml.safe_load((APP.parent / "repository.yaml").read_text(encoding="utf-8"))
-        self.assertEqual("0.5.55", config["version"])
+        self.assertEqual("0.5.56", config["version"])
         self.assertEqual("rf1_ocr_test", config["slug"])
         self.assertEqual("AI Meter Reader", config["name"])
         self.assertNotIn("stage", config)
@@ -80,7 +80,7 @@ class DocumentationTests(unittest.TestCase):
                 self.assertLess(len(page), 4000)
                 self.assertIn(title, page)
                 self.assertIn("](rf1_ocr_test/DOCS.md)", page)
-                self.assertIn("Version 0.5.55", page)
+                self.assertIn("Version 0.5.56", page)
                 self.assertIn("supervisor_add_addon_repository", page)
                 self.assertIn("repository_url=https%3A%2F%2Fgithub.com%2FEifellayer%2Fmeter-ocr", page)
                 self.assertIn("](docs/HISTORY.md)", page)
@@ -93,12 +93,26 @@ class DocumentationTests(unittest.TestCase):
             self.assertIn(text, de)
         for text in ("10 minutes by default", "5 minutes", "30 minutes by default", "ESP as camera only"):
             self.assertIn(text, en)
-        self.assertIn("Version 0.5.55", app_docs)
+        self.assertIn("Version 0.5.56", app_docs)
         self.assertIn("sensor.rf1_verbrauch_gesamt", app_docs)
         changelog = (APP / "CHANGELOG.md").read_text(encoding="utf-8")
-        self.assertIn("## 0.5.55", changelog)
+        self.assertIn("## 0.5.56", changelog)
         self.assertIn("## 0.1.0", changelog)
         self.assertNotIn("## 0.6", changelog)
+
+    def test_release_date_matches_the_changelog_and_is_shown(self):
+        import re
+        import release
+        day = "{2}.{1}.{0}".format(*release.RELEASE_DATE.split("-"))
+        changelog = (APP / "CHANGELOG.md").read_text(encoding="utf-8")
+        version = re.search(r'^version: "([^"]+)"', (APP / "config.yaml").read_text(encoding="utf-8"), re.M).group(1)
+        self.assertIn(f"## {version} – {day}", changelog)
+        self.assertIn(f"Version {version} vom {day}", (APP.parent / "README.md").read_text(encoding="utf-8"))
+        self.assertIn(f"Version {version} vom {day}", (APP / "DOCS.md").read_text(encoding="utf-8"))
+        self.assertEqual(day, release.release_date_text("de"))
+        self.assertRegex(release.release_date_text("en"), r"^\d{1,2} [A-Z][a-z]{2} \d{4}$")
+        self.assertIn("{app_version}{app_release}", (APP / "panel.py").read_text(encoding="utf-8"))
+        self.assertIn(" release.py ", (APP / "Dockerfile").read_text(encoding="utf-8"))
 
     def test_complete_copyleft_license_is_present(self):
         license_text = (APP.parent / "LICENSE").read_text(encoding="utf-8")

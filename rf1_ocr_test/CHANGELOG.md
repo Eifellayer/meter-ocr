@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.5.55
+Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
+
+## 0.5.56 – 29.11.2026
+
+- **Datum zur Version.** Neben der Versionsnummer steht jetzt, von wann die Version ist: unten in der App, in README, Anleitung und Roadmap. Im Changelog trägt jede Version ab 0.5.19 ihr Veröffentlichungsdatum.
+- *English:* The version number now comes with its release date: at the bottom of the app, in the README, guide and roadmap. In the changelog every version from 0.5.19 on carries its release date.
+
+## 0.5.55 – 29.11.2026
 
 - **Eigenes Foto im manuellen Test.** Ein hochgeladenes Foto mit anderer Größe als die Kamerabilder (etwa ein Handyfoto vom ganzen Zähler) bekam bisher den gespeicherten Rahmen der Kamera übergestülpt und lieferte nur Fragezeichen. Jetzt sucht die App das Zählwerk im Foto selbst, schneidet es aus und vergrößert kleine Ziffern vor dem Lesen.
 - **Kleine Zählwerke in großen Bildern.** Findet die normale Suche kein Zählwerk, sucht die Selbsteinrichtung das Bild zusätzlich in überlappenden Streifen mit doppelter Auflösung ab. So wird auch ein Zählwerk gefunden, das nur einen kleinen Teil des Bildes ausmacht (Hochkantfoto, weit entfernte Kamera).
@@ -8,14 +15,14 @@
 - **Grenze:** Stark komprimierte Fotos (etwa aus einem Messenger) können einzelne Ziffern verfälschen, zum Beispiel eine „6“ als „0“. Am besten das Foto in voller Auflösung verwenden.
 - *English:* Own photo in the manual test: an uploaded picture of another size than the camera pictures (e.g. a phone photo of the whole meter) used to get the camera's saved frame and returned only question marks; the app now searches the counter in the photo, cuts it out and enlarges small digits before reading. Small counters in large pictures: when the normal search finds nothing, automatic setup also searches the picture in overlapping bands at twice the resolution. Documentation revised: camera position, self-repair, own photo in the manual test, current list of experiments and the shadow mode log; internal work plan removed from the guide. Limit: strongly compressed photos (e.g. from a messenger) can falsify single digits, such as a "6" read as "0"; use the photo in full resolution.
 
-## 0.5.54
+## 0.5.54 – 28.11.2026
 
 - **Selbstreparatur findet den neuen Rahmen schneller.** Passt der gespeicherte Rahmen nicht mehr (etwa weil sich die Kamera um ein paar Pixel gesetzt hat), prüft die Reparatur jetzt zuerst den Rahmen, den beide Leseprofile gleich lesen. Bisher kam der größere, alte Rahmen zuerst: Seine Winkelvarianten verbrauchten die Zeit jedes Bildes, und der neu gefundene Rahmen wurde nicht mehr gezählt. So konnte eine Reparatur mehrmals hintereinander scheitern, obwohl sie den richtigen Rahmen schon gelesen hatte.
 - **Reparatur darf zu Ende bestätigen.** Hat die Reparatur einen ersten Treffer, bekommt sie einmalig 15 weitere Versuche und 5 Minuten, um ihn zu bestätigen. Bisher endete sie oft direkt nach dem ersten Treffer und begann zwei Stunden später wieder von vorn.
 - **Schattenmodus „Stillstand“:** Eine Rolle gilt jetzt auch dann als bewegt, wenn sie sich deutlich stärker verändert hat als die übrigen Rollen desselben Bildpaars. Die feste Schwelle hatte bewegte Zählwerke meist als stehend gemeldet. Weiterhin nur Protokoll, es wird nichts daraus entschieden.
 - *English:* The automatic repair finds the new frame faster: when the saved frame no longer fits (for example after the camera settled by a few pixels), the repair first takes the frame both read profiles read alike. Before, the larger old frame came first; its angle variants used up the time of every picture and the frame found anew was no longer counted, so a repair could fail several times although it had already read the right frame. A repair with a first hit gets 15 more attempts and 5 minutes once to finish confirming it. Shadow mode “standstill”: a roller also counts as moved when it changed clearly more than the other rollers of the same pair of pictures; the fixed threshold reported most moving counters as stationary. Still log only.
 
-## 0.5.53
+## 0.5.53 – 26.11.2026
 
 - **Selbsteinrichtung in jeder Lage der Kamera.** Die Selbsteinrichtung sucht die Ziffernreihe jetzt von mehreren Startwinkeln aus und richtet sie nach der gemessenen Neigung fein aus. Ein Zählwerk, das etwa 30° schräg im Bild steht, wurde bisher trotz der erweiterten Suche oft nicht oder um ein bis zwei Rollen verschoben gefunden.
 - **Farbe der Nachkommarollen als Lagehinweis.** Der Farbwechsel zwischen den ganzen und den (meist roten) Nachkommarollen zeigt ohne Ablesen, wo das Zählwerk liegt. Ein Rahmen, der eine oder zwei Rollen daneben sitzt, wird zurechtgerückt oder verworfen; sitzen die farbigen Rollen links, steht das Zählwerk auf dem Kopf und der Rahmen wird gleich um 180° gedreht vorgeschlagen. In Graustufenbildern fehlt dieser Hinweis, dort hilft der Rand des Zählwerkfensters.
@@ -24,13 +31,13 @@
 - **Bekannte Grenze:** Ein Negativbild der Kamera (Bildeffekt „Negativ“) erkennt die Selbsteinrichtung nicht. Bitte den Effekt an der Kamera ausschalten. Graustufen funktionieren.
 - *English:* The self-setup works in every position of the camera: it now searches the row of digits from several start angles and levels it by the measured tilt; a counter about 30° askew was often not found, or found one or two rollers off. The colour change between the whole and the (usually red) decimal rollers shows where the counter lies without reading it: a frame one or two rollers beside it is moved or dropped, and with the coloured rollers on the left the counter stands upside down and the frame is proposed turned by 180°. Grey pictures lack this cue; there the edge of the counter window helps. Meters mounted sideways: portrait pictures keep the scale of landscape ones in the search; before, their digits fell below the minimum size. Dim leading rollers: a leading digit that one of the two read profiles cannot read, and that cannot have changed since the last confirmed reading, is taken from that reading; a profile reading another digit there still counts as a contradiction. Known limit: a negative camera picture (image effect “negative”) is not recognised by the self-setup; please switch the effect off. Greyscale works.
 
-## 0.5.52
+## 0.5.52 – 26.11.2026
 
 - **Selbsteinrichtung findet auch stark schräge Zählwerke.** Hängt die Kamera so, dass das Zählwerk 21° bis 69° schräg im Bild steht (etwa 30°), fand die Selbsteinrichtung es bisher nie: Sie suchte nur bis 20° Neigung und daneben in rechten Winkeln. Sie misst und sucht jetzt bis 45° Neigung, zusammen mit den rechten Winkeln ist damit jede Lage abgedeckt.
 - **Markiertes Ziffernfeld mit Neigung.** Wer das Ziffernfeld von Hand markiert, bekommt jetzt auch innerhalb der Markierung die gemessene Neigung. Bisher suchte die App dort nur fast gerade und landete bei einem schrägen Zählwerk auf den geraden Zeilen der Seriennummer.
 - *English:* The self-setup also finds counters hanging far askew: with the counter 21° to 69° askew in the picture (e.g. 30°), the self-setup never found it, because it searched only up to 20° tilt plus right angles. It now measures and searches up to 45° tilt, which together with the right angles covers every position. A digit field marked by hand now gets the measured tilt inside the marking as well; before, the app searched it almost level only and settled on the straight lines of the serial number when the counter hung askew.
 
-## 0.5.51
+## 0.5.51 – 26.11.2026
 
 - **Breite Bildschirme nutzen.** Ab etwa 1400 Pixel Breite (Full HD) stehen Übersicht, Werkzeuge und Einstellungen in zwei Spalten: Zählerstand, Status und Verbrauch links, die Bilder der Prüfung und der Selbsteinrichtung rechts; unter Werkzeuge links die Werkzeuge, rechts der manuelle Test. Die Seiten sind dadurch nur noch etwa halb so lang. Auf Handy und Tablet bleibt alles wie bisher.
 - **Einrichtungsassistent behält die Selbsteinrichtung.** Wer den Assistenten nach einer erfolgreichen Selbsteinrichtung noch einmal durchging, sah „Manuell einrichten“ vorausgewählt, weil die gefundenen Rahmen intern als feste Rahmen gespeichert werden. Jetzt steht dort wieder „Automatische Selbsteinrichtung (empfohlen)“. Speichern behält die gefundenen Rahmen, solange Bildquelle und Ziffernzahl gleich bleiben; eine neue Selbsteinrichtung startest du wie bisher mit „Selbsteinrichtung starten“ in den Einstellungen.
@@ -38,19 +45,19 @@
 - **Installer-Seite: WLAN einrichten ohne neu zu flashen.** Ein eigener Knopf „WLAN einrichten“ verbindet sich mit einer schon geflashten Zählerkamera und trägt das WLAN ein. Nach der Installation wartet der Installer jetzt bis zu 30 Sekunden auf die Kamera, bevor er die WLAN-Abfrage auslässt; die Seite sagt, dass der erste Start etwas dauert. Neue Hilfe „Nach der Installation kommt keine WLAN-Abfrage“.
 - *English:* Wide screens are used: from about 1400 pixels width (Full HD), overview, tools and settings show two columns – reading, status and consumption on the left, the pictures of the check and the self-setup on the right; under tools the tools on the left and the manual test on the right. Pages are about half as long; phones and tablets stay as before. The setup wizard keeps the self-setup: after a successful self-setup, walking through the wizard again showed “Set up manually”, because the frames found are stored as fixed frames internally. It now shows “Automatic setup (recommended)” again, and saving keeps the frames as long as image source and number of digits stay the same; a new self-setup starts with “Start self-setup” in the settings as before. The firmware installer is now also under Tools › Meter camera firmware, also to enter the Wi-Fi again on a camera that is already flashed. Installer page: a separate “Set up Wi-Fi” button connects to an already flashed meter camera and enters the Wi-Fi without flashing again. After an installation the installer now waits up to 30 seconds for the camera before it skips the Wi-Fi prompt, and the page says that the first start takes a moment. New help entry “No Wi-Fi prompt after the installation”.
 
-## 0.5.50
+## 0.5.50 – 26.11.2026
 
 - **Keine Nachprüfung mehr für eine drehende Rolle.** Solange Gas fließt, steht die letzte verglichene Rolle fast immer zwischen zwei Ziffern. Bisher las die App sie bei jeder Prüfung bis zu 25 Sekunden lang nach, verschob dafür probeweise ihren Rahmen und meldete nach drei solchen Prüfungen „Rahmen der letzten Stelle sitzt daneben“. Jetzt erkennt sie am laufenden Verbrauch, dass sich die Rolle dreht: Die Prüfung wird sofort mit einer Nachkommastelle weniger bestätigt, ohne Nachprüfung, ohne Nacharbeit im Hintergrund und ohne den Hinweis auf den Rahmen. Steht der Zähler still und bleibt die Stelle trotzdem unklar, prüft die App wie bisher nach.
 - *English:* No more re-check for a turning roller: while gas flows, the last compared roller is between two digits most of the time. The app used to re-read it for up to 25 seconds on every check, moved its frame for trials and reported “Frame of the last digit is off” after three such checks. It now sees from the running consumption that the roller is turning: the check is confirmed one decimal coarser at once, without a re-check, without background work and without the frame notice. When the meter stands still and the digit stays unclear, the app re-checks as before.
 
-## 0.5.49
+## 0.5.49 – 26.11.2026
 
 - **Keine Sprünge durch falsch gelesene Ziffern mehr.** Wurde eine Ziffer auf zwei Bildern hintereinander gleich falsch gelesen (etwa eine 1 als 7), galt der Stand bisher als bestätigt und der Zähler sprang um mehrere Zehntel nach oben; die richtigen Werte danach wurden verworfen, bis der echte Stand aufgeholt hatte. Die App prüft jetzt jeden Stand ohne Vergleichswert gegen den Durchfluss, den dein Zähler in den letzten Tagen wirklich erreicht hat (doppelter üblicher Tageshöchstwert, mindestens 1,5 m³/h). Ein größerer Sprung wird nicht übernommen; die App wartet auf die nächste Ablesung. Solange noch zu wenige Ablesungen vorliegen, gilt wie bisher der eingestellte Höchstdurchfluss.
 - **Manueller Test mit eigenem Bild funktioniert wieder.** Ein hochgeladenes Bild wird jetzt wirklich für den ganzen Test verwendet. Bisher holte die App bei einer Kamera als Bildquelle ab dem zweiten Leseversuch wieder ein frisches Kamerabild, und unter „Originalbild zum Ablesen“ stand danach das Kamerabild statt des eigenen Bilds. Handyfotos waren außerdem meist zu groß und wurden abgelehnt; große Fotos verkleinert die App jetzt vor dem Hochladen von selbst.
 - **Zähler-Demo zeigt das Bild sofort.** Während die Demo ein Bild prüft, sind das Bild und die Schritte der Prüfung direkt zu sehen; das Ergebnis und die gelesenen Ziffern kommen dazu, sobald die Prüfung fertig ist.
 - *English:* No more jumps from misread digits: a digit read wrong the same way on two pictures in a row (a 1 as a 7, for example) used to count as confirmed, the reading jumped up by several tenths and the correct values afterwards were discarded until the real reading had caught up. Every reading without a comparison value is now checked against the flow your meter really reached in the last days (twice the usual daily peak, at least 1.5 m³/h); a larger jump is not taken over and the app waits for the next reading. Until enough readings exist, the configured maximum flow applies as before. The manual test with your own image works again: an uploaded image is now used for the whole test. With a camera as image source the app used to fetch a fresh camera picture from the second read attempt on, and “Original image for reading” then showed the camera picture instead of yours. Phone photos were usually too large and were rejected; the app now makes large photos smaller on its own before the upload. The meter demo shows the picture at once: while a demo picture is checked, the picture and the steps of the check are visible right away, and the result and the digits read follow when the check is done.
 
-## 0.5.47
+## 0.5.47 – 26.11.2026
 
 - **Weniger Last für Home Assistant.** Die App schickt ihre Sensoren nur noch an Home Assistant, wenn sich etwas geändert hat; unveränderte Werte gehen höchstens alle 30 Minuten erneut hinaus, damit sie auch einen Neustart von Home Assistant überstehen. Antwortet Home Assistant nicht, wartet die App mit dem nächsten Versuch schrittweise länger (30 Sekunden bis 5 Minuten), statt einen startenden oder überlasteten Home Assistant sofort wieder zu belasten.
 - **Lesen schont den Rechner.** Die Ziffern werden höchstens zu dritt gleichzeitig gelesen und immer mit einem Prozessorkern weniger, als der Rechner hat; bei hoher Auslastung oder knappem Arbeitsspeicher nacheinander. Jeder Leseprozess nutzt nur noch einen Thread, und die App läuft mit niedrigerer Priorität als Home Assistant.
@@ -59,76 +66,76 @@
 - **Systemstatus mit mehr Kennzahlen.** Der Systemstatus nennt jetzt auch, wie viele Zustände die App an Home Assistant geschickt oder als unverändert ausgelassen hat, sowie Threads und offene Dateien der App.
 - *English:* Less load on Home Assistant: the app sends its sensors only when something changed (unchanged values at most every 30 minutes, so they survive a restart of Home Assistant) and waits longer step by step (30 seconds up to 5 minutes) when Home Assistant does not answer. Reading digits spares the machine: at most three reads at a time and always one CPU core fewer than the machine has, one after another under high load or low memory; every OCR process uses one thread, and the app runs with a lower priority than Home Assistant. Open pages poll every second only during a setup or check, otherwise every 5 seconds, and not at all while hidden. The app stops cleanly at once when it is stopped or updated. The system status also shows the state writes sent and skipped, threads and open files.
 
-## 0.5.46
+## 0.5.46 – 23.11.2026
 
 - **Tages-, Monats- und Jahresverbrauch samt Kosten direkt aus der App.** Die App liefert jetzt den Verbrauch für heute, diesen Monat und dieses Jahr als eigene Sensoren, in m³ und – mit eingetragenen Umrechnungswerten – in kWh. Unter „Verbrauch auch in kWh“ lassen sich zusätzlich Arbeitspreis (Cent/kWh) und Grundpreis (€/Jahr) von der Gasabrechnung eintragen. Dann rechnet die App auch die Gaskosten aus: kWh mal Arbeitspreis plus der anteilige Grundpreis für die bisherigen Tage. Die Werte beginnen um Mitternacht und zum Monats- und Jahreswechsel von selbst neu, Hilfsmittel wie Verbrauchszähler in Home Assistant braucht es dafür nicht mehr. Die Übersicht zeigt Monat und Jahr unter „Verbrauch“. Beim ersten Start zählt die App rückwirkend, soweit ihre Verbrauchsstatistik reicht (etwa eine Woche); ein früherer Monats- oder Jahresbeginn ist als „seit Beginn der Zählung“ gekennzeichnet.
 - *English:* Daily, monthly and yearly consumption including costs directly from the app: new sensors for today, this month and this year in m³ and, once the conversion values are set, in kWh. Below “Consumption in kWh too” you can also enter the energy price (cents/kWh) and the standing charge (€/year) from your gas bill; the app then works out the gas costs (kWh × energy price plus the share of the standing charge for the days so far). The values start again on their own at midnight and at the change of month and year, so no utility meter helpers are needed in Home Assistant. The overview shows month and year below “Consumption”. On the first start the app counts back as far as its consumption statistics reach (about a week); an earlier start of the month or year is marked “since the app started counting”.
 
-## 0.5.45
+## 0.5.45 – 23.11.2026
 
 - **Alle Schattenverfahren einzeln wählbar.** Unter „Experimentelle Funktionen (Schattenbetrieb)“ stehen jetzt neben den beiden Experimenten auch die vier Verfahren, die ins Schattenmodus-Protokoll schreiben: unklare Nachkommastellen schätzen, Stillstand per Bildvergleich erkennen, Ausrichtung des Kamerabilds erkennen und Rahmen nach Feldern mit Ziffer vorsortieren. Jedes lässt sich auf „Aus“ oder „Schattenmodus“ stellen. Die vier sind wie bisher an, sobald experimentelle Funktionen eingeschaltet sind. Bisher liefen sie nur mit dem Hauptschalter und tauchten in der Auswahl gar nicht auf.
 - *English:* All shadow procedures can be chosen one by one: below “Experimental functions (shadow mode)” the four procedures that write the shadow mode log now appear next to the two experiments (estimate unclear decimals, detect standstill by picture comparison, detect the orientation of the camera picture, presort frames by fields with a digit), each set to “Off” or “Shadow mode”. As before they are on as soon as experimental functions are switched on; until now they only followed the main switch and did not appear in the choice at all.
 
-## 0.5.44
+## 0.5.44 – 23.11.2026
 
 - **Kamera-Diagnose zählt richtig.** Das erste Bild einer Gegenprüfung, das noch auf die zweite Aufnahme wartet, zählt nicht mehr als fehlgeschlagene Prüfung. Es hat noch kein Ergebnis. Die Erfolgsquote in der Diagnose war dadurch zu niedrig.
 - *English:* The camera diagnosis counts correctly: the first picture of a cross-check that still waits for the second one no longer counts as a failed check, as it has no result yet. The success rate in the diagnosis was too low because of it.
 
-## 0.5.43
+## 0.5.43 – 23.11.2026
 
 - **Stillstand im Schattenmodus vergleichbar.** Der Stillstand per Bildvergleich wird jetzt mit den Stellen verglichen, die beide Prüfungen gelesen haben. Dafür müssen die vollen Kubikmeter und mindestens eine Nachkommastelle gelesen sein. Bisher zählte kein Eintrag, weil bei zwei verglichenen Nachkommastellen die dritte nie gelesen wird.
 - **Kamera-Diagnose nennt eine niedrige Erfolgsquote.** Waren in den letzten 24 Stunden weniger als die Hälfte der Prüfungen erfolgreich, steht das jetzt mit Zahlen bei den Hinweisen, samt Verweis auf die Leseversuche.
 - *English:* Standstill in shadow mode can be compared now: the picture comparison is checked against the digits both checks read (whole cubic metres and at least one decimal); before, no entry counted because with two compared decimals the third one is never read. The camera diagnosis names a low success rate: when fewer than half of the checks of the last 24 hours succeeded, the hints say so with numbers and point to the reading attempts.
 
-## 0.5.42
+## 0.5.42 – 23.11.2026
 
 - **Kamera-Diagnose.** Unter den Werkzeugen steht jetzt „Kamera-Diagnose“. Sie zeigt, wie gut das Bild der letzten Prüfung zum Lesen taugt: Größe und Zeit des Bildes sowie Helligkeit, Kontrast und Schärfe des Zählwerks. Dazu kommt, wie viele Prüfungen in den letzten 24 Stunden liefen, wie viele davon erfolgreich waren und wie oft die Bildquelle kein neues Bild lieferte. Darüber stehen klare Hinweise, etwa „Zählwerk sehr dunkel: Licht oder Belichtung der Kamera prüfen“ oder „Keine Auffälligkeiten“. Die App holt dafür kein neues Bild und schaltet kein Licht.
 - *English:* Camera diagnosis: below the tools, “Camera diagnosis” shows how well the picture of the last check can be read (size and time of the picture, brightness, contrast and sharpness of the counter), how many checks ran in the last 24 hours, how many succeeded and how often the image source delivered no new picture – with plain hints on top such as “Counter very dark: check the light or the exposure of the camera” or “Nothing unusual”. The app fetches no new picture for this and switches no light.
 
-## 0.5.41
+## 0.5.41 – 23.11.2026
 
 - **Vorsortierung der Rahmen im Schattenmodus.** Die Einrichtung probiert auf jedem Bild mehrere mögliche Rahmen nacheinander aus, und jedes Lesen kostet einige Sekunden. Jetzt zählt die App zur Probe vor dem Lesen, wie viele Ziffernfelder eines Rahmens überhaupt ein Zeichen zeigen. Im Schattenmodus-Protokoll steht dann, an welcher Stelle der gefundene Rahmen geprüft wurde und an welcher er stünde, wenn die Rahmen mit den meisten gefüllten Feldern zuerst drankämen. Die Reihenfolge der Einrichtung ändert sich dadurch noch nicht. Das läuft nur mit „Experimentelle Funktionen testen“.
 - *English:* Presorting the frames in shadow mode: the setup tries several possible frames per picture one after another, and each reading costs seconds. On trial, the app now counts before reading how many digit fields of a frame show a character at all; the shadow mode log shows at which place the found frame was tested and where it would be if frames with the most filled fields came first. The order of the setup does not change yet. Runs only with “Test experimental functions”.
 
-## 0.5.40
+## 0.5.40 – 23.11.2026
 
 - **Farbige Leseversuche.** In der Tabelle der Leseversuche ist jetzt zu sehen, was je Versuch zählte. Grüne Ziffern gehen in den Stand ein. Rote, durchgestrichene Ziffern wurden verworfen, weil die anderen Versuche etwas anderes lasen. Blasse Stellen wurden nicht gelesen. Die Ergebniszeile zeigt den Stand wie auf dem Zählwerk: volle Kubikmeter auf dunklen, Nachkommastellen auf roten Rollen. Der Rahmen jeder Rolle ist grün, wenn alle Versuche übereinstimmen, gelb, wenn sie schwankten, und rot, wenn die Stelle unklar blieb.
 - *English:* Coloured reading attempts: the table of reading attempts now shows what counted per attempt – green digits count for the reading, red struck-through digits were rejected because the other attempts read something else, faint positions were not read. The result row shows the reading like the counter (whole cubic metres on dark rollers, decimals on red ones), each roller framed green when all attempts agreed, yellow when they varied and red when the position stayed unclear.
 
-## 0.5.39
+## 0.5.39 – 23.11.2026
 
 - **Protokoll für den Support teilen.** Unter „Debug-Protokoll“ steht jetzt „Für den Support herunterladen“ mit Wahl des Zeitraums: letzte Stunde, 6 Stunden, 24 Stunden, 3 Tage oder alles. Die Datei enthält Zählerstände, Uhrzeiten und Leseergebnisse der Prüfungen. Gerätenamen, Namen und Adressen der Bildquelle, Netzwerk- und E-Mail-Adressen und alles, was nach einem Schlüssel aussieht, ersetzt die App vorher selbst. So lässt sich das Protokoll öffentlich an eine Fehlermeldung hängen, ohne selbst etwas zu schwärzen. Das Fehlerformular verweist darauf.
 - *English:* Share the log with the support: below “Debug log”, “Download for the support” takes a period (last hour, 6 hours, 24 hours, 3 days or everything). The file holds meter readings, times and reading results of the checks; device names, names and addresses of the image source, network and e-mail addresses and anything that looks like a key are replaced by the app first, so the log can be attached to a public bug report without blacking out anything. The bug report form points to it.
 
-## 0.5.38
+## 0.5.38 – 23.11.2026
 
 - **Countdown bei verdeckter Stelle.** Die Karte „Ziffer verdeckt“ zeigt jetzt, wie lange die App noch auf den eingetragenen Zählerstand wartet. Danach setzt sie die verdeckte Nachkommastelle selbst ein: eine 0 oder die kleinste Ziffer, mit der der Stand nicht unter den letzten bekannten fällt. Alle anderen Stellen werden weiter gelesen, volle Kubikmeter nie geschätzt. Die Prüfung dafür kommt direkt nach Ablauf der Zeit und nicht erst mit der nächsten planmäßigen Prüfung.
 - *English:* Countdown for a hidden digit: the “Digit hidden” card now shows how long the app still waits for an entered reading; then it fills the hidden decimal itself with a 0, or with the smallest digit that keeps the reading from falling below the last known one. All other digits are still read and whole cubic metres are never estimated. The check that does it comes right when the time is up, not only with the next scheduled check.
 
-## 0.5.37
+## 0.5.37 – 23.11.2026
 
 - **Ausrichtung des Kamerabilds im Schattenmodus.** Nach jeder gespeicherten Einrichtung prüft die App zur Probe, ob das Bild richtig gedreht und gespiegelt ist. Dazu nutzt sie zwei Hinweise: die Beschriftung auf dem Zähler, deren Leserichtung die Texterkennung bestimmt, auch gespiegelt, und die roten Nachkommarollen vieler Gaszähler, die aufrecht rechts liegen. Das Ergebnis steht im Schattenmodus-Protokoll neben der gespeicherten Drehung. Die App ändert dabei nichts. Das läuft nur mit „Experimentelle Funktionen testen“.
 - *English:* Orientation of the camera picture in shadow mode: after every saved setup the app checks on trial whether the picture is turned and mirrored correctly, from the labels on the meter (the text recognition tells their reading direction, also mirrored) and from the red decimal rollers of many gas meters, which sit on the right when upright. The result goes to the shadow mode log next to the saved rotation; nothing is changed. Runs only with “Test experimental functions”.
 
-## 0.5.36
+## 0.5.36 – 23.11.2026
 
 - **Eigenes Schattenmodus-Protokoll.** Neue Verfahren, die nur zur Probe mitlaufen, schreiben jetzt in ein eigenes Protokoll statt ins Debug-Protokoll. Jeder Eintrag zeigt, was das Verfahren gefunden hat, was die bewährte Prüfung mit demselben Bild ergab und ob beides zusammenpasst. Unter „Schattenmodus-Protokoll“ steht für jedes Verfahren, wie oft es lief und wie oft es passte oder abwich. Das Protokoll lässt sich herunterladen.
 - **Nur mit „Experimentelle Funktionen testen“.** Die Schätzung unklarer Nachkommastellen und der Stillstand per Bildvergleich laufen jetzt nur noch, wenn der Schalter an ist, so wie die Experimente schon bisher. Ist er aus, laufen sie nicht mit, erzeugen keine Last und schreiben nichts.
 - *English:* Own shadow mode log: methods that only run on trial now write to their own log instead of the debug log. Each entry shows what the method found, what the established check gave for the same picture and whether both agree; “Shadow mode log” lists per method how often it ran, matched or differed, and the log can be downloaded. The estimate of unclear decimals and the standstill comparison now run only with “Test experimental functions” switched on, like the experiments before; with the switch off they do not run, cause no load and write nothing.
 
-## 0.5.35
+## 0.5.35 – 23.11.2026
 
 - **Die Richtung des Zählwerks entscheidet die freie Lesung.** Hängt ein Zähler seitlich, liefert derselbe Rahmen um 180° verdreht oft trotzdem einen passenden Stand. Beim Lesen ergänzt die App unklare volle Kubikmeter aus dem bekannten Stand. So las auch das kopfstehende Bild die richtigen vollen Kubikmeter, und nur die Nachkommastellen waren Unsinn. Der Vergleich mit dem letzten Stand behielt dann den falschen Rahmen. Jetzt liest die Einrichtung einen Rahmen und denselben Rahmen andersherum zusätzlich ohne diese Ergänzung. Es gewinnt die Richtung, deren Ziffern klar besser zum Zähler passen, auch wenn ein Rahmen eine Ziffer versetzt sitzt. Das gilt auch für einen schon bekannten Rahmen und für den ersten Teiltreffer.
 - **Kein Stand unter dem zuletzt gelesenen.** Bleibt die Richtung so offen, nimmt die Einrichtung keinen Rahmen, der deutlich weniger liest als der Stand, den die Kamera zuletzt gelesen hat. Beim 180°-Vergleich gilt so ein Stand auch nicht mehr als der nähere. Bisher gewann der niedrigere, falsche Stand, weil er näher am letzten gebuchten Stand lag.
 - **Fehlerprotokoll:** Pro Einrichtungsbild steht dort, was beide Richtungen frei gelesen haben und wie gut das zum Zähler passt. Die Liste der verworfenen Rahmen nennt den neuen Grund „liest weniger als der zuletzt gelesene Stand“.
 - *English:* The direction of the counter follows the free reading: on a meter hanging sideways, the same frame turned by 180° often still gave a fitting reading, because the app completes unclear whole cubic metres from the known reading; the picture upside down read the right whole cubic metres with garbage decimals, and the comparison with the last reading kept the wrong frame. The setup now also reads a frame and the same frame the other way round without that completion, and the direction whose digits clearly fit the meter better wins, even with a frame one roller off – also for a frame known before and for the first partial hit. When the direction stays open, the setup takes no frame that reads clearly less than the reading the camera saw last, and such a reading no longer counts as the closer one in the 180° comparison (before, the lower wrong reading won because it lay closer to the last booked reading). The debug log shows per setup picture what both directions read freely and how well it fits; the list of rejected frames names the new reason “reads less than the last reading seen”.
 
-## 0.5.34
+## 0.5.34 – 23.11.2026
 
 - **Kamerabild in 90°-Schritten drehen.** Unter dem geprüften Ausschnitt stehen jetzt „↺ Bild 90° nach links drehen“ und „↻ Bild 90° nach rechts drehen“. Sie ersetzen den Knopf „Um 180° drehen“, denn zwei Klicks ergeben 180°. Wie beim Spiegeln dreht die App ab dann jedes Kamerabild so, auch bei den Prüfungen danach, und die Einrichtung sucht das Zählwerk neu. Ein seitlich hängender Zähler liegt so waagerecht und wird mit der normalen Suche gefunden. Unter den Knöpfen steht, wie das Kamerabild gerade gedreht oder gespiegelt ist.
 - *English:* Turn the camera picture in quarter turns: below the tested cut-out, “Turn the picture 90° left” and “… right” replace the 180° button (two clicks make 180°). Like mirroring, every camera picture is turned that way from then on, also for the later checks, and the setup searches the counter again – a meter hanging sideways then lies level and is found by the normal search. A note below the buttons says how the camera picture is turned or mirrored now.
 
-## 0.5.33
+## 0.5.33 – 23.11.2026
 
 - **Die automatische Prüfung zeigt ihre Schritte wie die Einrichtung.** Neben dem Testbild steht jetzt „So läuft die Prüfung“ mit fünf Schritten: Kamerabild holen, Ziffern lesen, unklare Stellen nachprüfen, mit dem letzten Stand abgleichen, Zählerstand übernehmen. Während einer Prüfung ist der laufende Schritt markiert, beim Lesen mit dem aktuellen Versuch. Danach sieht man, wo die letzte Prüfung stehen geblieben ist, etwa bei unklaren Ziffern. Bei einer bestätigten Prüfung ist alles abgehakt, samt übernommenem Stand.
 - **„Aktuelles Testbild“ statt „Letztes Testbild“.** Sobald eine Prüfung den Zählwerkausschnitt hat, zeigt die Übersicht ihn, beschriftet als „Bild dieser Prüfung“. Am Ende ersetzt ihn das farbige Ergebnis. Vorher stand dort während einer Prüfung das abgeblendete Bild der vorigen, und das hat verwirrt.
@@ -136,13 +143,13 @@
 - **Hintergrundaufgaben:** „Unklares Ergebnis nachprüfen“ zeigt während einer laufenden Prüfung nicht mehr das Ergebnis der vorigen Prüfung (etwa „Zeitbudget aufgebraucht“), sondern „wird nach dieser Prüfung ausgewertet“.
 - *English:* The automatic check shows its steps like the setup: beside the test image, “How the check runs” lists getting the camera image, reading the digits, re-checking unclear digits, comparing with the last reading and taking over the meter reading – the running step is marked (with the current attempt while reading), and afterwards you see where the last check stopped. “Current test image” replaces “Latest test image”: as soon as a check has its cut-out, the overview shows it as the picture of this check, replaced by the coloured result at the end (before, the dimmed picture of the previous check stood there during a check). The meter demo uses the same picture of the read digits as the automatic check and a step overview. In the background tasks, “Re-checking an unclear result” no longer shows the previous check's result while a check runs.
 
-## 0.5.32
+## 0.5.32 – 23.11.2026
 
 - **„Um 180° drehen“ wirkt sofort.** Der Klick bricht die Prüfung des aktuellen Bildes ab und holt direkt ein neues Bild. Bisher wartete die App, bis das laufende Bild fertig ausgewertet war, und das konnte einige Minuten dauern. Die neue Richtung steht sofort in der Anzeige. Das nächste Bild prüft zuerst nur den gedrehten Rahmen, statt wieder alle Rahmen zu durchsuchen. Liest der gedrehte Rahmen nicht, sucht die App wie gewohnt weiter.
 - **180°-Vergleich auch mit unklaren Nachkommastellen.** Liest der gedrehte Rahmen die vollen Kubikmeter, aber nicht die Nachkommastellen, zählt sein Stand trotzdem für den Vergleich mit dem letzten bekannten Stand. Liegt er deutlich näher daran, wird der andere Rahmen verworfen. Außerdem liest die App immer genau den gedrehten Zwilling des Rahmens. Andere Rahmen in der Gegenrichtung mit anderem Zuschnitt, die nur Unsinn gelesen hatten, verhindern die Gegenprobe nicht mehr.
 - *English:* “Turn by 180°” takes effect at once: the click ends the evaluation of the current picture and takes a new one right away (before, the app finished the running picture, which could take minutes); the new direction shows at once, and the next picture first tests only the turned frame instead of searching all frames again. The 180° comparison also works with unclear decimals: when the turned frame reads the whole cubic metres but not the decimals, its reading still counts against the last known reading, and the exact turned twin is always read, so other frames in the opposite direction that read garbage no longer prevent the cross-check.
 
-## 0.5.31
+## 0.5.31 – 23.11.2026
 
 - **Ausrichtung direkt in der Einrichtung korrigieren.** Unter dem geprüften Ausschnitt stehen zwei Knöpfe:
   - „Steht auf dem Kopf? Um 180° drehen“: Die laufende Einrichtung prüft mit dem nächsten Bild in der gedrehten Richtung weiter. Ein zweiter Klick dreht wieder zurück. Die gewählte Richtung gilt auch dann, wenn der letzte bekannte Stand etwas anderes nahelegt.
@@ -150,12 +157,12 @@
 - **Seitlich hängender Zähler wird nicht mehr nur kopfüber gesucht.** Fand die Einrichtung einen seitlichen Zähler beim ersten Bild in der falschen Richtung, blieb nur diese Richtung in der Liste. Sie las nie eindeutig, und die richtige Richtung wurde nicht mehr geprüft. Solange nichts eindeutig gelesen ist, liest die App seitliche Rahmen jetzt auf jedem Bild auch um 180° gedreht. So kommt die richtige Richtung in die Liste.
 - *English:* Correct the orientation right in the setup: below the tested cut-out, “Upside down? Turn by 180°” makes the running setup continue in the turned direction with the next picture (a second click turns it back, and the chosen direction wins even if the last known reading suggests otherwise), and “Mirror-inverted? Mirror the picture” mirrors every camera picture from then on, also for the later checks, and makes the setup search the counter again (a second click undoes it). A meter hanging sideways is no longer searched only upside down: when the first picture found it in the wrong direction, only that direction stayed in the list, never read clearly, and the right one was not tested again. While nothing reads clearly, sideways frames are now also read turned by 180° on every picture.
 
-## 0.5.30
+## 0.5.30 – 23.11.2026
 
 - **Angezeigter Zählerstand springt nicht mehr zurück.** Nach einer neuen Einrichtung konnte die App eine verdeckte Stelle aus einem später eingetragenen, aber niedrigeren Stand ergänzen. Der angezeigte Zählerstand fiel dann unter den zuvor angezeigten. Ein eingetragener oder noch unbestätigter Stand, der unter einem bereits gezählten liegt, ersetzt diesen jetzt nicht mehr als Untergrenze. Der Zähler läuft nie rückwärts. Der angezeigte Zählerstand geht nur noch zurück, wenn die App einen früheren Wert nachweislich als Lesefehler erkannt hat. Der Gesamtverbrauch war davon nie betroffen.
 - *English:* The shown meter reading no longer steps back: after a new setup the app could fill a hidden digit from a reading entered later but lower than the one counted before, and the shown reading fell below the previous one. An entered or still unconfirmed reading below a counted one no longer replaces it as the lower bound (the meter never runs backwards), and the shown reading only goes back once the app has proven an earlier value a misread. The total consumption was never affected.
 
-## 0.5.29
+## 0.5.29 – 23.11.2026
 
 - **„Zählwerk finden“ wird erst abgehakt, wenn das Zählwerk wirklich gefunden ist.** Bisher galt der Schritt als erledigt, sobald es Rahmen-Kandidaten gab, auch wenn der geprüfte Rahmen quer über dem Zähler oder verdreht lag. Jetzt läuft der Schritt, bis ein Rahmen einen plausiblen Stand gelesen hat, und zeigt so lange, wie viele Rahmen getestet wurden und mit welcher Drehung. Ein Rahmen, der nur geprüft wird, ist im Kamerabild gestrichelt und heißt „Rahmen wird geprüft“. Erst ein passender Rahmen ist durchgezogen.
 - **Kein um 180° verdrehter Rahmen mehr.** Ein seitlich hängender Zähler lässt sich auch kopfüber als Zahl lesen. Die Einrichtung konnte so einen verdrehten Rahmen bestätigen, dessen Stand einige Kubikmeter über dem letzten lag. Jetzt liest sie zu einem neuen Rahmen auch den um 180° gedrehten und nimmt den, der näher am letzten bekannten Zählerstand liegt.
@@ -164,56 +171,56 @@
 - **Gelernter Durchfluss bleibt beim Zurücksetzen.** Wer beim Zurücksetzen die Verbrauchsstatistik behält, behält jetzt auch den gelernten Durchfluss.
 - *English:* “Find the counter” is ticked only once the counter has really been found: before, the step counted as done as soon as there were frame candidates, even when the tested frame lay across the meter or turned. Now it keeps running until a frame has read a plausible value and shows how many frames were tested and at which rotation; a frame that is only being tested is drawn dashed and labelled as such. A meter hanging sideways can also be read upside down as a number, and the setup could confirm such a frame several cubic metres above the last reading – now it also reads a new frame turned by 180° and takes the one closer to the last known reading. A new frame may claim only as much consumption since the last counted reading as the learned flow allows (without a learned value half the configured maximum, at least 1.5 m³/h); this now also applies to frames whose last digit was read again and to partial hits, which skipped the check before, and a cleanly read but implausible frame no longer ends the search early. Rejected frames show what they read, and a reset that keeps the consumption statistics now keeps the learned flow as well.
 
-## 0.5.28
+## 0.5.28 – 22.11.2026
 
 - **Einrichtungsansicht nutzt die Breite.** Auf breiten Bildschirmen steht links die Schrittliste und rechts das gerade geprüfte Kamerabild mit Ausschnitt, darunter „Bilder bisher“. Vorher blieb die rechte Hälfte oft leer, und das Bild stand ganz unten. Der Fortschrittsbalken steht jetzt oben unter der Statuszeile. Die Liste der gefundenen Rahmen ist eingeklappt und steht am Ende. Auf dem Handy liegt alles untereinander.
 - **Rahmen im Kamerabild springt nicht mehr.** Der gelbe Rahmen erschien beim Laden eines neuen Bildes kurz als Punkt unter dem Bild, bevor er an seinen Platz rückte.
 - **Bildqualitäts-Hinweis über die volle Breite.** Der Text stand in einer schmalen Spalte neben dem Schalter.
 - *English:* The setup view uses its width: on wide screens the steps sit on the left and the picture being tested on the right, with the pictures so far below it – before, the right half often stayed empty and the picture sat at the very bottom. The progress bar moved up under the status line, and the list of found frames is folded away at the end. On phones everything stacks. The yellow frame in the camera picture no longer flashes as a dot below a newly loaded picture, and the image quality note spans the full width.
 
-## 0.5.27
+## 0.5.27 – 22.11.2026
 
 - **App startet wieder.** Seit 0.5.25 fehlte eine neue Programmdatei im App-Image, die App brach beim Start sofort ab. Die Datei ist jetzt enthalten. Ein neuer Test prüft künftig vor jeder Version, dass alles, was die App lädt, auch im Image landet.
 - *English:* The app starts again: since 0.5.25 a new program file was missing from the app image, so the app stopped right at start. The file is included now, and a new test checks before every release that everything the app loads ends up in the image.
 
-## 0.5.26
+## 0.5.26 – 22.11.2026
 
 - **Zusätze der Zählerkamera per Schalter.** Die Firmware bringt Zusätze mit, die nicht jeder braucht, etwa den WLAN-Kanal oder den WLAN-Zugangspunkt. Sie sind ab Werk aus. Ist die Zählerkamera gefunden, zeigt der Einrichtungsassistent dafür Schalter. Ein Klick schaltet einen Zusatz ein oder aus, ohne neu zu flashen. Home Assistant übernimmt das nach etwa 30 Sekunden.
 - *English:* Extras of the meter camera as switches: the firmware brings extras not everyone needs, such as the Wi-Fi channel or access point, off by default. Once the meter camera has been found, the setup wizard shows switches for them; one click turns an extra on or off without flashing again, and Home Assistant applies it after about 30 seconds.
 
-## 0.5.25
+## 0.5.25 – 22.11.2026
 
 - **Neue Zählerkamera mit einem Klick in Home Assistant.** Hat Home Assistant eine frisch installierte Zählerkamera im Netz gefunden, zeigt der Einrichtungsassistent sie unter „Zählerkamera bauen“ an. Ein Klick auf „In Home Assistant hinzufügen“ übernimmt sie, danach wählt der Assistent die Kamera von selbst aus. Der Umweg über Einstellungen → Geräte & Dienste entfällt. Braucht Home Assistant für die Kamera noch eine Angabe, sagt der Assistent das und verweist dorthin.
 - *English:* Add a new meter camera to Home Assistant in one click: once Home Assistant has discovered a freshly installed meter camera, the setup wizard shows it under “Build a meter camera”. One click on “Add to Home Assistant” takes it over, and the wizard then picks the camera by itself – no detour via Settings → Devices & services. If Home Assistant still needs an answer for the camera, the wizard says so and points there.
 
-## 0.5.24
+## 0.5.24 – 22.11.2026
 
 - **Zählerkamera mit einem Klick.** Für die gängigsten Kameraboards gibt es jetzt eine fertige ESPHome-Firmware: AI-Thinker ESP32-CAM, ESP32-S3-CAM (Freenove und AI-Thinker), Seeed XIAO ESP32S3 Sense und Waveshare ESP32-S3-ETH mit Netzwerkkabel. Board an den Computer stecken, auf der Installer-Seite „Installieren“ drücken, WLAN eintragen – fertig. ESPHome-Kenntnisse braucht es dafür nicht. Die Firmware erkennt den Kamerachip selbst (OV2640, OV3660, OV5640) und bringt Blitz, Belichtung, Verstärkung sowie Schalter zum Spiegeln und Umdrehen des Bildes mit. Neue Versionen erscheinen in Home Assistant als normales Firmware-Update. Wer selbst weiterbauen will, übernimmt die Kamera mit „Adopt“ in den ESPHome Device Builder.
 - **Bildquelle im Einrichtungsassistenten als Karten.** Statt einer Auswahlliste stehen im ersten Schritt vier Karten: Zählerkamera bauen, Kamera aus Home Assistant, Kamera mit Vergleichswert sowie AI on the Edge / SLFork. Unter „Zählerkamera bauen“ wählst du das Board und öffnest den Installer. Sobald die neue Kamera in Home Assistant angekommen ist, wählt der Assistent sie von selbst aus. Für Überwachungskameras oder ein Handy mit Bildadresse gibt es einen direkten Weg zur passenden Home-Assistant-Integration.
 - **Gerätesuche robuster.** Ein Sensor, der auf „_ip_address“ endet und zu keinem Gerät gehört, konnte die Suche nach Kameras und AI-on-the-Edge-Geräten abbrechen lassen. Das ist behoben.
 - *English:* Meter camera in one click: ready-made ESPHome firmware for the most common camera boards (AI-Thinker ESP32-CAM, ESP32-S3-CAM by Freenove and AI-Thinker, Seeed XIAO ESP32S3 Sense, Waveshare ESP32-S3-ETH with network cable). Plug the board into a computer, press “Install” on the installer page, enter your Wi-Fi – done, no ESPHome knowledge needed. The firmware detects the camera chip itself and brings flash, exposure, gain and switches to mirror or flip the picture; new versions show up as a normal firmware update in Home Assistant, and “Adopt” in the ESPHome Device Builder takes it over for your own changes. The first step of the setup wizard now shows four cards instead of a list; “Build a meter camera” opens the installer for the chosen board and picks the new camera by itself once it has arrived in Home Assistant. A sensor ending in “_ip_address” without a device can no longer break the device search.
 
-## 0.5.23
+## 0.5.23 – 22.11.2026
 
 - **Schrift auf dem Typenschild hält die Suche nicht mehr auf.** Las ein aufrechter Rahmen auf dem Typenschild ein paar verstreute Ziffern, etwa fünf Ziffern mit zweien hinter dem Komma, galt das Bild schon als richtig herum, und die Einrichtung probierte keine gedrehten Rahmen aus. Jetzt zählen dafür nur fast vollständig gelesene volle Kubikmeter. Bei einem schon quer oder auf dem Kopf eingerichteten Zähler hält nur noch eine übereinstimmend gelesene aufrechte Zählerreihe die Suche auf.
 - *English:* Digits on the label no longer stop the search: when an upright frame read a few scattered digits on the label (for example five digits, two of them decimals), the picture already counted as upright and the setup tried no turned frames. Only mostly read whole cubic metres count for that now. For a counter already set up sideways or upside down, only an upright row read consistently stops the search.
 
-## 0.5.22
+## 0.5.22 – 22.11.2026
 
 - **Neue Suche auch bei schon quer eingerichtetem Zähler.** War der Zähler schon um 90 Grad gedreht eingerichtet, las der alte Rahmen oft die vollen Kubikmeter. Die Einrichtung hielt die Suche damit für erledigt und probierte keine gedrehten Rahmen mehr aus – auch nicht die mit Schräglage aus 0.5.21. Jetzt zählt dafür nur noch ein aufrechter Rahmen. Außerdem darf die automatische Nachjustierung bei einem quer oder auf dem Kopf eingerichteten Zähler ebenfalls nach gedrehten Rahmen suchen.
 - *English:* A new search also for a counter already set up sideways: the old frame often read the whole cubic metres, so the setup took the search as done and never tried turned frames again – not even the tilted ones from 0.5.21. Only an upright frame counts for that now. The automatic readjustment may also search turned frames for a counter set up sideways or upside down.
 
-## 0.5.21
+## 0.5.21 – 22.11.2026
 
 - **Quer und zugleich schief hängender Zähler.** Lag das Zählwerk um 90 Grad gedreht im Bild und hing es zusätzlich ein paar Grad schief, suchte die Einrichtung nach der Vierteldrehung nur einen genau geraden Rahmen. Der schnitt am anderen Ende die Nachkommastellen ab, sie blieben dauerhaft unlesbar. Jetzt misst die Einrichtung auch nach einer Vierteldrehung die verbleibende Schräglage und übernimmt sie in die Drehung des Rahmens. Das gilt ebenso für einen auf dem Kopf stehenden Zähler.
 - *English:* A counter turned by a right angle that also hangs a few degrees askew: after the quarter turn the setup only looked for a perfectly straight frame, which cut off the decimals at the far end, so they stayed unreadable. The setup now measures the remaining tilt after a quarter turn and keeps it in the frame's rotation; the same applies to an upside-down counter.
 
-## 0.5.20
+## 0.5.20 – 22.11.2026
 
 - **Übersicht bleibt nicht mehr leer.** War die Oberfläche auf Englisch eingestellt und meldete die letzte Prüfung zwei gerade drehende Rollen, ließ sich die Übersicht nicht mehr öffnen. Die Überschrift dafür hatte an dieser Stelle keine englische Fassung. Sie ist ergänzt, und eine fehlende Übersetzung kann die Seite künftig nicht mehr abbrechen – notfalls erscheint die deutsche Überschrift.
 - *English:* The overview no longer stays blank: with the interface in English and a last check that reported two turning rollers, the page could not be opened because that heading had no English wording there. It has been added, and a missing translation can no longer break the page – the German heading is shown instead.
 
-## 0.5.19
+## 0.5.19 – 22.11.2026
 
 - **Spiegelung nur mit passenden Ziffern übernehmen.** Ohne Vergleichssensor prüfte die Bestätigung einer Spiegelung die sichtbaren Stellen gegen nichts. So konnte ein Rahmen übernommen werden, der eine volle Kubikmeter-Stelle falsch las (z. B. 5 statt 2). Jetzt müssen die gelesenen vollen Kubikmeter zum eingetragenen Zählerstand passen – mit dem, was der Zähler seitdem höchstens weitergelaufen sein kann. Passt es nicht, übernimmt die App den Rahmen nicht, sagt das in der Einrichtung und sucht weiter. Ein kürzlich eingetragener Zählerstand prüft die Rahmen von Anfang an mit.
 - **Schätzung unklarer Nachkommastellen im Schattenmodus.** Bleibt eine Nachkommastelle ohne Spiegelung unlesbar, rechnet die App jetzt nur mit, welche Werte vom letzten bestätigten Stand aus erreichbar wären, und schreibt das ins Debug-Protokoll. Am Ergebnis der Prüfung ändert sich nichts.

@@ -1754,6 +1754,16 @@ def publish_standalone(history, camera, token):
     publish_state(f"http://supervisor/core/api/states/{OCR_ENTITY}", payload, token)
 
 
+def kept_on_reset(path, keep_statistics):
+    """Files a factory reset with "keep statistics" leaves in place (0.5.58).
+
+    Keeping the statistics means the same meter stays: besides the history, the digit library
+    learned from that meter's pictures stays as well. Before, it was deleted, and a new setup
+    could no longer read dim rollers that the checks had read reliably with the library.
+    """
+    return keep_statistics and Path(path).name in (HISTORY.name, "digit-library.json")
+
+
 def factory_reset_history(history, keep_statistics=False):
     """Discard setup and checks while optionally retaining the verified consumption ledger."""
     if not keep_statistics:
@@ -3076,10 +3086,11 @@ def main():
                 HISTORY.with_name("digit-library.json"),
             )
             for path in paths:
-                if keep_statistics and path == HISTORY:
+                if kept_on_reset(path, keep_statistics):
                     continue
                 path.unlink(missing_ok=True)
-            digit_library.LIBRARY.clear()
+            if not keep_statistics:
+                digit_library.LIBRARY.clear()
             idle_work.forget_images(HISTORY.parent)
             # Left over from the removed "Experimentell · Mehrere Zähler" field (≤ 0.3.2).
             HISTORY.with_name("experimental-meters.json").unlink(missing_ok=True)

@@ -33,7 +33,7 @@ from checks import (
     DEFAULT_INTERVAL_MINUTES, FRESH_SAMPLE_AGE, RETRY_INTERVAL, REVIEW_AFTER, OCR_PROFILES,
     STANDALONE_PENDING, STANDALONE_PENDING_NOTICE, STANDALONE_REJECTED_NOTICE, STANDALONE_VERIFIED_NOTICE,
     STANDALONE_CACHED_CAPTURE_DELAY, MAX_OCR_ATTEMPTS, DEFAULT_FAILURE_PAUSE_MINUTES, MAX_FAILURE_PAUSE_MINUTES, MIN_FAILURE_PAUSE_MINUTES, SHIFTED_DIGIT_POSITIONS, ROW_SHIFT_READS, ROW_SHIFT_TRIALS, plausible_integer_digits, note_skew, skew_offset, SHIFTED_DIGIT_READS, missing_digit_pattern, single_missing_digit, disputed_digit_pattern, resolve_ocr_readings,
-    compare_sample, crop_register, lighting_ocr_profiles, read_register, read_with_retries, record_sample,
+    compare_sample, crop_register, lighting_ocr_profiles, read_cell_row, read_register, read_with_retries, record_sample,
     anchored_leading_digits, anchored_hidden_digits, within_anchor_bounds, anchor_bounds,
     learned_flow_limit, jump_flow_limit, jump_within_flow, JUMP_FLOW_NOTICE, slow_roller_digit, activity_phase, hidden_roller_flow, hidden_roller_interval, hidden_fill_reachable, hidden_fill_with_turning_roller,
                     estimated_hidden_digits, shadow_decimal_estimate, HIDDEN_ESTIMATE_AFTER, HIDDEN_ESTIMATE_NOTICE,
@@ -1257,10 +1257,17 @@ def read_digits_parallel(tasks):
     return [item.result() if isinstance(item, Future) else item for item in futures]
 
 
+CELL_ROW_CONFUSABLE = {"1": "7", "7": "1"}
+
+
 def read_visible_digits(register, integer_width, whole_boxes, fraction_boxes, light_digits, polarity, *, profile,
                         whole_digits=5, fraction_digits=3, deadline=None, prefer_boxes=False, recognize=None,
-                        whole_range=None, glyphs=True, parallel=None, needed_fraction=None, assumed_whole=""):
+                        whole_range=None, glyphs=True, parallel=None, needed_fraction=None, assumed_whole="",
+                        cell_row=None):
     """Read the register digit by digit; unclear digits come back as "?".
+
+    ``cell_row``: compare with all cells read as one line (``read_cell_row``, 0.5.59) when a
+    digit stays unclear. Default: only with the real OCR, not with a supplied test reader.
 
     ``needed_fraction``: decimal rollers beyond this count are not read at all and stay "?"
     (0.5.0). The routine check does not need them, and the last roller is the slowest to read.
@@ -1270,6 +1277,8 @@ def read_visible_digits(register, integer_width, whole_boxes, fraction_boxes, li
     # Real OCR calls are independent processes and may run side by side; a supplied reader
     # only when the caller says it is safe for threads.
     side_by_side = recognize is None if parallel is None else parallel
+    if cell_row is None:
+        cell_row = recognize is None
     recognize = recognize or read_register
     gather = read_digits_parallel if side_by_side else (
         lambda tasks: [task() if callable(task) else task for task in tasks])
@@ -1334,6 +1343,35 @@ def read_visible_digits(register, integer_width, whole_boxes, fraction_boxes, li
         fraction_cells = ["?" if whole_digits + index in glared
                           else glyph_match.combine(cell, glyph_scores(register, box, polarity, light_digits))
                           for index, (cell, box) in enumerate(zip(fraction_cells, fraction_boxes))]
+    if (glyphs and cell_row and len(whole_boxes) == whole_digits and len(whole) == whole_digits
+            and "?" in whole + "".join(fraction_cells)):
+        # 0.5.59: soft digits of a blurred picture that single-digit OCR misses or misreads
+        # (a 9 as 4) are read as one line. Unclear cells are filled where every variant of the
+        # line agrees, and a cell contradicting such a line is no longer trusted.
+        frames = [*whole_boxes, *fraction_boxes[:len(fraction_cells)]]
+        try:
+            row = read_cell_row(register, frames, light_digits, force_polarity=polarity != "auto",
+                                deadline=deadline)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            row = None
+        if row:
+            kept = len(assumed_whole) if assumed_whole.isdigit() else 0
+            cells = [*whole, *fraction_cells]
+            for index, digit in enumerate(row):
+                if index < kept or index in glared or digit == "?" or cells[index] == digit:
+                    continue
+                if cells[index] == CELL_ROW_CONFUSABLE.get(digit):
+                    # A 1 or 7 read on its own is kept: the line itself confuses the two.
+                    continue
+                if cells[index] == "?" and digit in CELL_ROW_CONFUSABLE:
+                    # The flag of a narrow 1 makes the line read 7 (29.11.): a 1 or 7 from the line
+                    # is used only where the digit shapes also prefer it to its partner.
+                    scores = glyph_scores(register, frames[index], polarity, light_digits)
+                    if scores.get(digit, 0.0) <= scores.get(CELL_ROW_CONFUSABLE[digit], 0.0):
+                        continue
+                cells[index] = digit if cells[index] == "?" else "?"
+            whole = "".join(cells[:whole_digits])
+            fraction_cells = cells[whole_digits:]
     if glyphs and "?" in whole + "".join(fraction_cells) and digit_library.LIBRARY.digits:
         # 0.4.0: unclear cells compared with this meter's own learned digit shapes.
         bright = bool(light_digits)
@@ -2744,7 +2782,7 @@ def main():
                                 *register[:4], options["helle_ziffern"], active_rules["polarity"], profile=profile,
                                 whole_digits=whole, fraction_digits=2 if reduced else fraction,
                                 deadline=deadline if ocr_deadline is None else ocr_deadline,
-                                prefer_boxes=bool(layout.digit_boxes), recognize=cached_digit,
+                                prefer_boxes=bool(layout.digit_boxes), recognize=cached_digit, cell_row=True,
                                 whole_range=None if free else glyph_range, parallel=True,
                             )
                             return two_decimal_reading(value) if reduced else value

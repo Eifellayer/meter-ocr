@@ -17,7 +17,7 @@ from consumption import accumulate_consumption
 from layout import (crop_coordinates, digit_box_settings, find_digit_row, find_neighbour_digit_rows,
                     dark_register_cells, find_dark_register, find_dark_strip, find_glyph_register, find_raw_digit_rows, normalize_digit_boxes,
                     rotated_width, same_digit_region, scale_digit_boxes, turn_crop, glare_slots, digit_presence,
-                    empty_digit_slots)
+                    empty_digit_slots, recenter_on_glyphs)
 
 from meter_learning import propose_digit_boxes
 
@@ -308,6 +308,8 @@ GLYPH_START_ANGLES = (0, 30, -30)
 # Colour difference between whole and decimal rollers that counts as a cue, in percent of the
 # brightness of a cell.
 COLOUR_SPLIT = 35.0
+# Largest sideways move of an evenly divided cell onto its digit, as a share of the pitch (0.5.59).
+RECENTER_LIMIT = .45
 
 
 def _cell_colours(image, window, count, first, last):
@@ -477,6 +479,10 @@ def glyph_register_layout(frame, whole_digits, fraction_digits, start=0, evidenc
         edges = [round((r - l) * i / count) for i in range(count + 1)]
         cells = [(a, 0, z, b - t) for a, z in zip(edges, edges[1:])]
         split = edges[whole_digits]
+        # An evenly divided window runs beside the digits when it is a little too wide (0.5.59:
+        # up to a third of a roller at the last digit on a blurred camera picture). Each cell is
+        # moved onto the stroke mass of the digit it covers.
+        cells = recenter_on_glyphs(strip, cells, RECENTER_LIMIT)
     proposal = neighbour_layout(frame, angle, (window, split, cells), whole_digits, fraction_digits)
     if proposal is None:
         return None

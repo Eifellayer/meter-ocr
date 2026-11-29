@@ -813,6 +813,24 @@ body{{max-width:100rem}}
 .two-columns > .column-side > :first-child{{margin-top:0}}
 #view-settings:not([hidden]){{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 1.25rem;align-items:start}}
 }}
+/* ---------- 0.5.57: grouped lists with large touch rows (settings, tools) ---------- */
+#settings > h2{{margin-bottom:.5rem}}
+#settings > .settings-item{{margin:0;padding:0;border:0;border-top:1px solid var(--edge);border-radius:0;background:transparent;box-shadow:none}}
+#settings > .settings-item > summary{{min-height:3.75rem;padding:.6rem .35rem .6rem .15rem;font-size:1.02rem;border-radius:var(--radius-sm);transition:background .15s}}
+#settings > .settings-item > summary:hover{{background:var(--surface-2)}}
+#settings > .settings-item > summary::after{{flex:none;margin-right:.35rem;transform:rotate(-45deg)}}
+#settings > .settings-item[open] > summary::after{{transform:rotate(45deg)}}
+#settings > .settings-item[open] > .manual-content{{padding:.2rem .15rem 1.2rem}}
+#tools-panel > details:not(#recognition-tools){{border-top:1px solid var(--edge)}}
+#tools-panel > details:not(#recognition-tools) > summary{{justify-content:space-between;min-height:3.75rem;width:100%;padding:.6rem .35rem .6rem .15rem;font-size:1.02rem;font-weight:650;color:var(--ink)}}
+#tools-panel > details:not(#recognition-tools) > summary::before{{order:2;width:.55rem;height:.55rem;margin:0 .35rem 0 .6rem;border-color:var(--muted);opacity:1}}
+#tools-panel > details[open]:not(#recognition-tools){{padding-bottom:1rem}}
+#tools-panel > details:not(#recognition-tools) > :not(summary){{margin-inline:.15rem}}
+#tools-panel > .manual-test-area{{border-top:1px solid var(--edge);padding-top:1rem}}
+@media(pointer:coarse){{
+#recognition-tools .check-actions{{display:grid;grid-template-columns:1fr;gap:.5rem}}
+#recognition-tools .check-actions button{{min-height:3.2rem;width:100%}}
+}}
 </style>
 <header>
 <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5a8 8 0 1 1 15 0"/><path d="M12 13l3.5-4"/><circle cx="12" cy="13.5" r="1.4" fill="currentColor"/><path d="M7 20h10"/></svg></span>
@@ -1150,6 +1168,7 @@ name: Zählerstand (OCR)</code></pre>
 <div><dt>Arbeitsspeicher belegt</dt><dd id="system-memory">–</dd></div>
 <div><dt>Arbeitsspeicher der App</dt><dd id="system-app-memory">–</dd></div>
 <div><dt>Temperatur</dt><dd id="system-temperature">–</dd></div>
+<div><dt>Letzte Prüfung</dt><dd id="system-last-check">–</dd></div>
 </dl>
 </details>
 <details id="camera-diagnosis">
@@ -5010,6 +5029,18 @@ document.querySelector('#shadow-log').addEventListener('toggle', async (event) =
   }}
 }});
 let systemMonitorTimer = null;
+// 0.5.57: what the most recent check cost, in plain words.
+function checkCostText(cost) {{
+  if (!cost || cost.seconds == null) return lang === 'en' ? 'none since the app started' : 'noch keine seit dem Start der App';
+  const en = lang === 'en';
+  const number = value => String(value).replace('.', en ? '.' : ',');
+  const parts = [number(cost.seconds) + ' s'];
+  if (cost.processor_seconds != null) parts.push(number(cost.processor_seconds) + (en ? ' s processor time' : ' s Rechenzeit'));
+  if (cost.ocr_starts != null) parts.push(cost.ocr_starts + (en ? ' text recognition runs' : ' Durchläufe der Texterkennung')
+    + (cost.ocr_parallel > 1 ? (en ? ', up to ' + cost.ocr_parallel + ' at once' : ', bis zu ' + cost.ocr_parallel + ' gleichzeitig') : ''));
+  if (cost.memory_mb != null) parts.push(cost.memory_mb + ' MB');
+  return parts.join(' · ');
+}}
 async function refreshSystemMonitor() {{
   if (document.hidden) return;
   const set = (id, text) => {{ document.querySelector(id).textContent = text; }};
@@ -5026,6 +5057,7 @@ async function refreshSystemMonitor() {{
     set('#system-temperature', data.temperature_c == null
       ? (lang === 'en' ? 'not available on this device' : 'auf diesem Gerät nicht verfügbar')
       : String(data.temperature_c).replace('.', lang === 'en' ? '.' : ',') + ' °C');
+    set('#system-last-check', checkCostText(data.last_check));
   }} catch (_) {{
     set('#system-cpu', lang === 'en' ? 'Could not be loaded.' : 'Konnte nicht geladen werden.');
   }}

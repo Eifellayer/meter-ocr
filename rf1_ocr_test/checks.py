@@ -14,6 +14,8 @@ import time
 
 from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat
 
+import check_cost
+
 WINDOW_SECONDS = 24 * 60 * 60
 REQUIRED_MATCHES = 5
 DEFAULT_INTERVAL_MINUTES = 10
@@ -168,12 +170,13 @@ def read_polarity(image, digits, profile, *, deadline=None, process_env=None, is
         prepared = ImageOps.expand(resized, border=24, fill=255)
         with io.BytesIO() as png:
             prepared.save(png, "PNG")
-            result = subprocess.run(
-                ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", str(segmentation),
-                 "-c", "tessedit_char_whitelist=0123456789"],
-                input=png.getvalue(), capture_output=True, timeout=timeout, check=True,
-                **({"env": process_env} if process_env is not None else {}),
-            ).stdout.decode("ascii", errors="ignore").strip()
+            with check_cost.ocr_run():
+                result = subprocess.run(
+                    ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", str(segmentation),
+                     "-c", "tessedit_char_whitelist=0123456789"],
+                    input=png.getvalue(), capture_output=True, timeout=timeout, check=True,
+                    **({"env": process_env} if process_env is not None else {}),
+                ).stdout.decode("ascii", errors="ignore").strip()
         return result if len(result) == digits and result.isascii() and result.isdigit() else None
 
     votes = Counter(filter(None, (read_variant(variant, 10 if digits == 1 else 7) for variant in variants)))

@@ -17,6 +17,8 @@ import subprocess
 
 from PIL import Image, ImageOps, ImageStat
 
+import check_cost
+
 OSD_TIMEOUT = 20
 # OSD confidence below which its answer carries no evidence.
 OSD_CONFIDENT = 1.5
@@ -37,8 +39,9 @@ def osd(image):
         picture.save(buffer, "PNG")
         data = buffer.getvalue()
     try:
-        result = subprocess.run(["tesseract", "stdin", "stdout", "--psm", "0", "--dpi", "150"],
-                                input=data, capture_output=True, timeout=OSD_TIMEOUT)
+        with check_cost.ocr_run():
+            result = subprocess.run(["tesseract", "stdin", "stdout", "--psm", "0", "--dpi", "150"],
+                                    input=data, capture_output=True, timeout=OSD_TIMEOUT)
     except (OSError, subprocess.SubprocessError) as error:
         return {"error": type(error).__name__}
     text = result.stdout.decode("utf-8", errors="ignore")

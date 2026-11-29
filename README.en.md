@@ -1,6 +1,6 @@
 # AI Meter Reader
 
-**Version 0.5.54** · [Deutsch](README.md) · [Guide](rf1_ocr_test/DOCS.md) · [Changelog](rf1_ocr_test/CHANGELOG.md) · [Roadmap](RELEASE-PLAN.md)
+**Version 0.5.55** · [Deutsch](README.md) · [Guide](rf1_ocr_test/DOCS.md) · [Changelog](rf1_ocr_test/CHANGELOG.md) · [Roadmap](RELEASE-PLAN.md)
 
 <img src="assets/project-logo.png" alt="AI Meter Reader" width="110">
 
@@ -36,7 +36,7 @@ No camera yet? An ESP32 with a camera (ESP32-CAM, ESP32-S3-CAM by Freenove or AI
 
 ## Tested with
 
-So far the app has only been tried in practice on **one gas meter** (roller counter, ESP32-CAM running AI on the Edge as the camera). Water meters and other gas meters have not been tested in practice; a test with public digit images from various water and gas meters showed that unfamiliar counters are read noticeably worse (the app reports unclear digits instead of guessing). Feedback with your own meter is very welcome.
+So far the app has only been tried in practice on **one gas meter** (roller counter): first with an ESP32-CAM running AI on the Edge, since November 2026 with the project's own ESPHome meter camera (Freenove ESP32-S3), which hangs at an angle in front of the meter. Water meters and other gas meters have not been tested in practice; a test with public digit images from various water and gas meters showed that unfamiliar counters are read noticeably worse (the app reports unclear digits instead of guessing). Feedback with your own meter is very welcome.
 
 ## Notes
 

@@ -4,7 +4,7 @@
 
 ## Deutsch
 
-**Version 0.5.54.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
+**Version 0.5.55.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
 
 ### Einrichtung
 
@@ -14,13 +14,15 @@
    Wie weit sie ist, zeigt die **Übersicht** während der Einrichtung unter „So weit ist die Einrichtung“: erledigte Schritte mit Häkchen, der laufende Schritt hervorgehoben, darunter die gefundenen Rahmen.
 4. Passt der automatisch gefundene Rahmen nicht, kannst du ihn im Assistenten selbst ziehen.
 
+Die Kamera muss nicht gerade hängen: Die Selbsteinrichtung findet das Zählwerk auch schräg (bis etwa 45°), seitlich oder auf dem Kopf. Bei Zählwerken mit roten Nachkommarollen erkennt sie die Lage am Farbwechsel. Verrutscht die Kamera später ein wenig, sucht die **Selbstreparatur** den Rahmen von selbst neu.
+
 Wenn **3 Nachkommastellen** eingestellt sind, aber nach der Einrichtung zunächst nur sieben Ziffern bestätigt werden, arbeitet die normale Prüfung vorläufig mit **2 Nachkommastellen**. Das ist keine Änderung der gespeicherten Einstellung. Die sieben bestätigten Ziffern werden dabei exakt **ohne Rundung** mit der Referenz verglichen, sodass eine unbekannte achte Ziffer nicht zu einem Fehlvergleich führt. Die Übersicht kennzeichnet den offenen achten Wert; die separate Hintergrundsuche startet nach Neustarts und nach erfolglosen Versuchen erneut (mit mindestens einer Stunde Abstand zwischen Starts). Die bisher bestätigte siebenstellige Ablesung und die Verbrauchsstatistik bleiben erhalten. Die dritte Nachkommastelle gilt erst nach erfolgreicher Gegenprüfung als bestätigt.
 
 ### Bedienung
 
 - **Übersicht:** Zählerstand, Status, letzte und nächste Prüfung, Verbrauch der letzten 24 Stunden.
 - **Einstellungen:** Prüfintervall, Vergleichsgenauigkeit, maximaler Durchfluss, Benachrichtigungen.
-- **Werkzeuge:** manueller Test mit dem aktuellen Bild und abweichendem Bildausschnitt.
+- **Werkzeuge:** manueller Test mit dem aktuellen Kamerabild oder einem eigenen Foto. Hat das Foto eine andere Größe als die Kamerabilder (etwa ein Handyfoto vom ganzen Zähler), sucht die App das Zählwerk darin selbst. Für ein gutes Ergebnis das Foto in voller Auflösung verwenden, nicht verkleinert aus einem Messenger.
 - **Automatik pausieren** hält die Prüfungen an; die Pause übersteht Neustarts.
 
 ### Genauigkeit
@@ -104,7 +106,8 @@ light:
 ### Schwierige Bilder, Spiegelungen und Experimente
 
 - **Spiegelung des Blitzes:** Überstrahlt ein Reflex dauerhaft dieselbe Ziffer, erkennt die Selbsteinrichtung das selbst und schließt mit den übrigen Ziffern ab. Die verdeckte Stelle ergänzt die App aus dem letzten bestätigten Stand, wenn nur ein Wert zum maximalen Durchfluss passt. Fehlt ein solcher Stand, bittet die Übersicht einmal um den aktuellen Zählerstand.
-- **Experimentelle Funktionen** (Einstellungen → Automatik im Hintergrund verbessern → Experimentelle Funktionen): standardmäßig aus. Angehakte Experimente lesen jedes Bild zusätzlich mit, nur bei freier Rechenleistung; es zählt weiterhin nur das bewährte Ergebnis, beide stehen im Debug-Protokoll (Feld `experiment`). Erstes Experiment: Perspektivkorrektur (Kippung).
+- **Experimentelle Funktionen** (Einstellungen → Automatik im Hintergrund verbessern → Experimentelle Funktionen testen): standardmäßig aus. Angehakte Verfahren laufen nur zur Probe mit (Schattenmodus), nur bei freier Rechenleistung; es zählt weiterhin nur das bewährte Ergebnis. Beide stehen im **Schattenmodus-Protokoll** (Werkzeuge › Debug-Protokoll), das du herunterladen und mitschicken kannst. Zur Wahl stehen: Schätzung unklarer Nachkommastellen, Stillstand per Bildvergleich, Perspektivkorrektur, Sieben-Segment-Erkennung, Ausrichtung des Kamerabilds und Vorsortierung der Rahmen. Was sich im Schattenmodus bewährt, wird fest eingebaut – so ist seit 0.5.53 die Ausrichtung am Farbwechsel der Rollen Teil der Selbsteinrichtung.
+- **Bildqualität bestimmt die Dauer:** Je schlechter das Kamerabild (Unschärfe, Spiegelungen, schwaches Licht, sehr schräger Blickwinkel), desto länger dauern Einrichtung und Optimierung. Ein scharfes Bild ohne Lichtfleck auf den Ziffern spart am meisten Zeit. Den Hinweis in der App kannst du mit einem Häkchen dauerhaft ausblenden und in den Einstellungen wieder einschalten.
 - **Fehler melden** (Werkzeuge → Debug-Protokoll, und im Hinweis bei wiederholten Fehlprüfungen): öffnet ein vorausgefülltes GitHub-Formular ohne private Daten. Das Debug-Protokoll hängst du selbst an.
 
 ### Home Assistant
@@ -124,7 +127,7 @@ Nach einem App-Update oder Neustart lädt die geöffnete Weboberfläche selbst n
 
 ## English
 
-**Version 0.5.54.** The app reads your meter locally from a camera image. It is not a certified measurement.
+**Version 0.5.55.** The app reads your meter locally from a camera image. It is not a certified measurement.
 
 ### Setup
 
@@ -134,13 +137,15 @@ Nach einem App-Update oder Neustart lädt die geöffnete Weboberfläche selbst n
    The **Overview** shows how far it is under "Setup progress" while the setup runs: finished steps ticked, the current step highlighted, the frames found below.
 4. If the detected frame is wrong, draw it yourself in the wizard.
 
+The camera does not have to hang straight: automatic setup finds the counter tilted (up to about 45°), sideways or upside down. On counters with red decimal rollers it tells the position by the change of colour. If the camera later shifts a little, the **self-repair** searches the frame again by itself.
+
 When **3 decimal places** are configured but the setup has only confirmed seven digits, routine checks temporarily compare **2 decimal places**. The saved setting is not changed. The seven verified digits are compared with the reference **without rounding** by the unknown eighth digit. The overview marks the eighth digit as unconfirmed, and the separate background search resumes after restarts and unsuccessful runs (at least one hour between starts). Previously verified seven-digit readings and consumption history remain intact. The third decimal place becomes verified only after a successful cross-check.
 
 ### Using the app
 
 - **Overview:** reading, status, last and next check, consumption of the last 24 hours.
 - **Settings:** check interval, comparison precision, maximum flow, notifications.
-- **Tools:** manual test with the current image and a different crop.
+- **Tools:** manual test with the current camera image or a photo of your own. If the photo has another size than the camera pictures (e.g. a phone photo of the whole meter), the app searches the counter in it by itself. Use the photo in full resolution, not shrunk by a messenger.
 - **Pause automatic checks** stops scheduled checks; the pause survives restarts.
 
 ### Precision
@@ -224,7 +229,8 @@ light:
 ### Difficult images, reflections and experiments
 
 - **Flash reflection:** If a reflection permanently washes out the same digit, automatic setup detects it and finishes with the remaining digits. The app fills the hidden digit from the last confirmed reading when only one value fits the maximum flow. Without such a reading the overview asks once for the current meter reading.
-- **Experimental functions** (Settings → Improve automatic checks in the background → Experimental functions): off by default. Ticked experiments read each image additionally, only with spare capacity; only the proven result counts, both are written to the debug log (field `experiment`). First experiment: perspective correction (keystone).
+- **Experimental functions** (Settings → Improve automatic checks in the background → Test experimental functions): off by default. Ticked procedures only run alongside for trial (shadow mode), only with spare capacity; only the proven result counts. Both are written to the **shadow mode log** (Tools › Debug log), which you can download and send along. Available: estimate of unclear decimals, standstill by picture comparison, perspective correction, seven-segment recognition, orientation of the camera picture and presorting of frames. What proves itself in shadow mode is built in for good – since 0.5.53 the orientation by the colour change of the rollers is part of automatic setup.
+- **Image quality sets the pace:** the worse the camera picture (blur, reflections, weak light, a very steep angle), the longer setup and optimisation take. A sharp picture without a light spot on the digits saves the most time. You can hide the notice in the app for good with a tick and switch it on again in the settings.
 - **Report a problem** (Tools → Debug log, and in the notice after repeated failed checks): opens a prefilled GitHub form without private data. Attach the debug log yourself.
 
 ### Home Assistant
@@ -244,30 +250,4 @@ After an app update or restart, an open web UI reloads itself. If the app cannot
 
 ---
 
-[GNU GPLv3 or later](../LICENSE) · [Issues](https://github.com/Eifellayer/meter-ocr/issues)
-
-## Bildqualität bestimmt die Dauer
-
-Je schlechter das Kamerabild (Unschärfe, Spiegelungen, schwaches Licht, schräger Blickwinkel), desto länger dauern Einrichtung und Optimierung. Ein scharfes, gerades Bild ohne Lichtfleck auf den Ziffern spart am meisten Zeit. Den Hinweis in der App kannst du mit einem Häkchen dauerhaft ausblenden und in den Einstellungen wieder einschalten.
-
-## Kontakt
-
-Fragen, Fehler und Rückmeldungen: [GitHub](https://github.com/Eifellayer/meter-ocr/issues) oder [amr@eifel-layer.de](mailto:amr@eifel-layer.de).
-
-## Gliederung der neuen Anleitung (Grobfassung für 0.5 Beta)
-
-Diese Gliederung ist der Bauplan der überarbeiteten Anleitung. Die Kapitel werden mit Bildschirmfotos und echten Beispielen gefüllt, sobald die Oberfläche von 0.5 feststeht.
-
-1. **Was die App macht und was nicht** – lokale Ablesung, keine geeichte Messung, welche Zähler und Kameras getestet sind.
-2. **Kamera anbringen** – Abstand, gerader Blick, Licht und Blitz, Spiegelungen vermeiden; Bildqualität bestimmt die Dauer.
-3. **Erste Einrichtung in fünf Schritten** – Bildquelle, Anzeige (Stellen, Rollen oder Digitalanzeige), Ausschnitt, Startwert, Fertig. Was die Selbsteinrichtung tut und woran man erkennt, dass sie fertig ist.
-4. **Die Übersicht lesen** – Zählerstand, Prüfstatus, „Die letzten Leseversuche“, Verbrauch, welche Rahmenart aktiv ist.
-5. **Wenn die Automatik nicht liest** – typische Ursachen mit Bild: Rahmen daneben, drehende Rolle, Spiegelung, dunkles Bild, verrutschte Kamera. Was die App selbst repariert und wann man eingreift.
-6. **Rahmen von Hand setzen** – Ziffernrahmen korrigieren, manueller Test, Speichern für den Test oder für die Automatik; von Hand gesetzte Rahmen bleiben unverändert.
-7. **Vergleichsgenauigkeit und Tempo** – volle Kubikmeter bis drei Nachkommastellen, was im Betrieb gelesen wird, Prüfabstand, Pause nach Fehlprüfungen.
-8. **Spiegelungen und verdeckte Ziffern** – ergänzte Ziffern, Markieren im Assistenten.
-9. **Experimente** – Aus, Schattenmodus, Aktiv testen; was im Debug-Protokoll steht.
-10. **Verbrauch und Energie** – Statistik, Umrechnung in kWh, Sensoren in Home Assistant.
-11. **Werkzeuge** – Zähler-Demo, Debug-Protokoll, Systemauslastung, Fehler melden.
-12. **Werksreset und Umzug** – was gelöscht wird, was die Statistik behält.
-13. **Kontakt und Mitmachen** – GitHub, E-Mail, Beta-Tester.
+[GNU GPLv3 oder später / or later](../LICENSE) · Fragen, Fehler, Rückmeldungen / questions and feedback: [GitHub Issues](https://github.com/Eifellayer/meter-ocr/issues) · [amr@eifel-layer.de](mailto:amr@eifel-layer.de)

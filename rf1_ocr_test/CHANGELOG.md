@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.55
+
+- **Eigenes Foto im manuellen Test.** Ein hochgeladenes Foto mit anderer Größe als die Kamerabilder (etwa ein Handyfoto vom ganzen Zähler) bekam bisher den gespeicherten Rahmen der Kamera übergestülpt und lieferte nur Fragezeichen. Jetzt sucht die App das Zählwerk im Foto selbst, schneidet es aus und vergrößert kleine Ziffern vor dem Lesen.
+- **Kleine Zählwerke in großen Bildern.** Findet die normale Suche kein Zählwerk, sucht die Selbsteinrichtung das Bild zusätzlich in überlappenden Streifen mit doppelter Auflösung ab. So wird auch ein Zählwerk gefunden, das nur einen kleinen Teil des Bildes ausmacht (Hochkantfoto, weit entfernte Kamera).
+- **Anleitung überarbeitet:** Kameralage (schräg, seitlich, auf dem Kopf), Selbstreparatur, eigenes Foto im manuellen Test, aktuelle Liste der Experimente und das Schattenmodus-Protokoll; interner Arbeitsplan aus der Anleitung entfernt; Testhinweis im README auf die ESPHome-Zählerkamera aktualisiert.
+- **Grenze:** Stark komprimierte Fotos (etwa aus einem Messenger) können einzelne Ziffern verfälschen, zum Beispiel eine „6“ als „0“. Am besten das Foto in voller Auflösung verwenden.
+- *English:* Own photo in the manual test: an uploaded picture of another size than the camera pictures (e.g. a phone photo of the whole meter) used to get the camera's saved frame and returned only question marks; the app now searches the counter in the photo, cuts it out and enlarges small digits before reading. Small counters in large pictures: when the normal search finds nothing, automatic setup also searches the picture in overlapping bands at twice the resolution. Documentation revised: camera position, self-repair, own photo in the manual test, current list of experiments and the shadow mode log; internal work plan removed from the guide. Limit: strongly compressed photos (e.g. from a messenger) can falsify single digits, such as a "6" read as "0"; use the photo in full resolution.
+
 ## 0.5.54
 
 - **Selbstreparatur findet den neuen Rahmen schneller.** Passt der gespeicherte Rahmen nicht mehr (etwa weil sich die Kamera um ein paar Pixel gesetzt hat), prüft die Reparatur jetzt zuerst den Rahmen, den beide Leseprofile gleich lesen. Bisher kam der größere, alte Rahmen zuerst: Seine Winkelvarianten verbrauchten die Zeit jedes Bildes, und der neu gefundene Rahmen wurde nicht mehr gezählt. So konnte eine Reparatur mehrmals hintereinander scheitern, obwohl sie den richtigen Rahmen schon gelesen hatte.

@@ -1,6 +1,6 @@
 # AI Meter Reader
 
-**Version 0.5.54** · [English](README.en.md) · [Anleitung](rf1_ocr_test/DOCS.md) · [Änderungen](rf1_ocr_test/CHANGELOG.md) · [Roadmap](RELEASE-PLAN.md)
+**Version 0.5.55** · [English](README.en.md) · [Anleitung](rf1_ocr_test/DOCS.md) · [Änderungen](rf1_ocr_test/CHANGELOG.md) · [Roadmap](RELEASE-PLAN.md)
 
 <img src="assets/project-logo.png" alt="AI Meter Reader" width="110">
 
@@ -36,7 +36,7 @@ Noch keine Kamera? Ein ESP32 mit Kamera (ESP32-CAM, ESP32-S3-CAM von Freenove od
 
 ## Getestet
 
-Praktisch erprobt ist die App bisher nur an **einem Gaszähler** (Rollenzählwerk, ESP32-CAM mit AI on the Edge als Kamera). Wasserzähler und andere Gaszähler sind nicht praktisch getestet; ein Test mit öffentlichen Ziffernbildern verschiedener Wasser- und Gaszähler zeigte, dass fremde Zählwerke deutlich schlechter gelesen werden (unklare Stellen meldet die App, statt zu raten). Rückmeldungen mit eigenen Zählern sind sehr willkommen.
+Praktisch erprobt ist die App bisher nur an **einem Gaszähler** (Rollenzählwerk): zuerst mit einer ESP32-CAM und AI on the Edge, seit November 2026 mit der eigenen ESPHome-Zählerkamera (Freenove ESP32-S3), die schräg vor dem Zähler hängt. Wasserzähler und andere Gaszähler sind nicht praktisch getestet; ein Test mit öffentlichen Ziffernbildern verschiedener Wasser- und Gaszähler zeigte, dass fremde Zählwerke deutlich schlechter gelesen werden (unklare Stellen meldet die App, statt zu raten). Rückmeldungen mit eigenen Zählern sind sehr willkommen.
 
 ## Hinweise
 

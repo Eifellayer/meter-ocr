@@ -254,7 +254,7 @@ def bright_glyphs(gray, stroke):
     return ImageOps.autocontrast(ImageChops.subtract(gray, opened), cutoff=1)
 
 
-def find_glyph_register(frame, count, with_tilt=False):
+def find_glyph_register(frame, count, with_tilt=False, zoom=1):
     """Locate a row of bright, evenly spaced roller digits by local contrast.
 
     Works on dim, uneven camera images (e.g. ESPHome cameras with a flash LED) where the
@@ -266,16 +266,18 @@ def find_glyph_register(frame, count, with_tilt=False):
     gray = frame.convert("L")
     # 0.5.53: a portrait picture (a meter mounted sideways, searched turned by a right angle) keeps
     # the scale of a landscape one; before, it was shrunk until its digits fell below the limit.
-    gray.thumbnail((400, 300) if gray.width >= gray.height else (300, 400), Image.Resampling.BILINEAR)
+    gray.thumbnail((400 * zoom, 300 * zoom) if gray.width >= gray.height else (300 * zoom, 400 * zoom),
+                   Image.Resampling.BILINEAR)
     width, height = gray.size
     short = min(width, height)
+    smallest = short / (20 * zoom)
     found = []
     for stroke in (7, 11):
         glyphs = bright_glyphs(gray, stroke)
         for threshold in (80, 120):
             for box in digit_components(glyphs, threshold, True):
                 tall = box[3] - box[1]
-                if not short / 20 <= tall <= short / 3 or box[2] - box[0] > tall:
+                if not smallest <= tall <= short / 3 or box[2] - box[0] > tall:
                     continue
                 center = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
                 twin = next((i for i, old in enumerate(found)

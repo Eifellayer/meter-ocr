@@ -52,6 +52,7 @@ from consumption import (DEFAULT_FLOW_LPH, EXCESSIVE_INCREASE, LOWER_PENDING, LO
                          BASE_PRICE_RANGE, WORK_PRICE_RANGE, parse_energy_factor, parse_flow_limit, parse_price,
                          kwh_factor, period_values, valid_energy_factor, valid_price)
 from demo import demo_preview, run_demo
+from release import release_date_text
 from i18n import EN_UI, english_progress, english_result, translate_page
 from language import MODES, SUPPORTED, USER_ID, browser_locale, profile_script
 from layout import MANUAL_ROW_UNCLEAR, PARTLY_UNCLEAR, RAW_ROW_UNCLEAR, crop_coordinates, fine_rotation, split_rotation, digit_box_settings, scale_digit_boxes, turn_crop
@@ -1785,7 +1786,7 @@ Bei anhaltenden Problemen benachrichtigen
 </div>
 </main>
 
-<footer class="page-footer"><a class="app-version" href="https://github.com/Eifellayer/meter-ocr/blob/main/rf1_ocr_test/CHANGELOG.md" target="_blank" rel="noopener noreferrer">{app_name} {app_version}</a> · Kostenloses Hobbyprojekt · <a href="https://www.paypal.com/donate/?hosted_button_id=FG4Q7VKQJ9BW8" target="_blank" rel="noopener noreferrer">Freiwillig mit PayPal unterstützen</a> · <a href="mailto:amr@eifel-layer.de">Kontakt: amr@eifel-layer.de</a>
+<footer class="page-footer"><a class="app-version" href="https://github.com/Eifellayer/meter-ocr/blob/main/rf1_ocr_test/CHANGELOG.md" target="_blank" rel="noopener noreferrer">{app_name} {app_version}{app_release}</a> · Kostenloses Hobbyprojekt · <a href="https://www.paypal.com/donate/?hosted_button_id=FG4Q7VKQJ9BW8" target="_blank" rel="noopener noreferrer">Freiwillig mit PayPal unterstützen</a> · <a href="mailto:amr@eifel-layer.de">Kontakt: amr@eifel-layer.de</a>
 <details class="about-project"><summary>Über AI Meter Reader</summary><p><a href="https://github.com/Eifellayer" target="_blank" rel="noopener noreferrer">Projekt von EifelLayer auf GitHub</a></p><p>KI-unterstützt entwickelt. Keine geeichte Messung oder Gewähr für OCR-Ergebnisse. Bitte Zählerstände bei Bedarf direkt am Gerät prüfen.</p><p><a id="roadmap-link" href="https://github.com/Eifellayer/meter-ocr/blob/main/RELEASE-PLAN.md" target="_blank" rel="noopener noreferrer">Roadmap auf GitHub</a></p></details>
 </footer>
 <script>
@@ -6157,6 +6158,8 @@ def start_panel(
                 language=language,
                 app_name=APP_NAME,
                 app_version=html.escape(os.environ.get("BUILD_VERSION", "") or ""),
+                app_release=(" (" + release_date_text("en") + ")" if language == "en"
+                             else " vom " + release_date_text("de")),
                 language_mode=mode,
                 start_automatic_hidden="" if start_automatic_check else "hidden",
                 start_automatic_disabled="" if summary["can_start_automatic"] else "disabled",

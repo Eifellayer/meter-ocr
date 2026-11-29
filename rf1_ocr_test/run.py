@@ -60,6 +60,7 @@ from consumption import (DEFAULT_FLOW_LPH, LOWER_READING, LOWER_PENDING, LOWER_R
                          accumulate_consumption, fallback_detail, format_cubic_metres, record_consumption_sample)
 from checks import (without_light, turning_tail_unclear, meter_running, unclear_trailing_decimals, last_two_compared_unclear, setup_tilt, initial_skew_state, FRAME_OFF_NOTICE, FRAME_OFF_STREAK, FRAME_OFF_WAIT_NOTICE, MOVING_DIGIT_NOTICE,
                     REDUCED_PRECISION_NOTICE, REDUCED_PRECISION2_NOTICE, MOVING_DIGITS_NOTICE, only_last_compared_unclear)
+import check_cost
 import debug_log
 import experiments
 import demo
@@ -3165,6 +3166,8 @@ def main():
             manual_options = None
         manual = manual_options is not None
         request_id = manual_options["request_id"] if manual else None
+        # 0.5.57: what this check costs (OCR starts, processor seconds, memory), for the debug log.
+        check_started = check_cost.begin()
         if manual:
             update_progress(request_id, "running", "Lade Zählerbild und Referenzdaten …")
         # A fine search that finds nothing for hours gives up instead of
@@ -5078,6 +5081,7 @@ def main():
                          "samples": digit_library.LIBRARY.samples()}
                 if (library_filled or local.get("library_learned")) else None,
                 experiment=experiment, recovery=local.get("recovery_log"),
+                cost=check_cost.finish(check_started, kind="manual" if manual else "automatic"),
                 kind="manual" if manual else "automatic", image=data.get("esp_timestamp"), crop=source,
                 ocr=ocr, readings=local.get("ocr_readings"), attempts=data.get("ocr_attempts"),
                 method=local.get("ocr_method"), outcome=outcome, detail=updated.get("check_detail"),

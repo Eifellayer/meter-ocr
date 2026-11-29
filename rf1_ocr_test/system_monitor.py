@@ -10,6 +10,8 @@ import threading
 from threading import Lock
 import time
 
+import check_cost
+
 PROC = Path("/proc")
 THERMAL = Path("/sys/class/thermal")
 _lock = Lock()
@@ -110,6 +112,9 @@ def snapshot(now=None, *, proc=PROC, thermal=THERMAL, times=os.times, cores=os.c
         result.update(state_writes_sent=_writes["sent"], state_writes_skipped=_writes["skipped"],
                       state_writes_failed=_writes["failed"],
                       uptime_minutes=round((now - _writes["started"]) / 60))
+    # 0.5.57: what the most recent check cost, and all starts of the OCR engine since the app started.
+    result["last_check"] = check_cost.last() or None
+    result["ocr_starts_total"] = check_cost.total_starts()
     return result
 
 

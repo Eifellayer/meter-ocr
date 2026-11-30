@@ -831,6 +831,30 @@ body{{max-width:100rem}}
 #recognition-tools .check-actions{{display:grid;grid-template-columns:1fr;gap:.5rem}}
 #recognition-tools .check-actions button{{min-height:3.2rem;width:100%}}
 }}
+/* ---------- 0.5.61: the fields of the settings forms are rows of one grouped list ---------- */
+#settings{{container-type:inline-size}}
+#source-form,.notification-form,#fallback-form,#auto-settings-grid{{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:0;padding:0;border:1px solid var(--edge);border-radius:var(--radius);background:var(--surface-2);overflow:hidden}}
+#source-form > label,.notification-form > label,#fallback-form > label,#esp-camera-only,#auto-settings-grid > .settings-field{{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-row:auto;grid-column:1/-1;align-items:center;gap:.3rem .9rem;min-height:3.75rem;margin:0;padding:.65rem .95rem;border:0;border-bottom:1px solid var(--edge);border-radius:0;background:transparent;color:var(--ink);font-size:.95rem;font-weight:600;transition:background .15s}}
+#source-form > label:focus-within,.notification-form > label:focus-within,#fallback-form > label:focus-within,#auto-settings-grid > .settings-field:focus-within{{background:var(--surface)}}
+#source-form > label.check-option,.notification-form > label.check-option{{display:flex}}
+#source-form > label.check-option:has(input:checked),.notification-form > label.check-option:has(input:checked){{background:var(--accent-soft)}}
+#esp-camera-only > .check-option,#auto-settings-grid .settings-wide > .check-option{{min-height:0;padding:0;border:0;border-radius:0;background:transparent}}
+#esp-camera-only > .settings-note{{margin:0;font-weight:400}}
+#auto-settings-grid .settings-wide > .field-help{{padding-left:0}}
+#auto-settings-grid > .settings-field > .field-label{{align-self:center}}
+#source-form input:not([type="checkbox"]),#source-form select,.notification-form input:not([type="checkbox"]),#fallback-form input,#auto-settings-grid select,#auto-settings-grid input:not([type="checkbox"]){{width:100%;min-height:2.6rem;font-weight:400}}
+#source-form > button,.notification-form > button,#fallback-form > button{{justify-self:stretch;width:auto;min-width:0;max-width:calc(100% - 1.9rem);min-height:2.9rem;margin:.85rem .95rem}}
+#source-form > [hidden],.notification-form > [hidden],#fallback-form > [hidden],#auto-settings-grid > [hidden]{{display:none}}
+#auto-settings-grid > .settings-field:last-child{{border-bottom:0}}
+@container (min-width:36rem){{
+#source-form > label:not(.check-option),.notification-form > label:not(.check-option),#fallback-form > label,#auto-settings-grid > .settings-field:not(.settings-wide){{grid-template-columns:minmax(0,1fr) minmax(0,19rem)}}
+#auto-settings-grid > .settings-field:not(.settings-wide){{grid-template-columns:minmax(0,1fr) minmax(0,14rem)}}
+#auto-settings-grid > .settings-field:not(.settings-wide) > .field-label{{grid-column:1;grid-row:1}}
+#auto-settings-grid > .settings-field:not(.settings-wide) > .field-help{{grid-column:1;grid-row:2}}
+#auto-settings-grid > .settings-field:not(.settings-wide):not(:has(.field-help)) > .field-label{{grid-row:1/span 2}}
+#auto-settings-grid > .settings-field:not(.settings-wide) > select,#auto-settings-grid > .settings-field:not(.settings-wide) > input{{grid-column:2;grid-row:1/span 2;align-self:center}}
+#source-form > button,.notification-form > button,#fallback-form > button{{justify-self:end;min-width:12rem}}
+}}
 </style>
 <header>
 <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5a8 8 0 1 1 15 0"/><path d="M12 13l3.5-4"/><circle cx="12" cy="13.5" r="1.4" fill="currentColor"/><path d="M7 20h10"/></svg></span>

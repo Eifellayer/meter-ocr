@@ -2,6 +2,6 @@
 
 Reads mechanical meters locally from a camera image (Tesseract OCR) and provides the reading and total consumption to Home Assistant.
 
-Version **0.5.60** (29 Nov 2026) · [Guide](DOCS.md) · [Changelog](CHANGELOG.md) · [Deutsch](README.md)
+Version **0.5.61** (30 Nov 2026) · [Guide](DOCS.md) · [Changelog](CHANGELOG.md) · [Deutsch](README.md)
 
 Contact: [amr@eifel-layer.de](mailto:amr@eifel-layer.de)

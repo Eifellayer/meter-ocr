@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.5.61 – 30.11.2026
+
+- **Einstellungen: Felder als Listenzeilen.** Die Felder unter *Bildquelle*, *Automatische Prüfung* (samt Fallback-Zählerstand) und *Benachrichtigungen* stehen jetzt als Zeilen in einer gemeinsamen Liste, wie von Smartphones gewohnt: hohe Zeilen mit feinen Trennlinien, Schalter als eigene Zeile. Auf breiten Bildschirmen steht die Beschriftung links und das Eingabefeld rechts, auf dem Handy untereinander. An den Einstellungen selbst ändert sich nichts. Übersicht, Einrichtungsassistent und manueller Test folgen.
+- *English:* Settings: fields as list rows. The fields under *Image source*, *Automatic checks* (including the fallback reading) and *Notifications* are now rows of one grouped list, as on smartphones: tall rows with fine dividers, switches as rows of their own. On wide screens the label sits on the left and the input on the right, on phones they are stacked. The settings themselves are unchanged. Overview, setup assistant and manual test will follow.
+
 ## 0.5.60 – 29.11.2026
 
 - **Bild nur vom Zählerfeld für das Dashboard.** Nach jeder automatischen Ablesung legt die App zusätzlich `/media/rf1/zaehlerfeld.jpg` ab: nur die Ziffern mit den farbigen Prüfrahmen, knapp um die Rahmen zugeschnitten – keine Seriennummer, nichts außerhalb des Zählerfelds. In Home Assistant lässt sich daraus mit der Integration „Local File“ eine Kamera-Entität machen, die sich mit jeder Ablesung aktualisiert.

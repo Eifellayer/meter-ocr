@@ -57,7 +57,7 @@ class ReleaseUi040Test(IngressFixture):
         page.set_default_timeout(7000)
         return page
 
-    def test_automatic_settings_use_an_even_grid_with_help_below_each_field(self):
+    def test_automatic_settings_are_list_rows_with_help_at_each_field(self):
         from playwright.sync_api import sync_playwright
 
         with sync_playwright() as playwright:
@@ -71,21 +71,24 @@ class ReleaseUi040Test(IngressFixture):
                                        "intensive_agreement", "max_flow", "polarity", "crop_mode")}
                 pairs = (("decimals", "attempts"), ("interval_minutes", "failure_pause_minutes"),
                          ("intensive_agreement", "max_flow"), ("polarity", "crop_mode"))
+                # 0.5.61: the fields are rows of one list at every width, one below the other.
                 for left, right in pairs:
-                    if width == 1200:
-                        # Two columns: the controls of one row start at the same height.
-                        self.assertEqual(round(fields[left]["y"]), round(fields[right]["y"]), (left, right))
-                        self.assertLess(fields[left]["x"], fields[right]["x"])
-                    else:
-                        self.assertEqual(round(fields[left]["x"]), round(fields[right]["x"]))
-                        self.assertLess(fields[left]["y"], fields[right]["y"])
-                # Every help text sits directly below its own control.
+                    self.assertEqual(round(fields[left]["x"]), round(fields[right]["x"]), (left, right))
+                    self.assertLess(fields[left]["y"], fields[right]["y"])
                 for name in ("interval_minutes", "failure_pause_minutes", "intensive_agreement", "max_flow"):
-                    control = page.locator(f'#auto-form [name="{name}"]')
+                    control = page.locator(f'#auto-form [name="{name}"]').bounding_box()
+                    label = page.locator(f'#auto-form .settings-field:has([name="{name}"]) .field-label').bounding_box()
                     help_text = page.locator(f'#auto-form .settings-field:has([name="{name}"]) .field-help')
-                    if help_text.is_visible():
-                        self.assertGreaterEqual(help_text.bounding_box()["y"], control.bounding_box()["y"]
-                                                + control.bounding_box()["height"] - 1)
+                    if width == 1200:
+                        # Wide: label and help on the left, the control on the right of the same row.
+                        self.assertGreaterEqual(control["x"], label["x"] + label["width"] - 1)
+                        if help_text.is_visible():
+                            self.assertGreaterEqual(help_text.bounding_box()["y"], label["y"] + label["height"] - 1)
+                            self.assertLessEqual(help_text.bounding_box()["x"] + help_text.bounding_box()["width"],
+                                                 control["x"] + 1)
+                    elif help_text.is_visible():
+                        # Phone: every help text sits directly below its own control.
+                        self.assertGreaterEqual(help_text.bounding_box()["y"], control["y"] + control["height"] - 1)
                 overflow = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
                 self.assertLessEqual(overflow, 0)
                 page.screenshot(path=f"/tmp/settings-040-{width}.png", full_page=True)

@@ -1,6 +1,6 @@
 # Roadmap
 
-Stand: 29.11.2026 · Version **0.5.60** vom 29.11.2026
+Stand: 30.11.2026 · Version **0.5.61** vom 30.11.2026
 
 AI Meter Reader liest mechanische Zähler (zuerst Gaszähler) über ein Kamerabild aus – lokal, ohne Cloud. Leitbild ist „Fire and Forget“: Zähler und Kamera auswählen, alles andere erledigt die App selbst und zeigt Unsicherheit offen an.
 
@@ -13,7 +13,7 @@ Erledigtes steht im [Changelog](rf1_ocr_test/CHANGELOG.md), die Zeit vor 0.1.0 i
 | **Zählerkamera ausbauen** | Seit 0.5.24 gibt es fertige Firmware mit Installer für vier Boards; der Assistent fügt die neue Kamera selbst in Home Assistant hinzu und schaltet ihre Zusätze. Als Nächstes: Rückmeldungen zu XIAO und Waveshare, weitere Boards auf Wunsch. |
 | **Verdeckte Ziffern noch robuster** | Nicht lesbare Nachkommastellen notfalls plausibel aus Zählerstand und Durchfluss schätzen (nie volle Kubikmeter). Seit 0.5.19 misst die App im Schattenmodus, wie gut das ginge. |
 | **Schnellere Einrichtung** | Rahmen zuerst danach vorsortieren, ob in jedem Feld eine Ziffer sitzt, und nur die besten Kandidaten aufwendig lesen. |
-| **Oberfläche im Smartphone-Stil** | Gruppierte Listen mit großen Tippflächen und weichen Übergängen, wie bei aktuellen Smartphone-Oberflächen. Seit 0.5.58 für Einstellungen und Werkzeuge; Übersicht, Assistent und die Formulare in den Bereichen folgen Seite für Seite. |
+| **Oberfläche im Smartphone-Stil** | Gruppierte Listen mit großen Tippflächen und weichen Übergängen, wie bei aktuellen Smartphone-Oberflächen. Seit 0.5.57 für Einstellungen und Werkzeuge, seit 0.5.61 auch für die Formulare unter Bildquelle, Automatische Prüfung und Benachrichtigungen; Übersicht, Assistent, manueller Test und Dialoge folgen Seite für Seite. |
 | **Licht und Kamera** | Lichttest in der Einrichtung, optional externe LED, Kamera-Diagnose direkt in der App. |
 | **Weniger Last** | Seit 0.5.58 hält die App zu jeder Prüfung fest, was sie an Rechenzeit, Texterkennung und Arbeitsspeicher kostet. Auf dieser Grundlage bekommt jede Prüfung ein festes Budget. |
 | **Stillstand erkennen** | Steht der Zähler, Prüfungen sparen – erkannt per Bildvergleich der Rollen. |

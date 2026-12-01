@@ -89,6 +89,11 @@ class StateWriteTests(TestCase):
 
 class OcrLoadTests(TestCase):
     def test_digit_reads_leave_a_core_free(self):
+        # 0.5.62: this sizing applies during the self-setup; routine checks read one by one.
+        with run.check_cost.fast_phase():
+            self.check_sizing()
+
+    def check_sizing(self):
         with patch.object(run, "usable_cores", return_value=4), patch.object(run.os, "getloadavg",
                                                                             return_value=(0.2, 0, 0)):
             self.assertEqual(3, run.digit_workers())

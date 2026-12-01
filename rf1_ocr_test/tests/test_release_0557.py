@@ -64,6 +64,10 @@ class CheckCostTests(TestCase):
         self.assertEqual(0, check_cost.begin()["starts"] - check_cost.total_starts())
 
     def test_parallel_runs_are_seen_as_parallel(self):
+        with check_cost.fast_phase():
+            self.check_parallel()
+
+    def check_parallel(self):
         start = check_cost.begin()
         together = Barrier(3)
 

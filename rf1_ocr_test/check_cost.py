@@ -16,11 +16,40 @@ PROC = Path("/proc")
 _lock = Lock()
 _totals = {"starts": 0, "seconds": 0.0, "running": 0, "peak": 0}
 _last = {}
+# 0.5.62: outside the self-setup the OCR engine runs one process at a time. Routine checks and
+# background work have minutes to spare, and several engines side by side made a small
+# computer's fan spin up at every check. The self-setup is waited for and keeps full speed.
+_quiet = Lock()
+_fast = {"phases": 0}
+
+
+def fast():
+    """True while a self-setup runs: OCR processes may then run side by side."""
+    with _lock:
+        return _fast["phases"] > 0
+
+
+@contextmanager
+def fast_phase():
+    """Mark a stretch of work (the self-setup) that may use all free cores."""
+    with _lock:
+        _fast["phases"] += 1
+    try:
+        yield
+    finally:
+        with _lock:
+            _fast["phases"] = max(0, _fast["phases"] - 1)
 
 
 @contextmanager
 def ocr_run():
-    """Count one start of the OCR engine and how long it ran, also when it fails."""
+    """Count one start of the OCR engine and how long it ran, also when it fails.
+
+    Outside a fast phase only one engine runs at a time; the others wait their turn here.
+    """
+    quiet = not fast()
+    if quiet:
+        _quiet.acquire()
     started = time.monotonic()
     with _lock:
         _totals["starts"] += 1
@@ -32,6 +61,8 @@ def ocr_run():
         with _lock:
             _totals["running"] = max(0, _totals["running"] - 1)
             _totals["seconds"] += time.monotonic() - started
+        if quiet:
+            _quiet.release()
 
 
 def _processor_seconds(times):

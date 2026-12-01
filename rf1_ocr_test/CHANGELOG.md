@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.5.62 – 01.12.2026
+
+- **Leiser im Alltag, schnell bei der Einrichtung.** Bei jeder automatischen Prüfung liefen bis zu drei Texterkennungen gleichzeitig; auf einem kleinen Rechner wie dem Raspberry Pi drehte dabei jedes Mal der Lüfter hoch. Automatische Prüfungen, Nachprüfungen und Hintergrundarbeit lesen jetzt eine Ziffer nach der anderen, mit höchstens einer Texterkennung zur selben Zeit. Eine Prüfung dauert dadurch etwas länger, belastet den Rechner aber nur noch mit etwa einem Kern. Die Selbsteinrichtung, auf die man wartet, nutzt weiterhin alle freien Kerne.
+- *English:* Quieter day to day, fast during setup. Every automatic check ran up to three text recognitions at once, spinning up the fan of a small computer such as a Raspberry Pi each time. Automatic checks, re-checks and background work now read one digit after the other, with at most one text recognition at a time. A check takes a little longer but loads the computer with only about one core. The self-setup, which you wait for, still uses all free cores.
+
 ## 0.5.61 – 30.11.2026
 
 - **Einstellungen: Felder als Listenzeilen.** Die Felder unter *Bildquelle*, *Automatische Prüfung* (samt Fallback-Zählerstand) und *Benachrichtigungen* stehen jetzt als Zeilen in einer gemeinsamen Liste, wie von Smartphones gewohnt: hohe Zeilen mit feinen Trennlinien, Schalter als eigene Zeile. Auf breiten Bildschirmen steht die Beschriftung links und das Eingabefeld rechts, auf dem Handy untereinander. An den Einstellungen selbst ändert sich nichts. Übersicht, Einrichtungsassistent und manueller Test folgen.

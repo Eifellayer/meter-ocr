@@ -1215,6 +1215,9 @@ def digit_workers():
     keeps a core of its own; fewer when the load is high or memory runs short (each Tesseract
     process needs up to about 100 MB).
     """
+    if not check_cost.fast():
+        # 0.5.62: routine checks and background work read one digit after the other.
+        return 1
     cores = usable_cores()
     workers = min(MAX_DIGIT_WORKERS, cores - 1)
     try:
@@ -2529,6 +2532,15 @@ def main():
                     return images.get(kind)
             return None
 
+    def setup_at_full_speed(*arguments):
+        # 0.5.62: the self-setup is waited for and may use all free cores; its background
+        # refinement of the last digit runs as quietly as the routine checks.
+        job = calibration
+        if job is not None and not job.background:
+            with check_cost.fast_phase():
+                return run_calibration(*arguments)
+        return run_calibration(*arguments)
+
     def run_calibration(active_rules, active_source, mode, base, camera, reference, source_key):
         nonlocal calibration, calibration_configuration, calibration_next, calibration_preview_version
         with settings_lock:
@@ -3293,7 +3305,7 @@ def main():
                      or (not startup and remaining > LAST_DIGIT_CAPTURE_INTERVAL
                          and not run_automatic_now))
                 and (calibration_worker is None or not calibration_worker.is_alive())):
-            calibration_worker = Thread(target=run_calibration,
+            calibration_worker = Thread(target=setup_at_full_speed,
                                         args=(active_rules, active_source, mode, base, camera, reference, source_key),
                                         daemon=True, name="meter-calibration")
             calibration_worker.start()

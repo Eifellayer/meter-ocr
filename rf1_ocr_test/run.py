@@ -91,7 +91,7 @@ import setup_flow
 from setup_store import (SetupStore, geometry_check_key, last_verified_configured_geometry, app_build, calibration_source_id, last_setup_unfinished, plain_setup,
                          saved_layout_rules, setup_attempted_before, SETUP_RETRY_LIMIT, SETUP_RETRY_LONG_SECONDS, SETUP_RETRY_SECONDS, setup_autostart_due, setup_retry_delay,
                          usable_known_good_geometry)
-from auto_rules import VIEW_PREFERENCES, carry_view_preferences, only_view_changed, frames_locked, changed_rules, default_rules, stored_rules, valid_experiments
+from auto_rules import METER_KINDS, VIEW_PREFERENCES, carry_view_preferences, only_view_changed, frames_locked, changed_rules, default_rules, stored_rules, valid_experiments
 from source_settings import (CameraOffline, camera_problem, LIGHT, CAMERA, DISCOVERY_TEMPLATE, ESP_ADDRESS_MODES, REFERENCE,
                              discovered_sources, source_check_key, source_rules)
 from panel import start_panel
@@ -1809,7 +1809,7 @@ def next_standalone(history, latest, lower_recovered=False):
     return keep_finer_reading(history.get("standalone_reading"), latest)
 
 
-def publish_standalone(history, camera, token):
+def publish_standalone(history, camera, token, kind="gas"):
     last = history.get("standalone_reading")
     value = "unavailable"
     captured = None
@@ -1838,14 +1838,15 @@ def publish_standalone(history, camera, token):
             is_fallback = True
     payload = {
         "state": value,
-        "attributes": {"friendly_name": "Meter OCR Zählerstand" + LABEL_SUFFIX, "unit_of_measurement": "m³",
-                       "device_class": "gas", "source_camera": camera, "last_successful_image": captured,
+        "attributes": {"friendly_name": "Meter OCR Zählerstand" + LABEL_SUFFIX,
+                       "unit_of_measurement": METER_KINDS.get(kind, METER_KINDS["gas"])[0],
+                       "device_class": METER_KINDS.get(kind, METER_KINDS["gas"])[1], "source_camera": camera, "last_successful_image": captured,
                        "is_fallback": is_fallback},
     }
     publish_state(f"http://supervisor/core/api/states/{OCR_ENTITY}", payload, token)
 
 
-def pulse_check(history, latest, token, image_time, *, fetch=None, settings_path=None):
+def pulse_check(history, latest, token, image_time, *, fetch=None, settings_path=None, kind="gas"):
     """Check a confirmed reading against the optional pulse counter and set its anchor (0.5.62).
 
     Returns a short remark for the check detail ("" when no counter is set or nothing could be
@@ -1864,16 +1865,16 @@ def pulse_check(history, latest, token, image_time, *, fetch=None, settings_path
     reading = prefix * 10 ** (3 - decimals) / 1000
     count, unit = counted
     state, verdict = pulses.on_reading(history.get("pulse_counter"), settings["entity"], reading, count, unit,
-                                       image_time, settings["value"])
+                                       image_time, settings["value"], step=10.0 ** -decimals)
     # The live sensor never steps back; a statistic would read that as a meter reset.
     state["published"] = max(reading, state.get("published") or 0.0)
     history["pulse_counter"] = state
     debug_log.record(kind="pulses", reading=round(reading, 3), count=count, unit=unit,
                      value=pulses.pulse_value(state, settings["value"], unit), verdict=verdict)
-    return pulses.verdict_text(verdict)
+    return pulses.verdict_text(verdict, METER_KINDS.get(kind, METER_KINDS["gas"])[0])
 
 
-def publish_pulse_reading(history, token, *, fetch=None, settings_path=None):
+def publish_pulse_reading(history, token, *, fetch=None, settings_path=None, kind="gas"):
     """Carry the reading forward between photos from the pulse counter (0.5.62)."""
     settings = pulses.load_settings(settings_path or pulses.PULSE_SETTINGS)
     state = history.get("pulse_counter")
@@ -1890,9 +1891,10 @@ def publish_pulse_reading(history, token, *, fetch=None, settings_path=None):
     payload = {
         "state": f"{live:.3f}",
         "attributes": {"friendly_name": "Meter OCR Zählerstand live (Impulse)" + LABEL_SUFFIX,
-                       "unit_of_measurement": "m³", "device_class": "gas", "state_class": "total_increasing",
+                       "unit_of_measurement": METER_KINDS.get(kind, METER_KINDS["gas"])[0],
+                       "device_class": METER_KINDS.get(kind, METER_KINDS["gas"])[1], "state_class": "total_increasing",
                        "pulses_since_reading": round(count - state["anchor_count"], 3),
-                       "pulse_value_m3": pulses.pulse_value(state, settings["value"], unit),
+                       "pulse_value": pulses.pulse_value(state, settings["value"], unit),
                        "last_photo_reading": state["anchor_value"]},
     }
     publish_state(f"http://supervisor/core/api/states/{PULSE_ENTITY}", payload, token)
@@ -3459,9 +3461,9 @@ def main():
                         publish(*pending_image, history, now, token, review_after)
                         pending_image = None
                     if standalone or published_standalone:
-                        publish_standalone(history, standalone_source, token)
+                        publish_standalone(history, standalone_source, token, get_auto_rules().get("meter_kind", "gas"))
                         published_standalone = standalone
-                    publish_pulse_reading(history, token)
+                    publish_pulse_reading(history, token, kind=get_auto_rules().get("meter_kind", "gas"))
                     publish_consumption(history, token)
                     publish_energy(history, token, get_auto_rules())
                     if publish_periods(history, token, get_auto_rules(), time.time(), zone):
@@ -4845,7 +4847,8 @@ def main():
                         if mode == "slfork":
                             updated["last_slfork_match"] = {"reading": sample["actual_value"], "time": image_time}
                     if new_standalone is not None and outcome in SUCCESSFUL_CHECKS:
-                        pulse_note = pulse_check(updated, new_standalone, token, image_time)
+                        pulse_note = pulse_check(updated, new_standalone, token, image_time,
+                                                 kind=get_auto_rules().get("meter_kind", "gas"))
                         if pulse_note:
                             updated["check_detail"] = " ".join(
                                 part for part in (updated.get("check_detail"), pulse_note) if part)
@@ -5275,9 +5278,9 @@ def main():
                 publish(*pending_image, history, now, token, review_after)
                 pending_image = None
             if standalone or published_standalone:
-                publish_standalone(history, standalone_source, token)
+                publish_standalone(history, standalone_source, token, get_auto_rules().get("meter_kind", "gas"))
                 published_standalone = standalone
-            publish_pulse_reading(history, token)
+            publish_pulse_reading(history, token, kind=get_auto_rules().get("meter_kind", "gas"))
             publish_consumption(history, token)
             publish_energy(history, token, get_auto_rules())
             if publish_periods(history, token, get_auto_rules(), time.time(), zone):

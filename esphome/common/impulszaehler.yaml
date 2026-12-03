@@ -8,11 +8,29 @@
 # (meist 0,01 m³) und den Startstand bekommt sie aus den Foto-Ablesungen; nach einem
 # Neustart des ESP beginnt die Zählung bei 0, das gleicht die App selbst aus.
 #
+# Stromzähler: statt des Reed-Kontakts ein Lichtsensor-Modul (Fotodiode/Fototransistor mit
+# Komparator, digitaler Ausgang DO) vor die blinkende LED „Wirk“ / „imp/kWh“ kleben, gegen
+# Fremdlicht abgedeckt. DO an den GPIO, VCC an 3,3 V, GND an GND. Mit dem Poti am Modul die
+# Schwelle so einstellen, dass die Modul-LED nur beim Blitz des Zählers aufleuchtet.
+# Die Zähler-LED blitzt nur wenige Millisekunden, bei viel Leistung aber sehr oft
+# (10000 Imp./kWh bei 16 kW = alle 22,5 ms). Dort deshalb den Filter auf die Flanken legen:
+# „impuls_filter_modus: EDGE“ und „impuls_filter: 20ms“. Zählt der Sensor die Pausen statt
+# der Blitze (Modul mit umgekehrtem Ausgang), impuls_invertiert: "false" setzen.
+#
 # Einbinden in der Board-Datei:
 #   substitutions:
-#     impuls_pin: GPIO14        # freien GPIO des Boards wählen
+#     impuls_pin: GPIO14          # freien GPIO des Boards wählen
+#     impuls_filter: 20ms         # nur für die LED eines Stromzählers
+#     impuls_filter_modus: EDGE   # nur für die LED eines Stromzählers
 #   packages:
 #     impulse: !include common/impulszaehler.yaml
+
+substitutions:
+  # Ein Reed-Kontakt prellt beim Schalten: kürzere Störungen zählen nicht.
+  impuls_filter: 50ms
+  impuls_filter_modus: PULSE
+  # Reed-Kontakt und die meisten Lichtsensor-Module ziehen den Eingang beim Impuls auf GND.
+  impuls_invertiert: "true"
 
 sensor:
   - platform: pulse_meter
@@ -21,13 +39,12 @@ sensor:
     icon: mdi:pulse
     pin:
       number: ${impuls_pin}
-      inverted: true
+      inverted: ${impuls_invertiert}
       mode:
         input: true
         pullup: true
-    # Ein Reed-Kontakt prellt beim Schalten: kürzere Störungen zählen nicht.
-    internal_filter: 50ms
-    internal_filter_mode: PULSE
+    internal_filter: ${impuls_filter}
+    internal_filter_mode: ${impuls_filter_modus}
     timeout: 10min
     unit_of_measurement: Imp/min
     accuracy_decimals: 1

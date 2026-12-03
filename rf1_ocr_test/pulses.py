@@ -1,5 +1,7 @@
 """Optional pulse counter (reed contact or pulse sensor) next to the camera (0.5.62).
 
+0.5.64: also for electricity meters, whose LED blinks e.g. 1000 or 10000 times per kWh.
+
 The photo stays the main source of the meter reading. A pulse counter in Home Assistant,
 for example the ``pulse_meter`` of the meter camera firmware with a reed contact on the
 meter's magnet, adds two things:
@@ -20,8 +22,9 @@ from pathlib import Path
 
 PULSE_SETTINGS = Path("/data/impulszaehler.json")
 ENTITY = re.compile(r"sensor\.[a-z0-9_]+")
-PULSE_VALUES = (0.001, 0.01, 0.1, 1.0)
-SETTING_VALUES = ("auto", "0.001", "0.01", "0.1", "1")
+# Cubic metres per pulse (gas, water) or kWh per pulse (electricity: 1000 to 10000 imp/kWh).
+PULSE_VALUES = (0.0001, 0.0002, 0.0005, 0.001, 0.002, 0.01, 0.1, 1.0)
+SETTING_VALUES = ("auto", "0.0001", "0.0002", "0.0005", "0.001", "0.002", "0.01", "0.1", "1")
 # Pulses needed between two readings before the ratio counts for learning the pulse value.
 LEARN_MIN_PULSES = 5
 # A learned ratio may differ this much from the nearest pulse value.
@@ -30,7 +33,8 @@ LEARN_TOLERANCE = 0.25
 LEARN_AGREEING = 3
 # Readings are compared with two decimals; the last shown digit may be cut off.
 READING_SLACK = 0.011
-M3_UNITS = ("m³", "m3")
+# A counter that already reports the meter unit needs no pulse value.
+M3_UNITS = ("m³", "m3", "kWh", "kwh")
 
 
 def load_settings(path=PULSE_SETTINGS):
@@ -73,7 +77,7 @@ def read_count(entity, token, fetch, timeout=5):
 def pulse_value(state, setting, unit=""):
     """Cubic metres per counted step, or None while the value is still being learned."""
     if unit in M3_UNITS:
-        return 1.0  # the counter already reports cubic metres
+        return 1.0  # the counter already reports cubic metres or kWh
     if setting != "auto":
         return float(setting)
     learned = (state or {}).get("learned")
@@ -87,11 +91,13 @@ def nearest_value(ratio):
     return best if abs(ratio / best - 1) <= LEARN_TOLERANCE else None
 
 
-def tolerance(value):
-    return 1.5 * value + READING_SLACK
+def tolerance(value, step=0.01):
+    # 1.5 pulses plus the last shown digit: a reading with one decimal (common on electricity
+    # meters) may lag a whole tenth behind the pulses (0.5.64).
+    return 1.5 * value + step + READING_SLACK - 0.01
 
 
-def on_reading(state, entity, reading, count, unit, now, setting):
+def on_reading(state, entity, reading, count, unit, now, setting, step=0.01):
     """Check a confirmed reading against the pulses and set the new anchor.
 
     Returns (new_state, verdict). The verdict is None when nothing could be compared, else a
@@ -110,7 +116,7 @@ def on_reading(state, entity, reading, count, unit, now, setting):
             expected = anchor_value + pulses * value
             difference = reading - expected
             verdict = {"expected": round(expected, 3), "difference": round(difference, 3),
-                       "pulses": round(pulses, 3), "agrees": abs(difference) <= tolerance(value)}
+                       "pulses": round(pulses, 3), "agrees": abs(difference) <= tolerance(value, step)}
         if setting == "auto" and unit not in M3_UNITS and pulses >= LEARN_MIN_PULSES and change > 0:
             candidate = nearest_value(change / pulses)
             ratios = [*state.get("candidates", []), candidate][-LEARN_AGREEING:]
@@ -137,10 +143,10 @@ def live_reading(state, count, unit, setting):
     return round(max(live, state.get("published") or 0.0, anchor_value), 3)
 
 
-def verdict_text(verdict):
+def verdict_text(verdict, unit="m³"):
     if verdict is None:
         return ""
     if verdict["agrees"]:
         return "Der Impulszähler bestätigt den Stand."
-    return (f"Der Impulszähler erwartet {verdict['expected']:.3f} m³ "
-            f"({verdict['difference']:+.3f} m³ Abweichung).").replace(".", ",", 2)
+    return (f"Der Impulszähler erwartet {verdict['expected']:.3f} {unit} "
+            f"({verdict['difference']:+.3f} Abweichung).").replace(".", ",", 2)

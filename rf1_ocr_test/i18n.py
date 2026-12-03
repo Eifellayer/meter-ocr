@@ -881,10 +881,11 @@ EN_UI = {
     "Optionaler Sensor mit aktuellem Zählerstand in Kubikmetern.":
         "Optional sensor that provides the current meter reading in cubic meters.",
     "Vergleichssensor (optional)": "Reference sensor (optional)",
+    ">Zählerart<": ">Meter type<",
     # 0.5.62: optional pulse counter
     ">Impulszähler (optional)<": ">Pulse counter (optional)<",
-    "Ein Reed-Kontakt oder Impulssensor am Zähler, z. B. am Magneten der letzten Rolle, angeschlossen an den ESP der Zählerkamera. Das Foto bleibt die Hauptquelle: Die Impulse prüfen jede Ablesung gegen und führen den Stand zwischen den Fotos fort. Sensor dafür: ":
-        "A reed contact or pulse sensor on the meter, e.g. at the magnet of the last roller, connected to the ESP of the meter camera. The photo stays the main source: the pulses check every reading and carry the reading forward between photos. Sensor: ",
+    "Ein Reed-Kontakt oder Impulssensor am Zähler, z. B. am Magneten der letzten Rolle oder – beim Stromzähler – eine Fotodiode an der blinkenden LED, angeschlossen an den ESP der Zählerkamera. Das Foto bleibt die Hauptquelle: Die Impulse prüfen jede Ablesung gegen und führen den Stand zwischen den Fotos fort. Sensor dafür: ":
+        "A reed contact or pulse sensor on the meter, e.g. at the magnet of the last roller or – on an electricity meter – a photodiode at the blinking LED, connected to the ESP of the meter camera. The photo stays the main source: the pulses check every reading and carry the reading forward between photos. Sensor: ",
     "Impuls-Sensor in Home Assistant": "Pulse sensor in Home Assistant",
     "Wert je Impuls": "Value per pulse",
     "automatisch lernen": "learn automatically",

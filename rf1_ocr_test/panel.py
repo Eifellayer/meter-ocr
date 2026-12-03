@@ -1468,6 +1468,7 @@ name: Zählerstand (OCR)</code></pre>
 <div class="setup-controls"><span class="setup-count"></span><button type="button" class="setup-next">Weiter</button></div>
 </fieldset>
 <fieldset class="setup-step" data-step="1"><legend>2. Zähleranzeige</legend>
+<label>Zählerart<select name="meter_kind">{meter_kind_options}</select></label>
 <label>Anzeigeart<select name="meter_display">{meter_display_options}</select></label>
 <label>Ziffern vor dem Komma<select name="integer_digits">{integer_digit_options}</select></label>
 <label>Nachkommastellen auf dem Zähler<select name="fraction_digits">{fraction_digit_options}</select></label>
@@ -1622,7 +1623,7 @@ name: Zählerstand (OCR)</code></pre>
 <details class="manual-panel settings-item" id="pulse-settings">
 <summary><strong>Impulszähler (optional)</strong></summary>
 <div class="manual-content">
-<p class="settings-note">Ein Reed-Kontakt oder Impulssensor am Zähler, z. B. am Magneten der letzten Rolle, angeschlossen an den ESP der Zählerkamera. Das Foto bleibt die Hauptquelle: Die Impulse prüfen jede Ablesung gegen und führen den Stand zwischen den Fotos fort. Sensor dafür: <code>{pulse_live_entity}</code></p>
+<p class="settings-note">Ein Reed-Kontakt oder Impulssensor am Zähler, z. B. am Magneten der letzten Rolle oder – beim Stromzähler – eine Fotodiode an der blinkenden LED, angeschlossen an den ESP der Zählerkamera. Das Foto bleibt die Hauptquelle: Die Impulse prüfen jede Ablesung gegen und führen den Stand zwischen den Fotos fort. Sensor dafür: <code>{pulse_live_entity}</code></p>
 <form method="post" action="impulszaehler" id="pulse-form">
 <input type="hidden" name="lang" value="{language}">
 <input type="hidden" name="mode" value="{language_mode}">
@@ -5369,8 +5370,11 @@ refreshAutomatic();
 </script></html>"""
 
 
-PULSE_VALUE_LABELS = (("auto", "automatisch lernen"), ("0.001", "0,001 m³ (1 Liter)"), ("0.01", "0,01 m³ (10 Liter)"),
-                      ("0.1", "0,1 m³ (100 Liter)"), ("1", "1 m³"))
+PULSE_VALUE_LABELS = (("auto", "automatisch lernen"), ("0.001", "0,001 m³ (1 Liter) bzw. Strom: 1000 Imp./kWh"), ("0.01", "0,01 m³ (10 Liter)"),
+                      ("0.1", "0,1 m³ (100 Liter)"), ("1", "1 m³ bzw. 1 kWh"),
+                      ("0.002", "Strom: 500 Imp./kWh"),
+                      ("0.0005", "Strom: 2000 Imp./kWh"), ("0.0002", "Strom: 5000 Imp./kWh"),
+                      ("0.0001", "Strom: 10000 Imp./kWh"))
 
 
 def atomic_settings_write(path, values):
@@ -5641,7 +5645,7 @@ def start_panel(
     digit_search_lock = Lock()
     demo_lock = Lock()
     def read_auto_rules():
-        return {"integer_digits": 5, "fraction_digits": 3, "meter_display": "rollers",
+        return {"integer_digits": 5, "fraction_digits": 3, "meter_display": "rollers", "meter_kind": "gas",
                 "fallback_value": "", "fallback_time": "", "digit_boxes": [], **get_auto_rules()}
 
     worker_save_auto_rules = save_auto_rules
@@ -6355,6 +6359,11 @@ def start_panel(
                     source_choices, source_option if source_selected and not setup_pending else ""
                 ),
                 esp_camera_only_checked="checked" if esp_camera_only else "",
+                meter_kind_options=select_options({
+                    "gas": "Gas (m³)" if language == "en" else "Gas (m³)",
+                    "water": "Water (m³)" if language == "en" else "Wasser (m³)",
+                    "electricity": "Electricity (kWh)" if language == "en" else "Strom (kWh)",
+                }, auto_rules.get("meter_kind", "gas")),
                 meter_display_options=select_options({
                     "rollers": "Number rollers" if language == "en" else "Ziffernrollen",
                     "digital": "Digital numeric display" if language == "en" else "Digitales Zifferndisplay",
@@ -6808,11 +6817,13 @@ def start_panel(
                             raise ValueError("Invalid calibration image limit")
                         crop_mode = old_rules["crop_mode"]
                     meter_display = field("meter_display")
+                    meter_kind = field("meter_kind", old_rules.get("meter_kind", "gas"))
                     if (not 1 <= integer_digits <= 9 or not 0 <= fraction_digits <= 3
                             or not 0 <= decimals <= fraction_digits or not 1 <= attempts <= 10
                             or not valid_interval_minutes(interval_minutes)
                             or polarity not in POLARITIES or crop_mode not in CROP_MODES
-                            or meter_display not in ("rollers", "digital", "mixed")):
+                            or meter_display not in ("rollers", "digital", "mixed")
+                            or meter_kind not in ("gas", "water", "electricity")):
                         raise ValueError("Prüfe Ziffernzahl, Vergleichsgenauigkeit und Prüfintervall.")
                     crop, width, rotation = old_rules["crop"], old_rules["width"], old_rules.get("rotation", 0)
                     rotation_fine = fine_rotation(old_rules.get("rotation_fine", 0))
@@ -6862,6 +6873,7 @@ def start_panel(
                                                                            str(old_rules.get("failure_pause_minutes",
                                                                                              DEFAULT_FAILURE_PAUSE_MINUTES)))),
                         "fraction_digits": fraction_digits, "meter_display": meter_display,
+                        "meter_kind": meter_kind,
                         "fallback_value": fallback_value, "fallback_time": fallback_time,
                     }
                     if field("experiments_option_present") == "1":

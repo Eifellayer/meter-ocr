@@ -4,7 +4,7 @@
 
 ## Deutsch
 
-**Version 0.5.63 vom 03.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
+**Version 0.5.64 vom 03.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
 
 ### Einrichtung
 
@@ -117,6 +117,8 @@ In der App unter **Einstellungen → Impulszähler** diesen Sensor eintragen. De
 - Zwischen den Fotos führt die App den Stand Impuls für Impuls im Sensor `sensor.rf1_zaehlerstand_live` fort. Er geht nie rückwärts und eignet sich auch für Statistiken.
 - Ein Neustart des ESP setzt die Impulse auf 0; die App nimmt dann die nächste Ablesung als neuen Startpunkt.
 
+**Stromzähler:** Statt des Reed-Kontakts ein Lichtsensor-Modul (Fotodiode mit digitalem Ausgang) vor die blinkende LED „imp/kWh“ kleben und gegen Fremdlicht abdecken. Mit dem Poti am Modul die Schwelle so einstellen, dass die Modul-LED nur beim Blitz aufleuchtet. In der Board-Datei zusätzlich `impuls_filter: 20ms` und `impuls_filter_modus: EDGE` setzen; zählt das Modul die Pausen statt der Blitze, `impuls_invertiert: "false"`. In der Einrichtung die **Zählerart** auf „Strom“ stellen, dann melden die Sensoren kWh. Die Impulsrate (z. B. 10 000 Imp./kWh) steht auf dem Zähler und lässt sich fest einstellen oder lernen.
+
 ### Schwierige Bilder, Spiegelungen und Experimente
 
 - **Spiegelung des Blitzes:** Überstrahlt ein Reflex dauerhaft dieselbe Ziffer, erkennt die Selbsteinrichtung das selbst und schließt mit den übrigen Ziffern ab. Die verdeckte Stelle ergänzt die App aus dem letzten bestätigten Stand, wenn nur ein Wert zum maximalen Durchfluss passt. Fehlt ein solcher Stand, bittet die Übersicht einmal um den aktuellen Zählerstand.
@@ -141,7 +143,7 @@ Nach einem App-Update oder Neustart lädt die geöffnete Weboberfläche selbst n
 
 ## English
 
-**Version 0.5.63 (3 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
+**Version 0.5.64 (3 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
 
 ### Setup
 
@@ -253,6 +255,8 @@ Enter that sensor in the app under **Settings → Pulse counter**. The app learn
 - Every confirmed reading is checked against the counted pulses; the result appears in the check result.
 - Between photos the app carries the reading forward pulse by pulse in `sensor.rf1_zaehlerstand_live`. It never steps back and also suits statistics.
 - A restart of the ESP resets the pulses to 0; the app then takes the next reading as its new starting point.
+
+**Electricity meters:** Instead of the reed contact, stick a light sensor module (photodiode with digital output) in front of the blinking “imp/kWh” LED and shield it from ambient light. Turn the module's potentiometer until its own LED lights up only with each flash. In the board file also set `impuls_filter: 20ms` and `impuls_filter_modus: EDGE`; if the module counts the pauses instead of the flashes, set `impuls_invertiert: "false"`. In the setup set the **meter type** to “electricity”, then the sensors report kWh. The pulse rate (e.g. 10,000 imp./kWh) is printed on the meter and can be set or learned.
 
 ### Difficult images, reflections and experiments
 

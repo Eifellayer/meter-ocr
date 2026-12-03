@@ -4,7 +4,7 @@
 
 ## Deutsch
 
-**Version 0.5.64 vom 03.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
+**Version 0.6.0 vom 03.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
 
 ### Einrichtung
 
@@ -105,7 +105,7 @@ light:
 
 ### Digitale Zähler (LCD, z. B. Stromzähler)
 
-Für Zähler mit Digitalanzeige (7-Segment-Ziffern) unter *Einrichtung* die **Anzeigeart „digital“** wählen. Die App sucht dann das Ziffernfeld der Anzeige selbst, gleicht schräg stehende Ziffern aus und liest jede Ziffer aus ihren Segmenten – ohne Texterkennung. Das gilt für den Test mit eigenem Foto und für die automatischen Prüfungen. Spiegelungen auf der Anzeige verdecken Segmente; unklare Ziffern erscheinen als „?“. Die Selbsteinrichtung ist für Digitalanzeigen noch nicht angepasst.
+Für Zähler mit Digitalanzeige (7-Segment-Ziffern) unter *Einrichtung* die **Anzeigeart „digital“** wählen. Die App sucht dann das Ziffernfeld der Anzeige selbst, gleicht schräg stehende Ziffern aus und liest jede Ziffer aus ihren Segmenten – ohne Texterkennung. Das gilt für den Test mit eigenem Foto und für die automatischen Prüfungen. Spiegelungen auf der Anzeige verdecken Segmente; unklare Ziffern erscheinen als „?“. Die Selbsteinrichtung ist für Digitalanzeigen noch nicht angepasst. Seit 0.6.0 braucht die Digitalanzeige keine Selbsteinrichtung mit Rahmensuche mehr: Nach dem Umstellen der Anzeigeart laufen die Prüfungen sofort, und „Selbsteinrichtung starten“ sucht die Ziffernzeile einfach neu. Ist ein Segment halb verdeckt oder überstrahlt, bleibt die Stelle offen („?“), statt eine falsche Ziffer zu melden.
 
 ### Impulszähler (optional, Reed-Kontakt)
 
@@ -143,7 +143,7 @@ Nach einem App-Update oder Neustart lädt die geöffnete Weboberfläche selbst n
 
 ## English
 
-**Version 0.5.64 (3 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
+**Version 0.6.0 (3 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
 
 ### Setup
 
@@ -244,7 +244,7 @@ light:
 
 ### Digital meters (LCD, e.g. electricity meters)
 
-For meters with a digital display (seven-segment digits) choose **display type “digital”** in the setup. The app then finds the digit field of the display itself, straightens slanted digits and reads each digit from its segments – without text recognition. This applies to the test with your own photo and to the automatic checks. Reflections on the display hide segments; unclear digits show as “?”. The self-setup is not yet adapted to digital displays.
+For meters with a digital display (seven-segment digits) choose **display type “digital”** in the setup. The app then finds the digit field of the display itself, straightens slanted digits and reads each digit from its segments – without text recognition. This applies to the test with your own photo and to the automatic checks. Reflections on the display hide segments; unclear digits show as “?”. The self-setup is not yet adapted to digital displays. Since 0.6.0 a digital display needs no self-setup with a frame search: after switching the display type the checks run at once, and “start self-setup” simply searches the digit row again. When a segment is half hidden or washed out by glare, the position stays open (“?”) instead of reporting a wrong digit.
 
 ### Pulse counter (optional, reed contact)
 

@@ -16,6 +16,7 @@ Pure image arithmetic with PIL, no text recognition.
 """
 
 from collections import namedtuple
+from itertools import zip_longest
 
 from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat
 
@@ -94,12 +95,36 @@ def components(mask):
     return found
 
 
+def without_lines(mask):
+    """The mask without long straight lines (display frame, printed rules).
+
+    A digit touching the frame would otherwise join it and be dropped with it (0.6.0).
+    """
+    width, height = mask.size
+    pixels = mask.load()
+    cleaned = mask.copy()
+    out = cleaned.load()
+    for limit, outer, inner, point in ((width * .15, height, width, lambda a, b: (b, a)),
+                                       (height * .3, width, height, lambda a, b: (a, b))):
+        for a in range(outer):
+            run = 0
+            for b in range(inner + 1):
+                if b < inner and pixels[point(a, b)]:
+                    run += 1
+                    continue
+                if run > limit:
+                    for c in range(b - run, b):
+                        out[point(a, c)] = 0
+                run = 0
+    return cleaned
+
+
 def blobs(mask, reach=1):
     """One box per digit: segments joined, frames and long lines left out."""
     width, height = mask.size
     cleaned = Image.new("L", mask.size, 0)
     out = cleaned.load()
-    for left, top, right, bottom, points in components(mask):
+    for left, top, right, bottom, points in components(without_lines(mask)):
         # The frame of the display and long printed lines are no digit segments.
         if right - left > width * .2 or bottom - top > height * .4 or len(points) < 4:
             continue
@@ -120,8 +145,19 @@ def blobs(mask, reach=1):
 def rows(found, picture_height, expected):
     """Candidate digit rows: blobs of about the same height on one line, about evenly spaced."""
     low, high = picture_height * MIN_HEIGHT_SHARE, picture_height * MAX_HEIGHT_SHARE
-    digits = [box for box in found
-              if low <= box[3] - box[1] <= high and (box[2] - box[0]) <= 1.1 * (box[3] - box[1])]
+    digits = []
+    for box in found:
+        width, height = box[2] - box[0], box[3] - box[1]
+        if not low <= height <= high:
+            continue
+        # 0.6.0: digits set close together join into one blob; such a blob is split into
+        # digit-wide parts (a digit is about 0.4 to 0.8 of its height wide).
+        parts = max(1, round(width / (.65 * height)))
+        if parts > 1 and width / parts > 1.1 * height or parts > 12:
+            continue
+        for part in range(parts):
+            digits.append((round(box[0] + part * width / parts), box[1],
+                           round(box[0] + (part + 1) * width / parts), box[3], box[4] // parts))
     candidates = []
     for seed in digits:
         height = seed[3] - seed[1]
@@ -218,6 +254,7 @@ def strip_ink(strip, light_digits=False, stroke=13, floor=6):
 
 LIT_SHARE = .28    # a segment field with at least this share of ink is lit
 HOLLOW_SHARE = .2  # the empty middle of a digit has at most this share of ink
+DOUBTFUL_MARGIN = .08  # a field this close to LIT_SHARE could go either way
 
 
 class Sums:
@@ -271,14 +308,35 @@ def cell_reading(sums, box):
         shares[name] = sums.share(round(left + x0 * width), round(top + y0 * height),
                                   round(left + x1 * width), round(top + y1 * height))
     lit = "".join(sorted(name for name, share in shares.items() if share >= LIT_SHARE))
-    if lit in PATTERNS:
-        doubtful = min(abs(share - LIT_SHARE) for share in shares.values())
-        return PATTERNS[lit], 1.0 if doubtful >= .08 else .8
+    if lit == "bc" and tall_stroke(sums, box):
+        return None, 0.0  # the edge of the display or a frame line, not a "1"
     closest = min(shares, key=lambda name: abs(shares[name] - LIT_SHARE))
     flipped = "".join(sorted(set(lit) ^ {closest}))
+    if lit in PATTERNS:
+        doubtful = abs(shares[closest] - LIT_SHARE)
+        if doubtful >= DOUBTFUL_MARGIN:
+            return PATTERNS[lit], 1.0
+        # 0.6.0: a segment near the limit that would turn the digit into another one (a pale
+        # 9 becomes a 7, glare turns an 8 into a 2) leaves the cell open: "?" instead of wrong.
+        if flipped in PATTERNS and PATTERNS[flipped] != PATTERNS[lit]:
+            return PATTERNS[lit], .5
+        return PATTERNS[lit], .8
     if flipped in PATTERNS and abs(shares[closest] - LIT_SHARE) < .15:
         return PATTERNS[flipped], .5
     return None, 0.0
+
+
+def tall_stroke(sums, box):
+    """True when a stroke in the right half of a cell runs through the whole strip.
+
+    The edge of the display or a frame line is one unbroken line from top to bottom; the
+    stroke of a "1" stays inside the digit and has a small gap between its two segments.
+    """
+    left, top, right, bottom = box
+    for x in range(round(left + .5 * (right - left)), right):
+        if sums.share(x, 0, x + 1, sums.height) > .9:
+            return True
+    return False
 
 
 def cell_digit(sums, box):
@@ -289,7 +347,18 @@ def cell_digit(sums, box):
 
 def digit_score(readings):
     """Readable cells weighted by certainty; a lone stroke ("1") is also what edges look like."""
-    return sum(certainty * (.3 if digit == "1" else 1) for digit, certainty in readings if digit is not None)
+    return sum(certainty * (.6 if digit == "1" else 1) for digit, certainty in readings if digit is not None)
+
+
+def row_score(sums, boxes, readings):
+    """Score of a placed row: readable digits, minus ink cut by the gaps.
+
+    0.6.0: an unreadable cell that holds ink (a digit under glare) counts a little more than an
+    empty one, so a row does not slide off a hidden last digit onto empty display.
+    """
+    inked = sum(1 for box, (digit, _) in zip(boxes, readings)
+                if digit is None and sums.share(*box) > .08)
+    return digit_score(readings) + .15 * inked - gap_penalty(sums, boxes)
 
 
 def gap_penalty(sums, boxes):
@@ -325,16 +394,56 @@ def pitch_candidates(profile, low, high, count=3):
     return chosen
 
 
+def longest_run(counts, limit):
+    """(first, last) row of the longest run of rows with at least ``limit`` ink (one row may dip)."""
+    best, start, end, gap = None, None, None, 0
+    for y, count in enumerate(counts + [0, 0]):
+        if count >= limit and count > 0:
+            start = y if start is None else start
+            gap, end = 0, y
+            continue
+        gap += 1
+        if start is not None and gap > 1:
+            if best is None or end - start > best[1] - best[0]:
+                best = (start, end)
+            start = None
+    return best
+
+
 def vertical_options(mask):
     """Likely top and bottom of the digits inside a strip (rows full of ink mark their edges)."""
-    pixels = mask.load()
     width, height = mask.size
-    counts = [sum(1 for x in range(width) if pixels[x, y]) for y in range(height)]
-    tops, bottoms = {0}, {height}
-    for limit in (.04, .08, .13):
-        tops.add(min(height // 3, round(height * limit)))
-        bottoms.add(max(2 * height // 3, round(height * (1 - limit))))
-    return sorted((top, bottom) for top in tops for bottom in bottoms if bottom - top >= height * .6)
+    options = set()
+    for top in (0, round(height * .04), round(height * .08), round(height * .13)):
+        for bottom in (height, round(height * .96), round(height * .92), round(height * .87)):
+            options.add((top, bottom))
+    # 0.6.0: the band may be much taller than the digits (a label row, print or the frame
+    # nearby). The strip is cut into slices about one digit-height wide; in each slice with
+    # enough ink, the rows full of ink give the top and bottom of what stands there.
+    plain = without_lines(mask).load()
+    found = []
+    for left in range(0, width, max(4, height // 2)):
+        right = min(width, left + height)
+        counts = [sum(1 for x in range(left, right) if plain[x, y]) for y in range(height)]
+        peak = sorted(counts)[int(.85 * (height - 1))]
+        if peak < .08 * (right - left):
+            continue
+        run = longest_run(counts, .3 * peak)
+        if run and run[1] - run[0] >= height * .3:
+            found.append((run[0], run[1] + 1))
+    # Several slices agreeing on a top and bottom (a row of digits) count first.
+    found.sort(key=lambda run: -sum(1 for other in found
+                                    if abs(other[0] - run[0]) <= 2 and abs(other[1] - run[1]) <= 2))
+    kept = []
+    for run in found:
+        if all(abs(run[0] - other[0]) > 2 or abs(run[1] - other[1]) > 2 for other in kept):
+            kept.append(run)
+        if len(kept) >= 3:
+            break
+    for top, bottom in kept:
+        for pad in (0, 2):
+            options.add((max(0, top - pad), min(height, bottom + pad)))
+    return sorted(options)
 
 
 def fit_cells(mask, expected):
@@ -344,7 +453,12 @@ def fit_cells(mask, expected):
     for top, bottom in vertical_options(mask):
         height = bottom - top
         profile = column_profile(mask, top, bottom)
-        for pitch in pitch_candidates(profile, round(height * .45), round(height * .95)):
+        pitches = pitch_candidates(profile, round(height * .45), round(height * .95))
+        # 0.6.0: with few digits the spacing hardly repeats; usual digit spacings are tried too.
+        for share in (.6, .7, .8):
+            if all(abs(round(height * share) - pitch) > 1 for pitch in pitches):
+                pitches.append(round(height * share))
+        for pitch in pitches:
             inset = max(1, round(pitch * .1))
             last_start = mask.width - pitch * expected
             # One reading per cell position, shared by all rows that use it.
@@ -357,7 +471,7 @@ def fit_cells(mask, expected):
                     if box[0] not in cells:
                         cells[box[0]] = cell_reading(sums, box)
                     readings.append(cells[box[0]])
-                score = digit_score(readings) - gap_penalty(sums, boxes)
+                score = row_score(sums, boxes, readings)
                 if score > best[0]:
                     best = (score, boxes, "".join(digit or "?" for digit, _ in readings))
     if not best[1]:
@@ -370,19 +484,30 @@ def fit_cells(mask, expected):
         boxes, digits = [], []
         for left, top, right, bottom in first:
             options = []
+            height = bottom - top
+            # 0.6.0: digits of one row are not always equally high (a display seen at an angle,
+            # a decimal set lower): each cell may also move up or down a little and shrink.
+            heights = {(0, 0)}
+            for step in (-2, -1, 1, 2):
+                heights.add((round(step * .03 * height), round(step * .03 * height)))
+            for trim in (1, 2):
+                heights.add((round(trim * .04 * height), 0))
+                heights.add((0, -round(trim * .04 * height)))
             for shift in range(-pitch // 3, pitch // 3 + 1):
-                cell = (left + row_shift + shift, top, right + row_shift + shift, bottom)
-                if cell[0] < 0 or cell[2] > mask.width:
-                    continue
-                reading = cell_reading(sums, cell)
-                options.append((digit_score([reading]), -abs(shift), cell, reading))
+                for up, down in heights:
+                    cell = (left + row_shift + shift, max(0, top + up), right + row_shift + shift,
+                            min(mask.height, bottom + down))
+                    if cell[0] < 0 or cell[2] > mask.width:
+                        continue
+                    reading = cell_reading(sums, cell)
+                    options.append((digit_score([reading]), -abs(shift) - abs(up) - abs(down), cell, reading))
             if not options:
                 boxes, digits = [], []
                 break
             _, _, cell, reading = max(options, key=lambda option: option[:2])
             boxes.append(cell)
             digits.append(reading)
-        score = digit_score(digits) - gap_penalty(sums, boxes)
+        score = row_score(sums, boxes, digits) if boxes else -1
         if boxes and score > best[0]:
             best = (score, boxes, "".join(digit or "?" for digit, _ in digits))
     return best
@@ -393,16 +518,24 @@ def band_candidates(picture, expected, light_digits, tries):
     scale = WORK_WIDTH / picture.width if picture.width > WORK_WIDTH else 1.0
     small = picture.resize((max(1, round(picture.width * scale)),
                             max(1, round(picture.height * scale))), Image.Resampling.BILINEAR)
+    mask = ink(small, light_digits)
+    # 0.6.0: large LCD digits have wide gaps between their segments; with a longer reach
+    # their upper and lower halves still join into one digit. Both row lists are tried.
+    found = [rows(blobs(mask, reach), small.height, expected) for reach in (1, 3)]
+    runs = [run for pair in zip_longest(*found) for run in pair if run is not None]
     bands = []
-    for run in rows(blobs(ink(small, light_digits)), small.height, expected):
+    for run in runs:
         tops = sorted(box[1] for box in run)
         bottoms = sorted(box[3] for box in run)
         band = (round(tops[len(tops) // 2] / scale), round(bottoms[len(bottoms) // 2] / scale))
-        if all(abs(band[0] - other[0]) > (band[1] - band[0]) * .3 for other in bands):
-            bands.append(band)
-        if len(bands) >= tries:
-            break
-    return bands
+        height = band[1] - band[0]
+        if all(abs(band[0] - other[0]) > height * .3 or abs(band[1] - other[1]) > height * .3
+               for _, other in bands):
+            # 0.6.0: the reading is the largest row of marks on a meter display; print and
+            # labels form rows too, but smaller ones. Tall rows with enough members come first.
+            bands.append((height * min(len(run), expected) / expected, band))
+    bands.sort(key=lambda entry: -entry[0])
+    return [band for _, band in bands[:tries + 2]]
 
 
 def find_row(picture, expected=8, light_digits=False, tries=4):

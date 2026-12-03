@@ -73,6 +73,7 @@ import idle_work
 import system_monitor
 import read_plan
 import seven_segment
+import lcd
 import glyph_match
 import kit_camera
 from layout import (MANUAL_ROW_UNCLEAR, PARTLY_UNCLEAR, RAW_ROW_UNCLEAR, digit_row_tilt, fine_rotation as valid_fine_rotation, crop_coordinates, find_digit_row,
@@ -764,9 +765,33 @@ def searched_register(frame, whole_digits, fraction_digits):
     return register, width, boxes[:whole_digits], boxes[whole_digits:], "raw_auto"
 
 
+# Rows found on digital displays, per picture size: the next picture of the same camera is read
+# in the same place without a new search, as long as the row still reads (0.5.63).
+_digital_rows = {}
+
+
+def digital_register(frame, whole_digits, fraction_digits, light_digits=False):
+    """Straightened digit row of a digital display as a register, or None when none is found."""
+    expected = whole_digits + fraction_digits
+    key = (frame.size, expected)
+    row = _digital_rows.get(key)
+    if row is not None:
+        strip, boxes = lcd.row_strip(frame, row)
+        if lcd.read_strip(strip, boxes, whole_digits, light_digits).count("?") > expected // 2:
+            row = None
+    if row is None:
+        row = lcd.find_row(frame, expected, light_digits)
+        if row is None or len(row.boxes) != expected:
+            return None
+        _digital_rows[key] = row
+    strip, boxes = lcd.row_strip(frame, row)
+    width = boxes[whole_digits - 1][2] if fraction_digits else strip.width
+    return strip, width, boxes[:whole_digits], boxes[whole_digits:], "lcd"
+
+
 def select_register(frame, overlay, manual_crop, manual_width, rotation=0, whole_digits=5, fraction_digits=3,
-                    *, detect_raw=False, digit_boxes=None, search_counter=False):
-    if overlay is not None:
+                    *, detect_raw=False, digit_boxes=None, search_counter=False, digital=False):
+    if overlay is not None and not digital:
         try:
             with Image.open(io.BytesIO(overlay)) as annotated:
                 if annotated.size == frame.size and annotated.width * annotated.height <= MAX_IMAGE_PIXELS:
@@ -776,6 +801,11 @@ def select_register(frame, overlay, manual_crop, manual_width, rotation=0, whole
                         return crop_register(frame, crop), width, boxes[:whole_digits], boxes[whole_digits:], "auto"
         except (OSError, ValueError, Image.DecompressionBombError):
             pass
+    if digital:
+        # 0.5.63: a digital (LCD / seven-segment) display has its own search and reader.
+        found = digital_register(frame, whole_digits, fraction_digits)
+        if found is not None:
+            return found
     if detect_raw:
         if search_counter:
             # An uploaded picture: the search of the self-setup finds tilted and small counters.
@@ -3720,8 +3750,11 @@ def main():
                                     skew_state = initial_skew_state(skew_key, crop_rules.get("skew_seed"))
                                 view_rotation += skew_offset(skew_state)
 
+                        # 0.5.63: digital displays (LCD) are found and read with lcd.py.
+                        digital_display = active_rules.get("meter_display") == "digital"
+
                         def prepare_register(original, current_overlay):
-                            if base_adjustment:
+                            if base_adjustment and not digital_display:
                                 return select_tilted_register(
                                     original, manual_crop, manual_width, view_rotation, base_adjustment,
                                     integer_digits, fraction_digits, detect_raw,
@@ -3729,7 +3762,7 @@ def main():
                             return select_register(
                                 original, current_overlay, manual_crop, manual_width, view_rotation,
                                 integer_digits, fraction_digits, detect_raw=detect_raw, digit_boxes=custom_boxes,
-                                search_counter=manual_upload,
+                                search_counter=manual_upload, digital=digital_display,
                             )
 
                         register, integer_width, whole_boxes, fraction_boxes, source = prepare_register(
@@ -3783,6 +3816,10 @@ def main():
                             and previous_counter.get("source") == source_key else None, time.time())
 
                         def read_layout(layout, profile):
+                            if digital_display and read_state["source"] == "lcd":
+                                # Seven segments are read from their fields, not by text recognition.
+                                return lcd.read_strip(layout[0], [*layout[2], *layout[3]], integer_digits,
+                                                      bool(options["helle_ziffern"]))
                             return read_visible_digits(
                                 *layout[:4], options["helle_ziffern"],
                                 manual_options["polarity"] if manual else active_rules["polarity"],

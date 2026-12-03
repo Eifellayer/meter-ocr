@@ -2,6 +2,12 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.6.3 – 03.12.2026
+
+- **Speichern-Knopf der Einstellungen bleibt sichtbar.** Unter *Einstellungen › Automatische Prüfung* stand der Knopf zum Speichern ganz am Ende des langen Formulars, mehrere Bildschirmlängen unter Feldern wie dem Prüfintervall. Er bleibt jetzt beim Scrollen am unteren Bildschirmrand stehen.
+- **Speichern wird sichtbar bestätigt.** Nach jedem Speichern erscheint unten kurz eine grüne Meldung („✓ … gespeichert“). Bisher stand der Hinweis nur an einer Stelle der Seite, die oft außerhalb des sichtbaren Bereichs lag.
+- *English:* The save button of the settings stays in view: under *Settings › Automatic checks* it sat at the very end of the long form, several screens below fields such as the check interval; it now sticks to the bottom of the screen while scrolling. Saving is confirmed visibly: after every save a short green message appears at the bottom; the note used to sit in a part of the page that was often out of view.
+
 ## 0.6.2 – 03.12.2026
 
 - **Zwei weitere Leser im Schattenmodus (Experimente).** *Zeilen-Leser:* liest die ganze Ziffernreihe als eine Textzeile mit dem Modell PP-OCRv6 tiny, ohne die Stege zwischen den Rollen. *Begradigen:* misst aus den Ziffern selbst, wie schräg und perspektivisch verzerrt die Reihe im Bild liegt, entzerrt sie in einem Schritt und liest sie erneut (mit der bewährten Erkennung und, falls vorhanden, mit Rollen- und Zeilen-Leser). Beide lesen nur mit, wenn „Experimentelle Funktionen testen“ und das jeweilige Experiment gewählt sind und der Rechner Leistung frei hat; die Ergebnisse stehen im Schattenmodus-Protokoll und entscheiden nichts. Vorbild ist das Projekt VisionState (Apache-2.0, siehe SOURCES.md).

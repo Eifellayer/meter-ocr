@@ -27,6 +27,7 @@ FUNCTIONS = {
     "standstill": "Stillstand per Bildvergleich",
     "perspective": "Perspektivkorrektur",
     "seven_segment": "Sieben-Segment-Erkennung",
+    "wheel_reader": "Rollen-Leser (VisionState-Modell)",
     "orientation": "Ausrichtung des Kamerabilds",
     "presort": "Vorsortierung nach Feldern mit Ziffer",
 }

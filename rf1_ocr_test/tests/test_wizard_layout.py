@@ -17,18 +17,18 @@ class WizardLayoutTest(IngressFixture):
                 dialog = page.locator("#setup-dialog")
                 dialog.wait_for(state="visible")
                 stepper = page.locator("#setup-stepper li")
-                self.assertEqual(4, stepper.count())
+                self.assertEqual(6, stepper.count())
                 self.assertEqual("current", stepper.nth(0).get_attribute("data-state"))
                 before = dialog.bounding_box()
-                field = page.locator('#setup-form input[name="fallback_value"]').bounding_box()
-                page.locator("#setup-form .setup-step.active details summary").first.click()
-                self.assertEqual(before["width"], dialog.bounding_box()["width"])
-                self.assertEqual(before["height"], dialog.bounding_box()["height"])
-                self.assertEqual(field["x"], page.locator('#setup-form input[name="fallback_value"]').bounding_box()["x"])
                 page.screenshot(path=f"/tmp/wizard-{width}-0.png")
                 page.locator("#wizard-source-mode").select_option("esphome")
                 page.locator('#setup-form [name="camera"]').fill("camera.gasmeter")
                 page.locator("#setup-form .setup-step.active .setup-next").click()
+                field = page.locator('#setup-form select[name="integer_digits"]').bounding_box()
+                page.locator("#setup-form .setup-step.active details summary").first.click()
+                self.assertEqual(before["width"], dialog.bounding_box()["width"])
+                self.assertEqual(before["height"], dialog.bounding_box()["height"])
+                self.assertEqual(field["x"], page.locator('#setup-form select[name="integer_digits"]').bounding_box()["x"])
                 self.assertEqual("done", stepper.nth(0).get_attribute("data-state"))
                 self.assertEqual("current", stepper.nth(1).get_attribute("data-state"))
                 self.assertEqual(before["width"], dialog.bounding_box()["width"])
@@ -125,7 +125,7 @@ class ReleaseUi040Test(IngressFixture):
                 page.locator("#open-setup").click()
                 page.evaluate("""() => {
                   for (const step of document.querySelectorAll('#setup-form .setup-step')) step.classList.remove('active');
-                  document.querySelector('#setup-form .setup-step[data-step="3"]').classList.add('active');
+                  document.querySelector('#setup-form .setup-step[data-step="5"]').classList.add('active');
                 }""")
                 box = page.locator("#wizard-experiments")
                 self.assertEqual("Experimentelle Funktionen (Schattenbetrieb)", box.locator("summary").inner_text().strip())

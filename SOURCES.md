@@ -9,6 +9,10 @@
 
 Das Projektlogo wurde vom Maintainer bereitgestellt. / The maintainer supplied the project logo.
 
+## VisionState (Apache License 2.0)
+
+Der optionale Rollen-Leser im Schattenmodus (`rf1_ocr_test/wheel_shadow.py`) übernimmt Verfahren und Modell aus [VisionState](https://github.com/oleost/VisionState) (Copyright der VisionState-Autoren, [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)). Die Funktionen zum Zuschneiden der Rollenbilder und zum gemeinsamen Auswerten der Rollenstellungen folgen `visionstate/backend/visionstate/readers.py` und wurden für diese App geändert (eigene Ziffernrahmen statt gleich breiter Teile, Laufzeit optional). Das Modell `wheels-v1.onnx` ([Quelle](https://huggingface.co/oleost/visionstate-wheel-reader), Apache-2.0) wird beim Bau des App-Abbilds unverändert geladen und per Prüfsumme geprüft; im Repository liegt es nicht. Zur Laufzeit kommt dafür [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) mit [NumPy](https://numpy.org/) (BSD) dazu. · *The optional roller reader in shadow mode takes its method and model from VisionState (Apache License 2.0). The functions that cut the roller pictures and decode the roller positions together follow `readers.py` of VisionState and were changed for this app. The model `wheels-v1.onnx` is downloaded unchanged while the app image is built and verified by checksum; it is not part of this repository. ONNX Runtime (MIT) and NumPy (BSD) are added at runtime for it.*
+
 ## Lizenz des Projektcodes / Project source license
 
 Soweit die Rechte beim Projekt liegen, wird AI Meter Reader unter **GNU GPL-3.0-or-later** bereitgestellt. Der vollständige Lizenztext steht in [LICENSE](LICENSE). Bei Weitergabe veränderter Versionen müssen die GNU-GPL-Bedingungen und die Bereitstellung des vollständigen zugehörigen Quellcodes beachtet werden. / Project-owned source code is made available under GNU GPL-3.0-or-later; see [LICENSE](LICENSE). Distributed modified versions must follow the GPL source-availability requirements.

@@ -57,10 +57,11 @@ class LastDigitHintTests(IngressFixture):
             page = browser.new_page(viewport={"width": 390, "height": 844}, locale="de-DE")
             page.set_default_timeout(7000)
             page.goto(self.base + "/")
-            note = page.locator("#hero-digit-note")
-            note.wait_for(state="visible")
-            self.assertEqual("Die 8. Ziffer wird nicht verglichen (eingestellt: 2 Nachkommastellen).", note.inner_text())
-            self.assertEqual("skipped", note.get_attribute("data-state"))
+            # 0.6.4: a roller the user chose not to compare is not shown at all, and no note about it.
+            page.locator("#meter-odometer .roller").first.wait_for(state="visible")
+            page.wait_for_timeout(600)
+            self.assertFalse(page.locator("#hero-digit-note").is_visible())
+            self.assertEqual(7, page.locator("#meter-odometer .roller").count())
             browser.close()
 
     def test_background_search_is_visible_on_the_last_roller(self):

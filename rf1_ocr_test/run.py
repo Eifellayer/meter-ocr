@@ -73,6 +73,7 @@ import idle_work
 import system_monitor
 import read_plan
 import seven_segment
+import camera_diagnosis
 import wheel_shadow
 import paddle_shadow
 import lcd
@@ -721,6 +722,51 @@ def camera_health(camera, token, *, post=None, now=time.monotonic):
         return cached[0] if cached else {}
     CAMERA_HEALTH_CACHE[camera] = (values, now())
     return values
+
+
+ALIGNMENT_SWITCH_TEMPLATE = (
+    "{% set d = device_id('CAMERA') %}{{ (device_entities(d) if d else []) "
+    "| select('match', '^switch\\.') | select('search', 'dauerhaft|einrichtung|permanent|setup') "
+    "| list | first | default('') }}")
+ALIGNMENT_SWITCH = re.compile(r"switch\.[a-z0-9_]+")
+# Without a new picture request for this long, the alignment ends by itself (page closed).
+ALIGNMENT_IDLE_SECONDS = 45
+# A light without a permanent switch goes out after about 30 s: it is switched on again in time.
+ALIGNMENT_LIGHT_REPEAT = 10
+
+
+def alignment_switch(camera, token, *, post=None):
+    """The "permanent light for setup" switch of the camera's own device, or ""."""
+    try:
+        answer = (post or post_json)("http://supervisor/core/api/template", token,
+                                     {"template": ALIGNMENT_SWITCH_TEMPLATE.replace("CAMERA", camera)})
+        value = (answer.decode("utf-8") if isinstance(answer, bytes) else str(answer or "")).strip()
+        return value if ALIGNMENT_SWITCH.fullmatch(value) else ""
+    except (OSError, ValueError, UnicodeDecodeError):
+        return ""
+
+
+def alignment_lights(state, source, token, on, *, post=None):
+    """Switch the light for aligning the camera on or off (0.6.5): the permanent switch of the
+    meter camera when it has one, and the capture light itself. ``state`` remembers what was found."""
+    post = post or post_json
+    camera = (source or {}).get("camera") or ""
+    if not camera or not CAMERA.fullmatch(camera):
+        return False
+    if "switch" not in state:
+        state["switch"] = alignment_switch(camera, token, post=post)
+        state["light"] = capture_light(source, camera, token, post=post)
+    base = "http://supervisor/core/api/services"
+    done = False
+    for domain, entity in (("switch", state["switch"]), ("light", state["light"])):
+        if not entity:
+            continue
+        try:
+            post(f"{base}/{domain}/turn_{'on' if on else 'off'}", token, {"entity_id": entity})
+            done = True
+        except OSError as error:
+            print(f"Licht zum Ausrichten konnte nicht geschaltet werden: {type(error).__name__}")
+    return done
 
 
 def capture_light(source, camera, token, *, post=None):
@@ -2415,6 +2461,49 @@ def main():
         explicit_crop = options["ausschnitt"] != DEFAULTS["ausschnitt"]
         return automatic_inputs_ready(rules, source, history, legacy_crop=explicit_crop and not setup_pending)
 
+    # 0.6.5: aligning the camera – a live picture with the light kept on; no checks meanwhile.
+    alignment = {"until": 0.0, "lights": {}, "light_at": 0.0}
+
+    def end_alignment():
+        if alignment["until"]:
+            alignment["until"] = 0.0
+            alignment_lights(alignment["lights"], get_source()[0], token, False)
+            alignment["lights"] = {}
+            debug_log.record(kind="alignment", state="ended")
+
+    def control_alignment(action):
+        """start / picture / stop. "picture" returns (jpeg, values) and keeps the mode alive."""
+        source = get_source()[0] or {}
+        camera = source.get("camera") or ""
+        if action == "stop":
+            end_alignment()
+            return {"active": False}
+        if not camera or not CAMERA.fullmatch(camera) or source.get("mode") in ("slfork", "slfork_camera"):
+            raise ValueError("Alignment needs a Home Assistant camera")
+        now = time.monotonic()
+        if action == "start":
+            if calibration is not None and calibration.state in ("waiting", "testing") and not calibration.background:
+                raise RuntimeError("Setup is running")
+            alignment["lights"] = {}
+            lit = alignment_lights(alignment["lights"], source, token, True)
+            alignment.update(until=now + ALIGNMENT_IDLE_SECONDS, light_at=now)
+            debug_log.record(kind="alignment", state="started", permanent=bool(alignment["lights"].get("switch")))
+            return {"active": True, "light": lit, "permanent": bool(alignment["lights"].get("switch"))}
+        if not alignment["until"]:
+            raise RuntimeError("Alignment is not active")
+        alignment["until"] = now + ALIGNMENT_IDLE_SECONDS
+        if not alignment["lights"].get("switch") and now - alignment["light_at"] >= ALIGNMENT_LIGHT_REPEAT:
+            alignment_lights(alignment["lights"], source, token, True)
+            alignment["light_at"] = now
+        picture = get_bytes(f"http://supervisor/core/api/camera_proxy/{camera}", token, timeout=6)
+        rules_now = get_auto_rules()
+        picture = oriented_picture(picture, rules_now.get("image_mirrored") is True, rules_now.get("image_rotation") or 0)
+        with Image.open(io.BytesIO(picture)) as frame:
+            if frame.width * frame.height > MAX_IMAGE_PIXELS:
+                raise ValueError("Kamerabild hat zu viele Pixel")
+            content = calibration_jpeg(frame, (960, 720))
+        return content, camera_diagnosis.picture_values(content)
+
     def get_automatic_activity():
         if not get_auto_paused() and not ready_for_automatic(get_auto_rules(), get_source()[0]):
             return {"state": "setup_wait",
@@ -3264,6 +3353,7 @@ def main():
         request_factory_reset=request_factory_reset, get_reset_status=lambda: reset_result["value"],
         skip_setup=skip_setup,
         discover_sources=partial(discover_ha_sources, token),
+        camera_alignment=control_alignment,
         get_camera_health=lambda: camera_health((get_source()[0] or {}).get("camera") or "", token),
         find_kit_cameras=partial(kit_camera.safe_pending, token),
         confirm_kit_camera=lambda flow_id: kit_camera.safe_add(token, flow_id, post=post_json),
@@ -3465,6 +3555,13 @@ def main():
                 and calibration.state in ("waiting", "testing")):
             wake_worker.wait(timeout=LAST_DIGIT_CAPTURE_INTERVAL if calibration.intensive else CAPTURE_INTERVAL)
             continue
+        if alignment["until"] and not manual:
+            if time.monotonic() >= alignment["until"]:
+                end_alignment()
+            else:
+                set_activity("paused", "Kamera wird ausgerichtet. Die Prüfungen laufen danach weiter.")
+                wake_worker.wait(timeout=5)
+                continue
         if get_auto_paused() and not manual:
             set_activity("paused", "Automatik pausiert. Manuelle Tests bleiben verfügbar.")
             wake_worker.wait(timeout=15)

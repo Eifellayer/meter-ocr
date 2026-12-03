@@ -1218,6 +1218,18 @@ name: Zählerstand (OCR)</code></pre>
 <div><dt>Ohne neues Bild</dt><dd id="camera-failures">–</dd></div>
 </dl>
 </details>
+<details id="camera-alignment">
+<summary>Kamera ausrichten</summary>
+<p class="settings-note">Zum Aufhängen oder Nachrichten der Kamera: Das Licht bleibt an und das Bild erneuert sich alle zwei Sekunden. Richte die Kamera so aus, dass die Ziffernreihe groß, scharf und ohne Lichtfleck im Bild liegt. Solange das läuft, pausieren die automatischen Prüfungen. Danach am besten „Selbsteinrichtung starten“.</p>
+<div class="crop-actions"><button type="button" id="alignment-start">Ausrichten starten</button><button type="button" id="alignment-stop" hidden>Fertig, Licht aus</button></div>
+<p id="alignment-status" class="settings-note" role="status" aria-live="polite"></p>
+<img id="alignment-image" alt="Live-Bild der Kamera" style="width:100%;max-width:60rem;height:auto;border-radius:.6rem" hidden>
+<dl class="consumption-summary" id="alignment-values" hidden>
+<div><dt>Schärfe (höher ist besser)</dt><dd id="alignment-sharpness">–</dd></div>
+<div><dt>Helligkeit</dt><dd id="alignment-brightness">–</dd></div>
+<div><dt>Kontrast</dt><dd id="alignment-contrast">–</dd></div>
+</dl>
+</details>
 <details id="camera-firmware">
 <summary>Zählerkamera-Firmware</summary>
 <p class="settings-note">Installiert die fertige Firmware auf ein ESP32-Board mit Kamera oder trägt bei einer schon geflashten Zählerkamera das WLAN neu ein. Öffnet den Installer in einem neuen Tab; am Computer Chrome oder Edge benutzen und das Board per USB anstecken.</p>
@@ -2323,6 +2335,18 @@ function showSetupStep(index) {{
   document.querySelector('#setup-error').hidden = true;
 }}
 setupForm.querySelectorAll('.setup-next').forEach(button => button.addEventListener('click', () => {{
+  // 0.6.5: the reading needs exactly the compared decimals; before, a reading such as "10660,2"
+  // passed every step and failed only after "Speichern" on a bare error page.
+  const typedReading = setupForm.elements.fallback_value;
+  if (setupSteps[setupStep].contains(typedReading)) {{
+    const wanted = Number(setupForm.elements.decimals.value);
+    const text = typedReading.value.trim();
+    const fits = !text || new RegExp('^[0-9]{{1,9}}' + (wanted ? '[.,][0-9]{{' + wanted + ',3}}$' : '([.,][0-9]{{1,3}})?$')).test(text);
+    typedReading.setCustomValidity(fits ? '' : (wanted
+      ? 'Bitte den Stand mit ' + wanted + ' Nachkommastellen eintragen (z. B. 12345,' + '67'.padEnd(wanted, '8').slice(0, wanted) + ') oder das Feld leer lassen.'
+      : 'Bitte nur Ziffern eintragen oder das Feld leer lassen.'));
+    if (!fits) {{ typedReading.reportValidity(); return; }}
+  }}
   const invalid = [...setupSteps[setupStep].querySelectorAll('input,select')].find(field => !field.checkValidity());
   if (invalid && invalid.id === 'wizard-source-mode' && !sourceCards.hidden) {{
     // The select is only kept for the form: point at the cards instead of a tiny hidden field.
@@ -2991,6 +3015,62 @@ function cropEditor(form, panel, fields, reset, save, emptyText, wizard = false)
     if (!panel.hidden && area.hidden && !upload?.files[0]) loadImage();
   }};
 }}
+// 0.6.5: aligning the camera – live picture with the light kept on.
+const alignmentStart = document.querySelector('#alignment-start');
+const alignmentStop = document.querySelector('#alignment-stop');
+const alignmentStatus = document.querySelector('#alignment-status');
+const alignmentImage = document.querySelector('#alignment-image');
+let alignmentTimer = 0;
+async function alignmentCall(action) {{
+  const body = new URLSearchParams({{action, csrf: document.querySelector('#auto-form input[name="csrf"]').value, lang,
+                                    mode: document.querySelector('#auto-form input[name="mode"]').value}});
+  const response = await fetch('kamera-ausrichten', {{method: 'POST', body}});
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
+}}
+function alignmentEnded(message) {{
+  clearTimeout(alignmentTimer);
+  alignmentTimer = 0;
+  alignmentStart.hidden = false;
+  alignmentStop.hidden = true;
+  alignmentStatus.textContent = message;
+}}
+async function alignmentPicture() {{
+  if (!alignmentTimer) return;
+  try {{
+    const data = await alignmentCall('picture');
+    alignmentImage.src = 'data:image/jpeg;base64,' + data.image;
+    alignmentImage.hidden = false;
+    document.querySelector('#alignment-values').hidden = false;
+    const values = data.values || {{}};
+    document.querySelector('#alignment-sharpness').textContent = values.sharpness ?? '–';
+    document.querySelector('#alignment-brightness').textContent = values.brightness ?? '–';
+    document.querySelector('#alignment-contrast').textContent = values.contrast ?? '–';
+    alignmentStatus.textContent = 'Live-Bild läuft. Das Licht bleibt an.';
+  }} catch (error) {{
+    if (error.message === '409') {{ alignmentEnded('Das Ausrichten wurde beendet.'); return; }}
+    alignmentStatus.textContent = 'Kein Bild von der Kamera. Neuer Versuch …';
+  }}
+  if (alignmentTimer) alignmentTimer = setTimeout(alignmentPicture, 2000);
+}}
+alignmentStart.addEventListener('click', async () => {{
+  alignmentStatus.textContent = 'Licht wird eingeschaltet …';
+  try {{
+    await alignmentCall('start');
+  }} catch (error) {{
+    alignmentStatus.textContent = error.message === '409'
+      ? 'Gerade läuft die Selbsteinrichtung. Bitte danach noch einmal starten.'
+      : 'Das Ausrichten braucht eine Kamera aus Home Assistant als Bildquelle.';
+    return;
+  }}
+  alignmentStart.hidden = true;
+  alignmentStop.hidden = false;
+  alignmentTimer = setTimeout(alignmentPicture, 1200);
+}});
+alignmentStop.addEventListener('click', async () => {{
+  alignmentEnded('Beendet. Das Licht ist aus, die Prüfungen laufen weiter.');
+  try {{ await alignmentCall('stop'); }} catch (_) {{ alignmentStatus.textContent = 'Das Licht ließ sich nicht ausschalten. Es geht nach kurzer Zeit von selbst aus.'; }}
+}});
 // 0.6.3: whatever was saved is confirmed in a short message at the bottom of the screen; the note in
 // the page itself may sit far outside the visible part.
 const savedNote = document.querySelector('.save-notice');
@@ -5684,6 +5764,7 @@ def start_panel(
     wake_worker=None, *, address=("0.0.0.0", 8099), test_source_image=None, automatic_preview=None,
     request_factory_reset=None, get_reset_status=None, skip_setup=None, get_activity=None, get_background_work=None,
     get_auto_paused=None, save_auto_paused=None, discover_sources=None, get_camera_health=None,
+    camera_alignment=None,
     find_kit_cameras=None, confirm_kit_camera=None, get_kit_extras=None, set_kit_extra=None,
     settings_lock=None, get_calibration=None, control_calibration=None, get_calibration_image=None,
     has_calibration_backup=None, get_wizard_image=None, real_demo=None, synthetic_demo=None, statistics_zone=timezone.utc,
@@ -5945,12 +6026,16 @@ def start_panel(
                 precision_label = f"Mit {precision_suggestion} " + ("Nachkommastelle" if precision_suggestion == 1 else "Nachkommastellen") + " vergleichen"
         else:
             precision_label = ""
+        # 0.6.4/0.6.5: rollers the user chose not to compare are not shown. While the app itself compares
+        # fewer decimals than configured (it is still searching the last roller), they stay visible.
+        compared_now = history.get("comparison_decimals")
+        shown_decimals = compared_now if type(compared_now) is int and auto_rules["decimals"] <= compared_now else None
         return {
             "detail": (detail if detail is not None else
                        "No automatic result yet." if language == "en" else "Noch kein automatisches Prüfergebnis."),
             "tone": tone, "heading": heading, "icon": icon, "routine_ok": routine_ok,
             "incident": incident,
-            "ocr": (visible_reading(history["ocr_value"], history.get("comparison_decimals"))
+            "ocr": (visible_reading(history["ocr_value"], shown_decimals)
                     if history.get("ocr_value") is not None else "–"),
             "reference": str(history["last_reference"]) if history.get("last_reference") is not None else "–",
             "reference_time": history.get("last_reference_time"),
@@ -5961,7 +6046,7 @@ def start_panel(
             "background_work": get_background_work(language) if get_background_work else [],
             "last_check": last_check_at(history),
             "last_match": history.get("last_match_at"),
-            "readings": [visible_reading(item, history.get("comparison_decimals"))
+            "readings": [visible_reading(item, shown_decimals)
                          for item in history.get("ocr_readings", [])] if show_attempts else [],
             "failure_attempts": failure_attempts,
             "retry_suppressed": retry_suppressed,
@@ -5992,10 +6077,10 @@ def start_panel(
             "activity_total": activity.get("total"),
             "activity_phase": phase,
             "check_status": status or "",
-            "activity_reading": (visible_reading(activity["reading"], history.get("comparison_decimals"))
+            "activity_reading": (visible_reading(activity["reading"], shown_decimals)
                                  if activity.get("reading") else activity.get("reading")),
             "activity_candidates": activity.get("candidates"),
-            "activity_readings": ([visible_reading(item, history.get("comparison_decimals"))
+            "activity_readings": ([visible_reading(item, shown_decimals)
                                    for item in activity["readings"]]
                                   if isinstance(activity.get("readings"), list) else activity.get("readings")),
             "paused": paused,
@@ -6579,7 +6664,7 @@ def start_panel(
                             "/benachrichtigungen", "/bildquelle", "/einrichtung", "/einrichtungsbild",
                             "/einrichtung-ueberspringen", "/werkreset", "/automatik-pause",
                             "/spiegelungs-hinweis-ausblenden", "/bildqualitaet-hinweis-ausblenden", "/ergaenzte-ziffer-bestaetigen", "/selbsteinrichtung", "/fallback", "/ziffernrahmen", "/zaehler-demo", "/automatik-jetzt", "/vergleichsgenauigkeit",
-                            "/zaehlerkamera-hinzufuegen", "/zaehlerkamera-zusatz"):
+                            "/zaehlerkamera-hinzufuegen", "/zaehlerkamera-zusatz", "/kamera-ausrichten"):
                 self.send_error(404)
                 return
             fallback = browser_locale(self.headers.get("Accept-Language", ""))
@@ -6662,6 +6747,29 @@ def start_panel(
             supplied = form.get("csrf", [])
             if len(supplied) != 1 or not compare_digest(supplied[0].encode(), csrf_token.encode()):
                 problem(403)
+                return
+            if path == "/kamera-ausrichten":
+                # 0.6.5: live picture with the light kept on while the camera is being hung up.
+                action = form.get("action", [""])[0]
+                if camera_alignment is None or action not in ("start", "picture", "stop"):
+                    problem(400)
+                    return
+                try:
+                    outcome = camera_alignment(action)
+                except ValueError:
+                    problem(400, "Das Ausrichten braucht eine Kamera aus Home Assistant als Bildquelle.",
+                            "Aligning needs a Home Assistant camera as image source.")
+                    return
+                except RuntimeError:
+                    self.reply(json.dumps({"active": False}).encode("utf-8"), "application/json; charset=utf-8", 409)
+                    return
+                except OSError:
+                    problem(503, "Das Kamerabild konnte nicht geladen werden.", "Could not load the camera image.")
+                    return
+                if action == "picture":
+                    content, values = outcome
+                    outcome = {"active": True, "image": base64.b64encode(content).decode("ascii"), "values": values}
+                self.reply(json.dumps(outcome).encode("utf-8"), "application/json; charset=utf-8")
                 return
             if path == "/zaehlerkamera-zusatz":
                 camera, extra, state = (form.get(name, []) for name in ("camera", "extra", "on"))

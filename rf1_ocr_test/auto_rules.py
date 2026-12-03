@@ -22,6 +22,9 @@ FRAME_ORIGINS = ("user", "setup")
 FRAME_KEYS = ("crop", "width", "rotation", "rotation_fine", "digit_boxes")
 
 
+# 0.5.64: kinds of meters with their unit and Home Assistant device class.
+METER_KINDS = {"gas": ("m³", "gas"), "water": ("m³", "water"), "electricity": ("kWh", "energy")}
+
 def user_frames(current, values):
     """``values`` as saved from the web interface: changed manual frames belong to the user."""
     if values.get("crop_mode", current.get("crop_mode")) != "manual":
@@ -66,6 +69,7 @@ def default_rules(options):
                   "width": options["vorkomma_breite"], "rotation": 0, "crop_revision": "", "digit_boxes": [],
                   "max_flow_lph": DEFAULT_FLOW_LPH, "interval_minutes": DEFAULT_INTERVAL_MINUTES,
                   "integer_digits": 5, "fraction_digits": 3, "meter_display": "rollers",
+                  "meter_kind": "gas",
                   "fallback_value": "", "fallback_time": "", "frames_origin": ""}
 
 
@@ -106,6 +110,10 @@ def stored_rules(saved_rules, options):
         meter_display = saved_rules.get("meter_display", "rollers")
         if meter_display not in ("rollers", "digital", "mixed"):
             meter_display = "rollers"
+        # 0.5.64: what the meter measures; electricity is counted in kWh.
+        meter_kind = saved_rules.get("meter_kind", "gas")
+        if meter_kind not in METER_KINDS:
+            meter_kind = "gas"
         decimals = min(saved_rules["decimals"], fraction_digits)
         fallback_value = saved_rules.get("fallback_value", "")
         fallback_time = saved_rules.get("fallback_time", "")
@@ -151,7 +159,7 @@ def stored_rules(saved_rules, options):
                                                   if type(saved_rules.get("last_frame_relocated_at")) in (int, float)
                                                   else None),
                       "integer_digits": integer_digits, "fraction_digits": fraction_digits,
-                      "meter_display": meter_display, "fallback_value": fallback_value,
+                      "meter_display": meter_display, "meter_kind": meter_kind, "fallback_value": fallback_value,
                       "precision_mode": saved_rules.get("precision_mode") is True or saved_rules["decimals"] == 3,
                       "calibration_reference": saved_rules.get("calibration_reference"),
                       "setup_completed": saved_rules.get("setup_completed"),
@@ -187,6 +195,7 @@ def changed_rules(auto_rules, values):
     integer_digits = values.get("integer_digits", auto_rules["integer_digits"])
     fraction_digits = values.get("fraction_digits", auto_rules["fraction_digits"])
     meter_display = values.get("meter_display", auto_rules["meter_display"])
+    meter_kind = values.get("meter_kind", auto_rules.get("meter_kind", "gas"))
     fallback_value = values.get("fallback_value", auto_rules["fallback_value"])
     fallback_time = values.get("fallback_time", auto_rules["fallback_time"])
     precision_mode = values.get("precision_mode", auto_rules["precision_mode"])
@@ -206,6 +215,7 @@ def changed_rules(auto_rules, values):
             or type(integer_digits) is not int or not 1 <= integer_digits <= 9
             or type(fraction_digits) is not int or not 0 <= fraction_digits <= 3
             or meter_display not in ("rollers", "digital", "mixed")
+            or meter_kind not in METER_KINDS
             or type(precision_mode) is not bool or type(fine_alignment) is not bool or type(adaptive_interval) is not bool or type(self_repair) is not bool
             or type(reflection_estimate_enabled) is not bool or type(reflection_suggestion_hidden) is not bool
             or not isinstance(reflection_confirmed_id, str) or len(reflection_confirmed_id) > 80
@@ -234,6 +244,7 @@ def changed_rules(auto_rules, values):
                      "max_flow_lph": max_flow,
                      "interval_minutes": interval_minutes, "integer_digits": integer_digits,
                      "fraction_digits": fraction_digits, "meter_display": meter_display,
+                     "meter_kind": meter_kind,
                      "precision_mode": precision_mode, "fine_alignment_enabled": fine_alignment,
                      "adaptive_interval_enabled": adaptive_interval, "self_repair_enabled": self_repair,
                      "experiments_enabled": values.get("experiments_enabled", auto_rules.get("experiments_enabled")) is True,

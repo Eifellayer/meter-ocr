@@ -1,0 +1,40 @@
+# Zählerkamera – optionaler Impulszähler (Reed-Kontakt oder Impulssensor).
+#
+# Ein Reed-Kontakt am Magneten der letzten Rolle schließt bei jeder Umdrehung einmal.
+# Anschluss: ein Draht an den GPIO aus der Substitution „impuls_pin“, der andere an GND.
+# Der interne Pull-up hält den Eingang sonst auf HIGH; ein geschlossener Kontakt zählt als Impuls.
+#
+# Die App „AI Meter Reader“ braucht nur den Sensor „Impulse gesamt“. Den Wert je Impuls
+# (meist 0,01 m³) und den Startstand bekommt sie aus den Foto-Ablesungen; nach einem
+# Neustart des ESP beginnt die Zählung bei 0, das gleicht die App selbst aus.
+#
+# Einbinden in der Board-Datei:
+#   substitutions:
+#     impuls_pin: GPIO14        # freien GPIO des Boards wählen
+#   packages:
+#     impulse: !include common/impulszaehler.yaml
+
+sensor:
+  - platform: pulse_meter
+    id: impulse_rate
+    name: Impulse pro Minute
+    icon: mdi:pulse
+    pin:
+      number: ${impuls_pin}
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    # Ein Reed-Kontakt prellt beim Schalten: kürzere Störungen zählen nicht.
+    internal_filter: 50ms
+    internal_filter_mode: PULSE
+    timeout: 10min
+    unit_of_measurement: Imp/min
+    accuracy_decimals: 1
+    total:
+      id: impulse_gesamt
+      name: Impulse gesamt
+      icon: mdi:counter
+      unit_of_measurement: Imp
+      accuracy_decimals: 0
+      state_class: total_increasing

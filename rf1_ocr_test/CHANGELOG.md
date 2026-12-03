@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.5.62 – 03.12.2026
+
+- **Optionaler Impulszähler (Reed-Kontakt).** Ein Reed-Kontakt am Magneten der letzten Rolle kann jetzt an den ESP der Zählerkamera: Die Firmware bringt den Baustein `common/impulszaehler.yaml` mit (in der Board-Datei einkommentieren, Pin wählen). In der App unter *Einstellungen → Impulszähler* den Sensor eintragen. Das Foto bleibt die Hauptquelle: Jede bestätigte Ablesung wird mit den Impulsen gegengeprüft, und zwischen den Fotos führt der neue Sensor `sensor.rf1_zaehlerstand_live` den Stand Impuls für Impuls fort (nie rückwärts). Den Wert je Impuls lernt die App aus den Ablesungen selbst oder er wird fest eingestellt; ein Neustart des ESP wird erkannt.
+- *English:* Optional pulse counter (reed contact). A reed contact at the magnet of the last roller can now be wired to the ESP of the meter camera: the firmware includes `common/impulszaehler.yaml` (uncomment it in the board file and choose a pin). Enter the sensor in the app under *Settings → Pulse counter*. The photo stays the main source: every confirmed reading is checked against the pulses, and between photos the new sensor `sensor.rf1_zaehlerstand_live` carries the reading forward pulse by pulse (never backwards). The value per pulse is learned from the readings or set by hand; a restart of the ESP is detected.
+
 ## 0.5.61 – 30.11.2026
 
 - **Einstellungen: Felder als Listenzeilen.** Die Felder unter *Bildquelle*, *Automatische Prüfung* (samt Fallback-Zählerstand) und *Benachrichtigungen* stehen jetzt als Zeilen in einer gemeinsamen Liste, wie von Smartphones gewohnt: hohe Zeilen mit feinen Trennlinien, Schalter als eigene Zeile. Auf breiten Bildschirmen steht die Beschriftung links und das Eingabefeld rechts, auf dem Handy untereinander. An den Einstellungen selbst ändert sich nichts. Übersicht, Einrichtungsassistent und manueller Test folgen.

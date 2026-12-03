@@ -4,11 +4,14 @@
 # Noch nicht mit echter Hardware getestet – Rückmeldung erwünscht.
 
 substitutions:
+  # impuls_pin: GPIO1  # Reed-Kontakt / Impulssensor, siehe common/impulszaehler.yaml (Pin vorher am Board prüfen)
   board_name: Seeed XIAO ESP32S3 Sense
 
 packages:
   kamera: !include common/kamera.yaml
   wlan: !include common/wlan.yaml
+  # Optional: Impulszähler (Reed-Kontakt) – beide Zeilen mit „impuls_pin“ einkommentieren:
+  # impulse: !include common/impulszaehler.yaml
 
 esp32:
   variant: esp32s3

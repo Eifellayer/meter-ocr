@@ -2110,6 +2110,8 @@ SETUP_RETRY_STATES = ("timeout", "image_timeout", "failed")
 def automatic_inputs_ready(rules, source, history, *, legacy_crop=False):
     if not source["selected"]:
         return False
+    if rules.get("meter_display") == "digital":
+        return True  # 0.6.0: the digit row of a digital display is found with every check itself
     scope = setup_source_id(source)
     key = source_check_key(source)
     if (setup_deadlines(rules, source)[0] or history.get("consumption", {}).get("source") == key
@@ -2523,6 +2525,16 @@ def main():
                     raise ValueError("Choose a source and resume automatic checks first.")
                 if not MIN_IMAGE_LIMIT <= limit <= MAX_IMAGES:
                     raise ValueError("Invalid calibration image limit")
+                if get_auto_rules().get("meter_display") == "digital":
+                    # 0.6.0: a digital display needs no frame from the roller search. Its digit row
+                    # is found anew (the remembered row is dropped) and read with the next check.
+                    if action in ("intensive", "relocate_last", "repair"):
+                        return False
+                    _digital_rows.clear()
+                    request_automatic_check(on_demand=True)
+                    debug_log.record(kind="setup_digital", trigger=trigger)
+                    wake_worker.set()
+                    return True
                 now = time.monotonic()
                 configuration = calibration_configuration_now()
                 rules = configuration[0]

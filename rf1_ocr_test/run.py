@@ -73,6 +73,7 @@ import idle_work
 import system_monitor
 import read_plan
 import seven_segment
+import wheel_shadow
 import lcd
 import glyph_match
 import kit_camera
@@ -685,6 +686,42 @@ def camera_light(camera, token, *, post=None, now=time.monotonic):
     return light
 
 
+CAMERA_HEALTH_CACHE = {}
+CAMERA_HEALTH_SECONDS = 60
+CAMERA_HEALTH_TEMPLATE = (
+    "{% set d = device_id('CAMERA') %}{% set ns = namespace(signal='', reason='') %}"
+    "{% for e in (device_entities(d) if d else []) %}{% if e.startswith('sensor.') %}"
+    "{% if state_attr(e, 'device_class') == 'signal_strength' and state_attr(e, 'unit_of_measurement') == 'dBm' %}"
+    "{% set ns.signal = states(e) %}"
+    "{% elif e is search('neustart_grund|reset_grund|reset_reason|restart_reason') %}{% set ns.reason = states(e) %}"
+    "{% endif %}{% endif %}{% endfor %}{{ {'signal': ns.signal, 'reason': ns.reason} | tojson }}")
+
+
+def camera_health(camera, token, *, post=None, now=time.monotonic):
+    """Wi-Fi signal and last restart reason of the camera's own device, for the camera diagnosis (0.6.1).
+
+    Found like the camera light: the sensors of the same Home Assistant device, nothing is
+    configured. Returns {} when the camera has no such sensors or Home Assistant does not answer.
+    """
+    if not camera or not CAMERA.fullmatch(camera):
+        return {}
+    cached = CAMERA_HEALTH_CACHE.get(camera)
+    if cached and now() - cached[1] < CAMERA_HEALTH_SECONDS:
+        return cached[0]
+    values = {}
+    try:
+        answer = (post or post_json)("http://supervisor/core/api/template", token,
+                                     {"template": CAMERA_HEALTH_TEMPLATE.replace("CAMERA", camera)})
+        found = json.loads(answer.decode("utf-8") if isinstance(answer, bytes) else str(answer or ""))
+        if isinstance(found, dict):
+            values = {key: str(found.get(key) or "")[:60] for key in ("signal", "reason") if found.get(key)}
+    except (OSError, ValueError, UnicodeDecodeError) as error:
+        print(f"Werte der Kamera konnten nicht ermittelt werden: {type(error).__name__}")
+        return cached[0] if cached else {}
+    CAMERA_HEALTH_CACHE[camera] = (values, now())
+    return values
+
+
 def capture_light(source, camera, token, *, post=None):
     """External light if one is set, otherwise the camera's own light unless switched off."""
     external = (source or {}).get("light") or ""
@@ -928,7 +965,17 @@ def shadow_experiments(rules, manual, register, boxes, stable, light, forced):
                 started = time.monotonic()
                 record[name] = {"reading": seven_segment.read_digits(register, boxes),
                                 "seconds": round(time.monotonic() - started, 3)}
-        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            elif name == "wheel_reader":
+                # 0.6.1: the roller reader of VisionState reads along; compared on the digits the
+                # check itself confirmed (a turning last roller is its strength).
+                started = time.monotonic()
+                result = wheel_shadow.read(register, boxes)
+                if "reading" in result:
+                    compared = len(re.sub(r"[^0-9?]", "", str(stable or "")))
+                    result = {**result, "all_rollers": result["reading"],
+                              "reading": result["reading"][:compared] if compared else result["reading"]}
+                record[name] = {**result, "seconds": round(time.monotonic() - started, 3)}
+        except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
             record[name] = {"error": type(error).__name__}
     return record
 
@@ -3203,6 +3250,7 @@ def main():
         request_factory_reset=request_factory_reset, get_reset_status=lambda: reset_result["value"],
         skip_setup=skip_setup,
         discover_sources=partial(discover_ha_sources, token),
+        get_camera_health=lambda: camera_health((get_source()[0] or {}).get("camera") or "", token),
         find_kit_cameras=partial(kit_camera.safe_pending, token),
         confirm_kit_camera=lambda flow_id: kit_camera.safe_add(token, flow_id, post=post_json),
         get_kit_extras=partial(kit_camera.safe_extras, token),

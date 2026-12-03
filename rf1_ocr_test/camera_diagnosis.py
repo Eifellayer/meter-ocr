@@ -41,7 +41,60 @@ TEXTS = {
                     "Only {successful} of {checks} checks of the last 24 hours succeeded. The reading attempts under "
                     "“Automatic check” show which digits stay unclear."),
     "ok": ("Keine Auffälligkeiten.", "Nothing unusual."),
+    # 0.6.1: two values of the meter camera itself (ESP), read from its Home Assistant device.
+    "wifi_weak": ("WLAN der Kamera schwach ({signal} dBm): Bilder können ausfallen. Kamera näher an den Router "
+                  "oder einen Repeater in die Nähe setzen.",
+                  "Wi-Fi of the camera is weak ({signal} dBm): pictures may fail. Move the camera closer to the "
+                  "router or place a repeater nearby."),
+    "wifi_fair": ("WLAN-Signal der Kamera: {signal} dBm (ausreichend).", "Wi-Fi signal of the camera: {signal} dBm (fair)."),
+    "wifi_good": ("WLAN-Signal der Kamera: {signal} dBm (gut).", "Wi-Fi signal of the camera: {signal} dBm (good)."),
+    "restart_power": ("Letzter Neustart der Kamera: Spannungseinbruch. Netzteil zu schwach oder Kabel zu lang/dünn?",
+                      "Last restart of the camera: voltage drop. Power supply too weak or cable too long/thin?"),
+    "restart_crash": ("Letzter Neustart der Kamera: Absturz ({reason}). Kommt das öfter vor, Firmware aktualisieren "
+                      "und Stromversorgung prüfen.",
+                      "Last restart of the camera: crash ({reason}). If it happens often, update the firmware and "
+                      "check the power supply."),
+    "restart_normal": ("Letzter Neustart der Kamera: {reason} (normal).", "Last restart of the camera: {reason} (normal)."),
 }
+WEAK_WIFI, FAIR_WIFI = -75, -67  # dBm
+POWER_RESTARTS = ("brown",)
+CRASH_RESTARTS = ("panic", "exception", "watchdog", "wdt", "crash")
+NORMAL_RESTARTS = {"power": ("Einschalten", "power-on"), "software": ("Neustart per Software oder Update", "software restart or update"),
+                   "sw": ("Neustart per Software oder Update", "software restart or update"),
+                   "deep": ("Aufwachen aus dem Tiefschlaf", "wake-up from deep sleep"),
+                   "external": ("Reset-Taste", "reset button"), "ext": ("Reset-Taste", "reset button")}
+
+
+def device_hints(device):
+    """Verdict keys for the Wi-Fi signal and the last restart reason of the camera device.
+
+    Returns (problems, notes): lists of (key, values). A missing or unreadable value gives no line
+    (a camera of another make, an extra switched off).
+    """
+    problems, notes = [], []
+    device = device or {}
+    try:
+        signal = round(float(device.get("signal")))
+    except (TypeError, ValueError):
+        signal = None
+    if signal is not None and -120 <= signal <= 0:
+        if signal < WEAK_WIFI:
+            problems.append(("wifi_weak", {"signal": signal}))
+        else:
+            notes.append(("wifi_fair" if signal < FAIR_WIFI else "wifi_good", {"signal": signal}))
+    reason = str(device.get("reason") or "").strip()
+    lowered = reason.lower()
+    if reason and lowered not in ("unknown", "unavailable", "none"):
+        if any(word in lowered for word in POWER_RESTARTS):
+            problems.append(("restart_power", {}))
+        elif any(word in lowered for word in CRASH_RESTARTS):
+            problems.append(("restart_crash", {"reason": reason[:40]}))
+        else:
+            for word, names in NORMAL_RESTARTS.items():
+                if word in lowered:
+                    notes.append(("restart_normal", {"names": names}))
+                    break
+    return problems, notes
 
 
 def picture_values(content):
@@ -110,7 +163,7 @@ def log_counts(text, now):
     return counts
 
 
-def diagnose(picture, picture_time, counter, log_text, now=None, language="de"):
+def diagnose(picture, picture_time, counter, log_text, now=None, language="de", device=None):
     """Everything the page shows: values of picture and counter, counts and the verdict lines."""
     now = now or datetime.now().astimezone()
     index = 1 if language == "en" else 0
@@ -129,6 +182,12 @@ def diagnose(picture, picture_time, counter, log_text, now=None, language="de"):
         keys.append(("dark_pictures", {"count": counts["dark_pictures"]}))
     if counts["checks"] >= LOW_SUCCESS_CHECKS and counts["successful"] < LOW_SUCCESS_SHARE * counts["checks"]:
         keys.append(("low_success", {"successful": counts["successful"], "checks": counts["checks"]}))
+    device_problems, device_notes = device_hints(device)
+    keys += device_problems
     hints = [TEXTS[key][index].format(**values) for key, values in keys] or [TEXTS["ok"][index]]
+    for key, values in device_notes:
+        if "names" in values:
+            values = {"reason": values["names"][index]}
+        hints.append(TEXTS[key][index].format(**values))
     return {"picture": whole, "picture_time": picture_time, "counter": cut_out, "counts": counts,
             "hints": hints, "problems": [key for key, _ in keys]}

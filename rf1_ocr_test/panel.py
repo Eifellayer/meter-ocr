@@ -666,13 +666,15 @@ white-space:pre-line;line-height:1.24em;text-align:center;animation:roll 2.2s li
 .setup-dialog form#setup-form{{display:grid;grid-template-columns:minmax(0,1fr);gap:.4rem}}
 #setup-skip{{background:var(--surface-2);color:var(--ink);border-color:var(--edge)}}
 #open-demo-setup{{justify-self:start}}
-.setup-stepper{{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem;margin:.1rem 0 .9rem;padding:0;counter-reset:setupstep}}
+.setup-stepper{{list-style:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.4rem;margin:.1rem 0 .9rem;padding:0;counter-reset:setupstep}}
 .setup-stepper li{{counter-increment:setupstep;display:flex;align-items:center;gap:.4rem;min-width:0;padding:.4rem .55rem;border-radius:99px;background:var(--surface-2);border:1px solid var(--edge);color:var(--muted);font-size:.8rem;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .setup-stepper li::before{{content:counter(setupstep);display:inline-grid;place-items:center;flex:none;width:1.35rem;height:1.35rem;border-radius:50%;background:var(--surface);border:1px solid var(--edge);font-size:.75rem}}
 .setup-stepper li[data-state="current"]{{color:var(--ink);border-color:var(--accent);background:var(--accent-soft)}}
 .setup-stepper li[data-state="current"]::before{{background:var(--accent);color:var(--accent-ink);border-color:transparent}}
 .setup-stepper li[data-state="done"]::before{{content:"✓";color:var(--accent);border-color:var(--accent)}}
-@media(max-width:480px){{.setup-stepper li{{justify-content:center;font-size:0;gap:0;padding:.35rem}}.setup-stepper li::before{{font-size:.75rem}}}}
+.setup-lead{{grid-column:1/-1;margin:0;font-size:1.02rem;line-height:1.45;color:var(--ink)}}
+.setup-stepper li{{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.85rem}}
+@media(max-width:760px){{.setup-stepper li{{justify-content:center;font-size:0;gap:0;padding:.35rem}}.setup-stepper li::before{{font-size:.75rem}}}}
 .setup-step{{border-top:0;padding:0}}
 .setup-step.active{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem 1rem;align-items:start;align-content:start}}
 @media(max-width:560px){{.setup-step.active{{grid-template-columns:minmax(0,1fr)}}}}
@@ -1405,8 +1407,9 @@ name: Zählerstand (OCR)</code></pre>
 <form method="post" action="einrichtung" id="setup-form">
 <input type="hidden" name="lang" value="{language}"><input type="hidden" name="mode" value="{language_mode}">
 <input type="hidden" name="csrf" value="{csrf}">
-<ol class="setup-stepper" id="setup-stepper" aria-label="Schritte"><li data-step="0" data-state="current">Bildquelle</li><li data-step="1">Anzeige</li><li data-step="2">Ausschnitt</li><li data-step="3">Hinweise</li></ol>
-<fieldset class="setup-step active" data-step="0"><legend>1. Bildquelle</legend>
+<ol class="setup-stepper" id="setup-stepper" aria-label="Schritte"><li data-step="0" data-state="current">Kamera</li><li data-step="1">Zähler</li><li data-step="2">Stand</li><li data-step="3">Ziffern</li><li data-step="4">Preis</li><li data-step="5">Fertig</li></ol>
+<fieldset class="setup-step active" data-step="0"><legend>1. Kamera auswählen</legend>
+<p class="setup-lead">Woher kommt das Bild deines Zählers? Wähle eine Kamera aus, alles Weitere erledigt die App.</p>
 <p class="settings-note quality-hint" {quality_hint_hidden}>Je schlechter das Kamerabild (Unschärfe, Spiegelungen, schwaches Licht, schräger Blickwinkel), desto länger dauern Einrichtung und Optimierung. Ein scharfes, gerades Bild ohne Lichtfleck auf den Ziffern spart am meisten Zeit.</p>
 <div class="source-mode-guide">
 <label class="source-mode-select">Woher kommt das Zählerbild?<select name="source_mode" id="wizard-source-mode" required>{wizard_source_options}</select></label>
@@ -1455,6 +1458,27 @@ name: Zählerstand (OCR)</code></pre>
 <label id="wizard-source-reference">Vergleichssensor (optional)<input name="reference" value="{source_reference}" maxlength="80" placeholder="sensor.gaszaehler"></label>
 <input type="hidden" name="camera_light_present" value="1"><label class="check-option" id="wizard-source-camera-light"><input type="checkbox" name="camera_light" value="1" {camera_light_checked}> Blitz der Kamera verwenden</label>
 <label id="wizard-source-light" title="Wird für jede Aufnahme kurz eingeschaltet, wie der Blitz bei AI on the Edge.">Externes Licht (optional, hat Vorrang)<input name="light" value="{source_light}" maxlength="80" placeholder="leer = Blitz der Kamera, z. B. light.lampe_keller"></label>
+<div class="setup-controls"><span class="setup-count"></span><button type="button" class="setup-next">Weiter</button></div>
+</fieldset>
+<fieldset class="setup-step" data-step="1"><legend>2. Zähler beschreiben</legend>
+<p class="setup-lead">Was für ein Zähler ist es, und wie viele Ziffern zeigt er? Schau kurz auf den Zähler und zähle die Stellen vor und nach dem Komma.</p>
+<label>Zählerart<select name="meter_kind">{meter_kind_options}</select></label>
+<label>Anzeigeart<select name="meter_display">{meter_display_options}</select></label>
+<label>Ziffern vor dem Komma<select name="integer_digits">{integer_digit_options}</select></label>
+<label>Nachkommastellen auf dem Zähler<select name="fraction_digits">{fraction_digit_options}</select></label>
+<details class="setup-help setup-advanced"><summary>Erweitert: Vergleichsgenauigkeit</summary>
+<label>Verglichen wird bis<select name="decimals">{wizard_decimal_options}</select></label>
+<div class="settings-note setup-help" data-precision-options {precision_hidden}>
+<p>Der Präzisionsmodus ist experimentell. Der Wert selbst ist genau, aber die schnell laufende letzte Rolle wird oft nicht sicher erkannt. Dann prüft die App vorübergehend mit zwei Nachkommastellen. Ist die Bildqualität zu schlecht oder lässt sich die letzte Ziffer trotz mehrerer Versuche nicht lesen, gibt die App die Suche nach sechs Stunden auf und prüft dauerhaft mit zwei Nachkommastellen, bis zur nächsten Einrichtung.</p>
+<p {wizard_initial_hidden}>Die Selbsteinrichtung bestätigt zuerst die ersten zwei Nachkommastellen. Die dritte sucht die App danach automatisch im Hintergrund und justiert die Rahmen mit der Zeit selbst nach. Du musst dafür nichts tun.</p>
+<label class="check-option"><input type="checkbox" name="precision_mode" value="1" {precision_checked}> Präzisionsmodus: auch die dritte Nachkommastelle vergleichen</label>
+</div>
+<p class="settings-note setup-help">Die Vergleichsgenauigkeit darf kleiner sein als die angezeigte Stellenzahl. Kleine Zeiger werden nicht automatisch gelesen; bei Rollen und Zeigern bitte nur die Ziffernrollen einstellen.</p>
+</details>
+<div class="setup-controls"><button type="button" class="setup-back">Zurück</button><span class="setup-count"></span><button type="button" class="setup-next">Weiter</button></div>
+</fieldset>
+<fieldset class="setup-step" data-step="2"><legend>3. Zählerstand ablesen</legend>
+<p class="setup-lead">Trag den aktuellen Stand deines Zählers ein. Damit findet die App die Ziffern schneller und erkennt Lesefehler.</p>
 <div class="setup-help">
 <label>Zählerstand kurz selbst ablesen (optional)<input name="fallback_value" value="{fallback_value}" inputmode="decimal" maxlength="16" placeholder="z. B. 12345,67"></label>
 <p class="settings-note">Der Stand hilft der App beim Einrichten. Zum Überspringen leer lassen und auf „Weiter“ klicken.</p>
@@ -1465,23 +1489,10 @@ name: Zählerstand (OCR)</code></pre>
 <label>Stand abgelesen am<input name="fallback_time" type="datetime-local" value="{fallback_time}"></label>
 </details>
 </div>
-<div class="setup-controls"><span class="setup-count"></span><button type="button" class="setup-next">Weiter</button></div>
-</fieldset>
-<fieldset class="setup-step" data-step="1"><legend>2. Zähleranzeige</legend>
-<label>Zählerart<select name="meter_kind">{meter_kind_options}</select></label>
-<label>Anzeigeart<select name="meter_display">{meter_display_options}</select></label>
-<label>Ziffern vor dem Komma<select name="integer_digits">{integer_digit_options}</select></label>
-<label>Nachkommastellen auf dem Zähler<select name="fraction_digits">{fraction_digit_options}</select></label>
-<label>Verglichen wird bis<select name="decimals">{wizard_decimal_options}</select></label>
-<div class="settings-note setup-help" data-precision-options {precision_hidden}>
-<p>Der Präzisionsmodus ist experimentell. Der Wert selbst ist genau, aber die schnell laufende letzte Rolle wird oft nicht sicher erkannt. Dann prüft die App vorübergehend mit zwei Nachkommastellen. Ist die Bildqualität zu schlecht oder lässt sich die letzte Ziffer trotz mehrerer Versuche nicht lesen, gibt die App die Suche nach sechs Stunden auf und prüft dauerhaft mit zwei Nachkommastellen, bis zur nächsten Einrichtung.</p>
-<p {wizard_initial_hidden}>Die Selbsteinrichtung bestätigt zuerst die ersten zwei Nachkommastellen. Die dritte sucht die App danach automatisch im Hintergrund und justiert die Rahmen mit der Zeit selbst nach. Du musst dafür nichts tun.</p>
-<label class="check-option"><input type="checkbox" name="precision_mode" value="1" {precision_checked}> Präzisionsmodus: auch die dritte Nachkommastelle vergleichen</label>
-</div>
-<p class="settings-note setup-help">Die Vergleichsgenauigkeit darf kleiner sein als die angezeigte Stellenzahl. Kleine Zeiger werden nicht automatisch gelesen; bei Rollen und Zeigern bitte nur die Ziffernrollen einstellen.</p>
 <div class="setup-controls"><button type="button" class="setup-back">Zurück</button><span class="setup-count"></span><button type="button" class="setup-next">Weiter</button></div>
 </fieldset>
-<fieldset class="setup-step" data-step="2"><legend>3. Bildausschnitt und Prüfplan</legend>
+<fieldset class="setup-step" data-step="3"><legend>4. Ziffern finden</legend>
+<p class="setup-lead">Am einfachsten sucht die App die Ziffern selbst. Das dauert ein paar Minuten und läuft nach dem Speichern von allein.</p>
 <fieldset class="wizard-crop-options setup-help" id="wizard-crop-options">
 <legend>Bildbereich</legend>
 <div class="wizard-crop-choices">{wizard_crop_options}</div>
@@ -1490,6 +1501,32 @@ name: Zählerstand (OCR)</code></pre>
 <input name="image_limit" type="hidden" value="{calibration_limit}" disabled>
 <p class="settings-note">Startet nach dem Speichern. Nach drei bestätigten Aufnahmen übernimmt die Automatik die Gegenprüfung.</p>
 </div>
+<div class="setup-help" id="wizard-manual-draw" hidden>
+<p>1. Lade ein Bild deiner Kamera oder wähle ein Testbild derselben Kamera.</p>
+<div class="crop-actions">
+<button type="button" id="wizard-crop-load">Kamerabild für Rahmen laden</button>
+<label>Eigenes Bild für den Rahmen<input id="wizard-crop-file" type="file" accept="image/jpeg,image/png"></label>
+</div>
+<p>2. Ziehe einen Rahmen um die gesamte Ziffernreihe. Lass etwas Rand und spare die Seriennummer aus.</p>
+<div class="crop-draw-image" hidden><img alt="Kamerabild zum Zeichnen des Ziffernrahmens" draggable="false"><span class="crop-draw-outline" hidden></span></div>
+<p class="settings-note" role="status"></p>
+<div class="crop-fields" id="wizard-crop-fields">
+<label>3. Bilddrehung bei Bedarf (°)<input name="rotation" type="number" min="-180" max="180" step="0.1" value="{auto_rotation_value}"></label>
+<input type="hidden" name="digit_boxes" value="{wizard_digit_boxes}">
+<details class="setup-help"><summary>Koordinaten und Breite bearbeiten</summary>
+<label>Bildbereich (links, oben, rechts, unten)<input name="crop" value="{auto_crop_value}" maxlength="30" placeholder="52,56,564,132"></label>
+<label>Breite des Vorkomma-Bereichs in Pixeln<input name="width" type="number" min="1" max="9999" value="{auto_width_value}"></label>
+</details>
+</div>
+<figure class="crop-live-preview" hidden>
+<figcaption>Vorschau mit Bilddrehung</figcaption>
+<div class="digit-editor"><canvas role="img" aria-label="Vorschau mit Bilddrehung"></canvas><div class="digit-layer"></div></div>
+<button type="button" class="clear-digit-boxes">Einzelrahmen zurücksetzen</button>
+</figure>
+<p id="wizard-crop-confirmation">4. Prüfe die Vorschau und bestätige den Rahmen.</p>
+<label class="check-option"><input name="confirm_manual_crop" type="checkbox" value="1" required disabled> Dieser Rahmen umfasst die Ziffernreihe</label>
+</div>
+<details class="setup-help setup-advanced"><summary>Erweitert: Prüfplan und Korrekturen</summary>
 <div class="setup-help">
 <input type="hidden" name="fine_alignment_option_present" value="1">
 <label class="check-option"><input type="checkbox" name="fine_alignment_enabled" value="1" {wizard_fine_alignment_checked}> Ziffernrahmen langfristig feinjustieren</label>
@@ -1516,51 +1553,35 @@ name: Zählerstand (OCR)</code></pre>
 <label>Prüfintervall (Minuten)<input type="number" name="interval_minutes" min="5" max="1440" value="{interval_minutes}" required></label>
 <details class="setup-help"><summary>ⓘ Warum das Prüfintervall ändern?</summary><p>Nach einem fehlgeschlagenen automatischen Test folgen bis zu zwei weitere Prüfungen im Abstand von fünf Minuten. Sind alle drei erfolglos, pausiert die App für die eingestellte Zeit (Standard: 30 Minuten) und prüft dann erneut. Nach Erfolg gilt wieder dein eingestelltes Intervall. Ein kürzeres Intervall kann helfen, wenn sich der Zähler beim Weiterdrehen vorübergehend schlecht lesen lässt.</p></details>
 <label>Maximaler Durchfluss (m³/h)<input name="max_flow" type="text" inputmode="decimal" maxlength="10" value="{max_flow}" required></label>
-<details class="setup-help"><summary>Verbrauch auch in kWh (optional)</summary>
+<details class="setup-help"><summary>ⓘ Bild einrichten</summary><p>Die automatische Erkennung versucht, den Ziffernrahmen zu finden. Bei einer unsicheren Ablesung folgen bis zu zehn zusätzliche Bildauswertungen; die App setzt einzelne Ziffern nur bei einer strikten Mehrheit zusammen. Nach drei fehlgeschlagenen automatischen Prüfungen mit unterschiedlichen Bildabrufen pausiert sie für die eingestellte Zeit (Standard: 30 Minuten). Prüfe bei wiederholten Fehlern auch Beleuchtung, Abstand und Fokus. Beim Livebild kann AI Meter Reader bis zu 10 frische Standbilder innerhalb von höchstens 20 Sekunden prüfen.</p></details>
+</details>
+<div class="setup-controls"><button type="button" class="setup-back">Zurück</button><span class="setup-count"></span><button type="button" class="setup-next">Weiter</button></div>
+</fieldset>
+<fieldset class="setup-step" data-step="4"><legend>5. Gaspreis und Kosten</legend>
+<p class="setup-lead">Mit deinen Preisen rechnet die App aus, was dein Gas heute, in diesem Monat und in diesem Jahr kostet. Beide Werte stehen auf der Gasabrechnung. Du kannst sie auch leer lassen und später eintragen.</p>
+<label>Arbeitspreis (Cent/kWh)<input name="gas_work_price" type="text" inputmode="decimal" maxlength="8" placeholder="z. B. 10,59" value="{gas_work_price}"></label>
+<label>Grundpreis (€/Jahr)<input name="gas_base_price" type="text" inputmode="decimal" maxlength="9" placeholder="z. B. 209,87" value="{gas_base_price}"></label>
+<div class="setup-help">
+<p><strong>Umrechnung in kWh</strong></p>
 <div class="energy-factors">
 <label>Zustandszahl<input name="gas_state_factor" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 0,9636" value="{gas_state_factor}"></label>
 <label>Brennwert (kWh/m³)<input name="calorific_value" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 11,25" value="{calorific_value}"></label>
 <label>oder Umrechnungsfaktor<input name="kwh_conversion_factor" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 10,84" value="{kwh_conversion_factor}"></label>
-<label>Arbeitspreis (Cent/kWh)<input name="gas_work_price" type="text" inputmode="decimal" maxlength="8" placeholder="z. B. 10,59" value="{gas_work_price}"></label>
-<label>Grundpreis (€/Jahr)<input name="gas_base_price" type="text" inputmode="decimal" maxlength="9" placeholder="z. B. 209,87" value="{gas_base_price}"></label>
 </div>
-<p>Die Werte stehen auf der Gasabrechnung oder beim Netzbetreiber. Entweder Zustandszahl und Brennwert eintragen oder nur den fertigen Umrechnungsfaktor (er hat Vorrang). Dann gibt es zusätzlich <code>sensor.rf1_verbrauch_gesamt_kwh</code> für das Energie-Dashboard. Leer lassen schaltet es ab. Mit den Preisen von der Abrechnung rechnet die App auch die Gaskosten für heute, diesen Monat und dieses Jahr aus.</p>
-</details>
-<div class="setup-help" id="wizard-manual-draw" hidden>
-<p>1. Lade ein Bild deiner Kamera oder wähle ein Testbild derselben Kamera.</p>
-<div class="crop-actions">
-<button type="button" id="wizard-crop-load">Kamerabild für Rahmen laden</button>
-<label>Eigenes Bild für den Rahmen<input id="wizard-crop-file" type="file" accept="image/jpeg,image/png"></label>
+<p class="settings-note">Abgerechnet wird in kWh, der Zähler zählt Kubikmeter. Entweder Zustandszahl und Brennwert von der Abrechnung eintragen oder nur den fertigen Umrechnungsfaktor (er hat Vorrang). Ohne diese Werte gibt es keine Kosten und keinen Verbrauch in kWh (<code>sensor.rf1_verbrauch_gesamt_kwh</code>).</p>
 </div>
-<p>2. Ziehe einen Rahmen um die gesamte Ziffernreihe. Lass etwas Rand und spare die Seriennummer aus.</p>
-<div class="crop-draw-image" hidden><img alt="Kamerabild zum Zeichnen des Ziffernrahmens" draggable="false"><span class="crop-draw-outline" hidden></span></div>
-<p class="settings-note" role="status"></p>
-<div class="crop-fields" id="wizard-crop-fields">
-<label>3. Bilddrehung bei Bedarf (°)<input name="rotation" type="number" min="-180" max="180" step="0.1" value="{auto_rotation_value}"></label>
-<input type="hidden" name="digit_boxes" value="{wizard_digit_boxes}">
-<details class="setup-help"><summary>Koordinaten und Breite bearbeiten</summary>
-<label>Bildbereich (links, oben, rechts, unten)<input name="crop" value="{auto_crop_value}" maxlength="30" placeholder="52,56,564,132"></label>
-<label>Breite des Vorkomma-Bereichs in Pixeln<input name="width" type="number" min="1" max="9999" value="{auto_width_value}"></label>
-</details>
-</div>
-<figure class="crop-live-preview" hidden>
-<figcaption>Vorschau mit Bilddrehung</figcaption>
-<div class="digit-editor"><canvas role="img" aria-label="Vorschau mit Bilddrehung"></canvas><div class="digit-layer"></div></div>
-<button type="button" class="clear-digit-boxes">Einzelrahmen zurücksetzen</button>
-</figure>
-<p id="wizard-crop-confirmation">4. Prüfe die Vorschau und bestätige den Rahmen.</p>
-<label class="check-option"><input name="confirm_manual_crop" type="checkbox" value="1" required disabled> Dieser Rahmen umfasst die Ziffernreihe</label>
-</div>
-<details class="setup-help"><summary>ⓘ Bild einrichten</summary><p>Die automatische Erkennung versucht, den Ziffernrahmen zu finden. Bei einer unsicheren Ablesung folgen bis zu zehn zusätzliche Bildauswertungen; die App setzt einzelne Ziffern nur bei einer strikten Mehrheit zusammen. Nach drei fehlgeschlagenen automatischen Prüfungen mit unterschiedlichen Bildabrufen pausiert sie für die eingestellte Zeit (Standard: 30 Minuten). Prüfe bei wiederholten Fehlern auch Beleuchtung, Abstand und Fokus. Beim Livebild kann AI Meter Reader bis zu 10 frische Standbilder innerhalb von höchstens 20 Sekunden prüfen.</p></details>
 <div class="setup-controls"><button type="button" class="setup-back">Zurück</button><span class="setup-count"></span><button type="button" class="setup-next">Weiter</button></div>
 </fieldset>
-<fieldset class="setup-step" data-step="3"><legend>4. Hinweise und speichern</legend>
+<fieldset class="setup-step" data-step="5"><legend>6. Fertig</legend>
+<p class="setup-lead">Das war alles. Nach dem Speichern richtet sich die App selbst ein und prüft den Zähler von da an regelmäßig.</p>
 <label class="check-option"><input type="checkbox" name="notifications_enabled" value="1" {notifications_enabled}> Bei anhaltenden Problemen benachrichtigen</label>
+<details class="setup-help setup-advanced"><summary>Erweitert: Benachrichtigungen</summary>
 <label>Hinweis nach (Minuten)<input type="number" name="review_minutes" min="1" max="2880" value="{notification_review}" required></label>
 <label>Push oder E-Mail nach weiteren Stunden<input type="number" name="delivery_hours" min="0" max="168" value="{notification_delay}" required></label>
 <label>Handy-Push (optional)<input name="push" value="{notification_push}" maxlength="80" placeholder="notify.mobile_app_mein_handy"></label>
 <label>E-Mail oder anderes Ziel (optional)<input name="target" value="{notification_target}" maxlength="80" placeholder="notify.meine_email"></label>
 <details class="setup-help"><summary>ⓘ Keine Benachrichtigung nötig?</summary><p>Entferne das Häkchen. Das Statusfeld in der Übersicht bleibt sichtbar; ein manueller Test löst keinen Push oder keine E-Mail aus.</p></details>
+</details>
 <details class="setup-help setup-dashboard-help"><summary>ⓘ Stand und Verbrauch im Dashboard anzeigen</summary>
 <p>Für den erkannten Zählerstand im ESPHome- oder Kameramodus: <code>sensor.rf1_ocr_zaehlerstand</code>.</p>
 <p>Für den Home-Assistant-Energieverbrauch: <code>sensor.rf1_verbrauch_gesamt</code>. Diese Entität erscheint nach dem ersten gültigen Messwert und kann im Energie-Dashboard als Gasverbrauch ausgewählt werden.</p>
@@ -1699,14 +1720,14 @@ name: Zählerstand (OCR)</code></pre>
 <p class="settings-note">Wähle den Ausschnitt im Originalbild. Die Vorkommabreite gilt nach der Drehung.</p>
 </div>
 <div class="settings-more">
-<details class="help">
-<summary>Verbrauch auch in kWh</summary>
+<details class="help" id="gas-price-settings" open>
+<summary>Gaspreis und Kosten</summary>
 <div class="energy-factors">
+<label>Arbeitspreis (Cent/kWh)<input name="gas_work_price" type="text" inputmode="decimal" maxlength="8" placeholder="z. B. 10,59" value="{gas_work_price}"></label>
+<label>Grundpreis (€/Jahr)<input name="gas_base_price" type="text" inputmode="decimal" maxlength="9" placeholder="z. B. 209,87" value="{gas_base_price}"></label>
 <label>Zustandszahl<input name="gas_state_factor" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 0,9636" value="{gas_state_factor}"></label>
 <label>Brennwert (kWh/m³)<input name="calorific_value" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 11,25" value="{calorific_value}"></label>
 <label>oder Umrechnungsfaktor<input name="kwh_conversion_factor" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 10,84" value="{kwh_conversion_factor}"></label>
-<label>Arbeitspreis (Cent/kWh)<input name="gas_work_price" type="text" inputmode="decimal" maxlength="8" placeholder="z. B. 10,59" value="{gas_work_price}"></label>
-<label>Grundpreis (€/Jahr)<input name="gas_base_price" type="text" inputmode="decimal" maxlength="9" placeholder="z. B. 209,87" value="{gas_base_price}"></label>
 </div>
 <small>Die Werte stehen auf der Gasabrechnung oder beim Netzbetreiber. Entweder Zustandszahl und Brennwert eintragen oder nur den fertigen Umrechnungsfaktor (er hat Vorrang). Dann gibt es zusätzlich <code>sensor.rf1_verbrauch_gesamt_kwh</code> für das Energie-Dashboard. Leer lassen schaltet es ab. Mit den Preisen von der Abrechnung rechnet die App auch die Gaskosten für heute, diesen Monat und dieses Jahr aus.</small>
 </details>
@@ -2304,7 +2325,12 @@ setupForm.querySelectorAll('.setup-next').forEach(button => button.addEventListe
     sourceCards.querySelector('.source-card').focus();
     return;
   }}
-  if (invalid) {{ invalid.reportValidity(); return; }}
+  if (invalid) {{
+    // A field inside a closed "Erweitert" section must be visible to show its message.
+    for (let box = invalid.closest('details'); box; box = box.parentElement.closest('details')) box.open = true;
+    invalid.reportValidity();
+    return;
+  }}
   showSetupStep(setupStep + 1);
 }}));
 setupForm.querySelectorAll('.setup-back').forEach(button => button.addEventListener('click', () => showSetupStep(setupStep - 1)));
@@ -5455,7 +5481,8 @@ def experiment_level_options(shadow, language="de"):
 
 
 EXPERIMENT_LABELS_EN = {"perspective": "Perspective correction (keystone)",
-                         "seven_segment": "Digital display: read the segments directly"}
+                         "seven_segment": "Digital display: read the segments directly",
+                         "wheel_reader": "Roller reader: position of each roller (VisionState model)"}
 
 
 def experiment_options(auto_rules, language="de"):
@@ -5622,7 +5649,7 @@ def start_panel(
     load_language_modes, save_language_modes, get_delivery, save_delivery, get_source, save_source,
     wake_worker=None, *, address=("0.0.0.0", 8099), test_source_image=None, automatic_preview=None,
     request_factory_reset=None, get_reset_status=None, skip_setup=None, get_activity=None, get_background_work=None,
-    get_auto_paused=None, save_auto_paused=None, discover_sources=None,
+    get_auto_paused=None, save_auto_paused=None, discover_sources=None, get_camera_health=None,
     find_kit_cameras=None, confirm_kit_camera=None, get_kit_extras=None, set_kit_extra=None,
     settings_lock=None, get_calibration=None, control_calibration=None, get_calibration_image=None,
     has_calibration_backup=None, get_wizard_image=None, real_demo=None, synthetic_demo=None, statistics_zone=timezone.utc,
@@ -6026,8 +6053,12 @@ def start_panel(
                     counter = history_path.with_name("ocr-zaehlwerk.jpg").read_bytes()
                 except OSError:
                     counter = None
+                try:
+                    device = get_camera_health() if get_camera_health else None
+                except (OSError, ValueError, TypeError):
+                    device = None
                 result = camera_diagnosis.diagnose(picture, picture_time, counter, debug_log.read_text(),
-                                                   language=language)
+                                                   language=language, device=device)
                 self.reply(json.dumps(result).encode("utf-8"), "application/json")
                 return
             if path == "/support-protokoll":
@@ -6545,7 +6576,7 @@ def start_panel(
                     if not 0 < length <= 4096:
                         raise ValueError("Invalid form length")
                     form = parse_qs(self.rfile.read(length).decode("ascii"), keep_blank_values=True,
-                                    max_num_fields=48)  # the wizard sends about 42 fields since the level selects (0.5.0)
+                                    max_num_fields=64)  # the wizard sends about 50 fields (0.6.1: one more experiment went over the old limit of 48)
                 elif content_type == "multipart/form-data" and path == "/pruefen":
                     if not 0 < length <= MAX_MANUAL_IMAGE_BYTES + MAX_MULTIPART_OVERHEAD:
                         raise ValueError("Invalid upload length")

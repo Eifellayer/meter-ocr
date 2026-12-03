@@ -16,6 +16,7 @@ from layout import bright_glyphs, digit_components, glare_slots
 EXPERIMENTS = {
     "perspective": "Perspektivkorrektur (Kippung)",
     "seven_segment": "Digitalanzeige: Segmente direkt lesen",
+    "wheel_reader": "Rollen-Leser: Stellung jeder Rolle (Modell von VisionState)",
 }
 # 0.5.45: procedures that only run beside the established ones and write the shadow log, each
 # selectable like the experiments. Unlike those they are on by default once experimental functions

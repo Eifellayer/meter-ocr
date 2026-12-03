@@ -892,7 +892,7 @@ class IngressTests(IngressFixture):
         chosen = {"experiments_enabled": "1", "experiment_perspective": "active", "experiment_seven_segment": "1"}
         # 0.5.45: the shadow procedures are sent as well; missing fields count as off.
         self.assertEqual({"experiments_enabled": True, "experiments": {
-            "perspective": False, "seven_segment": True, "decimal_estimate": False, "standstill": False,
+            "perspective": False, "seven_segment": True, "wheel_reader": False, "decimal_estimate": False, "standstill": False,
             "orientation": False, "presort": False}}, module.experiment_settings(lambda name: chosen.get(name, "")))
         english = self.request("/", accept="en")[0]
         self.assertIn('<option value="1">Shadow mode</option>', english)
@@ -1505,6 +1505,9 @@ class BrowserTests(IngressFixture):
             self.assertEqual("esphome", mode.input_value())
             self.assertEqual("camera.water_meter", page.locator("#wizard-source-camera input").input_value())
             self.assertFalse(page.locator("#wizard-esp-camera-only").is_visible())
+            # 0.6.1: the wizard leads through six short steps; the reading has a step of its own.
+            for step in (0, 1):
+                page.locator(f'.setup-step[data-step="{step}"] .setup-next').click()
             page.get_by_role("button", name="Kamerabild zum Ablesen laden").click()
             image = page.locator("#wizard-reading-image")
             image.wait_for(state="visible")
@@ -1513,13 +1516,17 @@ class BrowserTests(IngressFixture):
             self.assertTrue(self.setup_pending)
             page.locator('#setup-form [name="fallback_value"]').fill("12345,67")
             self.assertTrue(page.locator('#setup-form [name="fallback_time"]').input_value())
-            for step in (0, 1):
-                page.locator(f'.setup-step[data-step="{step}"] .setup-next').click()
+            page.locator('.setup-step[data-step="2"] .setup-next').click()
             choices = page.locator('#wizard-crop-options input[type="radio"]')
             self.assertEqual(["learn", "auto", "manual"], choices.evaluate_all("(items) => items.map(item => item.value)"))
             self.assertTrue(page.get_by_role("radio", name="Automatische Selbsteinrichtung (empfohlen)").is_checked())
+            page.locator('.setup-step[data-step="3"] details.setup-advanced > summary').click()
             page.locator('#setup-form [name="reflection_estimate_enabled"]').check()
-            page.locator('.setup-step[data-step="2"] .setup-next').click()
+            page.locator('.setup-step[data-step="3"] .setup-next').click()
+            # The gas price is a visible step of its own, no folded section.
+            self.assertTrue(page.locator('#setup-form [name="gas_work_price"]').is_visible())
+            self.assertTrue(page.locator('#setup-form [name="gas_base_price"]').is_visible())
+            page.locator('.setup-step[data-step="4"] .setup-next').click()
             page.locator('#setup-form button[type="submit"]').click()
             page.get_by_text("Einrichtung gespeichert.", exact=True).wait_for()
             self.assertEqual("true", page.locator("#tab-overview").get_attribute("aria-selected"))
@@ -1634,7 +1641,7 @@ class BrowserTests(IngressFixture):
             page.goto(self.base)
             page.locator("#wizard-source-mode").select_option("esphome")
             page.locator('#setup-form [name="camera"]').fill("camera.gasmeter")
-            for step in (0, 1):
+            for step in (0, 1, 2):
                 page.locator(f'.setup-step[data-step="{step}"] .setup-next').click()
             page.get_by_role("radio", name="Manuell einrichten").check()
             page.locator("#wizard-crop-load").click()
@@ -1649,7 +1656,8 @@ class BrowserTests(IngressFixture):
             page.mouse.up()
             page.locator("#wizard-manual-draw canvas").wait_for()
             page.get_by_role("checkbox", name="Dieser Rahmen umfasst die Ziffernreihe").check()
-            page.locator('.setup-step[data-step="2"] .setup-next').click()
+            for step in (3, 4):
+                page.locator(f'.setup-step[data-step="{step}"] .setup-next').click()
             page.locator('#setup-form button[type="submit"]').click()
             page.get_by_text("Einrichtung gespeichert.", exact=True).wait_for()
             self.assertEqual("manual", self.rules["crop_mode"])

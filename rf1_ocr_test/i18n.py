@@ -76,6 +76,7 @@ EN_UI = {
         "Afterwards the app checks normally again. If only the last roller is unclear, it does not pause.",
     "Verbrauch auch in kWh (optional)": "Consumption in kWh too (optional)",
     "Verbrauch auch in kWh": "Consumption in kWh too",
+    "<summary>Gaspreis und Kosten</summary>": "<summary>Gas price and costs</summary>",
     "Zustandszahl": "Gas state factor (Z)",
     "Brennwert (kWh/m³)": "Calorific value (kWh/m³)",
     "z. B. 0,9636": "e.g. 0.9636",
@@ -957,10 +958,32 @@ EN_UI = {
     "Einrichtungsassistent": "Setup wizard",
     "Einmal Schritt für Schritt einrichten oder später einzelne Angaben ändern. Deine aktuellen Einstellungen sind vorausgefüllt.":
         "Set things up step by step, or return later to change individual settings. Your current values are prefilled.",
-    "1. Bildquelle": "1. Image source",
-    "2. Zähleranzeige": "2. Meter display",
-    "3. Bildausschnitt und Prüfplan": "3. Image area and schedule",
-    "4. Hinweise und speichern": "4. Alerts and save",
+    "1. Kamera auswählen": "1. Choose the camera",
+    "2. Zähler beschreiben": "2. Describe the meter",
+    "3. Zählerstand ablesen": "3. Read the meter",
+    "4. Ziffern finden": "4. Find the digits",
+    "5. Gaspreis und Kosten": "5. Gas price and costs",
+    "6. Fertig": "6. Done",
+    ">Kamera</li>": ">Camera</li>", ">Zähler</li>": ">Meter</li>", ">Stand</li>": ">Reading</li>",
+    ">Ziffern</li>": ">Digits</li>", ">Preis</li>": ">Price</li>", ">Fertig</li>": ">Done</li>",
+    "Woher kommt das Bild deines Zählers? Wähle eine Kamera aus, alles Weitere erledigt die App.":
+        "Where does the picture of your meter come from? Choose a camera; the app does the rest.",
+    "Was für ein Zähler ist es, und wie viele Ziffern zeigt er? Schau kurz auf den Zähler und zähle die Stellen vor und nach dem Komma.":
+        "What kind of meter is it, and how many digits does it show? Look at the meter and count the digits before and after the decimal point.",
+    "Trag den aktuellen Stand deines Zählers ein. Damit findet die App die Ziffern schneller und erkennt Lesefehler.":
+        "Enter the current reading of your meter. It helps the app find the digits faster and spot misreadings.",
+    "Am einfachsten sucht die App die Ziffern selbst. Das dauert ein paar Minuten und läuft nach dem Speichern von allein.":
+        "The easiest way is to let the app find the digits itself. It takes a few minutes and runs on its own after saving.",
+    "Mit deinen Preisen rechnet die App aus, was dein Gas heute, in diesem Monat und in diesem Jahr kostet. Beide Werte stehen auf der Gasabrechnung. Du kannst sie auch leer lassen und später eintragen.":
+        "With your prices the app works out what your gas costs today, this month and this year. Both values are on your gas bill. You can also leave them empty and enter them later.",
+    "<p><strong>Umrechnung in kWh</strong></p>": "<p><strong>Conversion to kWh</strong></p>",
+    "Abgerechnet wird in kWh, der Zähler zählt Kubikmeter. Entweder Zustandszahl und Brennwert von der Abrechnung eintragen oder nur den fertigen Umrechnungsfaktor (er hat Vorrang). Ohne diese Werte gibt es keine Kosten und keinen Verbrauch in kWh (":
+        "You are billed in kWh, the meter counts cubic metres. Enter either the state number and calorific value from the bill or only the finished conversion factor (it takes precedence). Without these values there are no costs and no consumption in kWh (",
+    "Das war alles. Nach dem Speichern richtet sich die App selbst ein und prüft den Zähler von da an regelmäßig.":
+        "That was all. After saving, the app sets itself up and checks the meter regularly from then on.",
+    "Erweitert: Vergleichsgenauigkeit": "Advanced: comparison precision",
+    "Erweitert: Prüfplan und Korrekturen": "Advanced: schedule and corrections",
+    "Erweitert: Benachrichtigungen": "Advanced: notifications",
     "Woher kommt das Zählerbild?": "Where does the meter image come from?",
     # 0.5.24: source cards and the one-click meter camera.
     "Zählerkamera bauen": "Build a meter camera",

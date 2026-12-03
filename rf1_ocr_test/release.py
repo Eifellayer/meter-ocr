@@ -4,7 +4,7 @@ Set together with the version in config.yaml for every release; the test suite c
 matches the heading of this version in CHANGELOG.md.
 """
 
-RELEASE_DATE = "2026-11-30"
+RELEASE_DATE = "2026-12-03"
 
 
 def release_date_text(language="de"):

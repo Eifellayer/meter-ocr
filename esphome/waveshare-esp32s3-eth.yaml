@@ -5,10 +5,13 @@
 # Noch nicht mit echter Hardware getestet – Rückmeldung erwünscht.
 
 substitutions:
+  # impuls_pin: GPIOxx  # freien GPIO wählen, siehe common/impulszaehler.yaml
   board_name: Waveshare ESP32-S3-ETH
 
 packages:
   kamera: !include common/kamera.yaml
+  # Optional: Impulszähler (Reed-Kontakt) – beide Zeilen mit „impuls_pin“ einkommentieren:
+  # impulse: !include common/impulszaehler.yaml
 
 esp32:
   variant: esp32s3

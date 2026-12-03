@@ -7,6 +7,7 @@ from email.parser import BytesParser
 from email.policy import default as email_policy
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 from datetime import datetime, timezone
@@ -27,6 +28,7 @@ import system_monitor
 import background_view
 from auto_rules import frames_locked, user_frames
 import debug_log
+import pulses
 import experiments
 import shadow_log
 import support_log
@@ -1616,6 +1618,23 @@ name: Zählerstand (OCR)</code></pre>
 <li><strong>ESPHome oder Kamera mit lokaler OCR:</strong> Die Kamera liefert das Foto, die App liest den Stand und stellt ihn als eigenen Sensor bereit.</li>
 </ul></details>
 {source_saved_notice}
+</div></details>
+<details class="manual-panel settings-item" id="pulse-settings">
+<summary><strong>Impulszähler (optional)</strong></summary>
+<div class="manual-content">
+<p class="settings-note">Ein Reed-Kontakt oder Impulssensor am Zähler, z. B. am Magneten der letzten Rolle, angeschlossen an den ESP der Zählerkamera. Das Foto bleibt die Hauptquelle: Die Impulse prüfen jede Ablesung gegen und führen den Stand zwischen den Fotos fort. Sensor dafür: <code>{pulse_live_entity}</code></p>
+<form method="post" action="impulszaehler" id="pulse-form">
+<input type="hidden" name="lang" value="{language}">
+<input type="hidden" name="mode" value="{language_mode}">
+<input type="hidden" name="csrf" value="{csrf}">
+<label title="Der Zähler-Sensor in Home Assistant, z. B. die Gesamt-Impulse aus der Firmware der Zählerkamera.">Impuls-Sensor in Home Assistant
+<input name="pulse_entity" value="{pulse_entity}" placeholder="leer = kein Impulszähler, z. B. sensor.gaszaehler_impulse" maxlength="80"></label>
+<label title="Steht meist auf dem Zähler neben der letzten Rolle, z. B. „1 Imp ≙ 0,01 m³“.">Wert je Impuls
+<select name="pulse_value">{pulse_value_options}</select></label>
+<button type="submit">Speichern</button>
+</form>
+{pulse_status}
+{pulse_saved_notice}
 </div></details>
 <details class="manual-panel settings-item" id="automatic-settings" {settings_open}>
 <summary><strong>Automatische Prüfung</strong></summary>
@@ -5350,6 +5369,46 @@ refreshAutomatic();
 </script></html>"""
 
 
+PULSE_VALUE_LABELS = (("auto", "automatisch lernen"), ("0.001", "0,001 m³ (1 Liter)"), ("0.01", "0,01 m³ (10 Liter)"),
+                      ("0.1", "0,1 m³ (100 Liter)"), ("1", "1 m³"))
+
+
+def atomic_settings_write(path, values):
+    """Write a small settings file in place of the old one (0.5.62)."""
+    path = Path(path)
+    with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as handle:
+        json.dump(values, handle)
+        temporary = handle.name
+    os.chmod(temporary, 0o600)
+    os.replace(temporary, path)
+
+
+def pulse_fields(history, saved_notice=""):
+    """Form values and a short status line for the optional pulse counter (0.5.62)."""
+    settings = pulses.load_settings()
+    state = (history or {}).get("pulse_counter") or {}
+    options = "".join(
+        f'<option value="{value}"{" selected" if value == settings["value"] else ""}>{label}</option>'
+        for value, label in PULSE_VALUE_LABELS)
+    status = ""
+    if settings["entity"]:
+        learned = state.get("learned")
+        check = state.get("last_check")
+        parts = []
+        if settings["value"] == "auto":
+            parts.append(f"Wert je Impuls gelernt: {str(learned).replace('.', ',')} m³" if learned
+                         else "Wert je Impuls wird noch gelernt (braucht ein paar Ablesungen mit Verbrauch).")
+        if check:
+            parts.append("Letzte Gegenprüfung: " + ("passt" if check.get("agrees") else
+                         f"Abweichung {str(check.get('difference')).replace('.', ',')} m³"))
+        elif state.get("anchor_value") is None:
+            parts.append("Wartet auf die nächste bestätigte Ablesung als Startpunkt.")
+        status = '<p class="settings-note">' + html.escape(" · ".join(parts)) + "</p>" if parts else ""
+    return {"pulse_entity": html.escape(settings["entity"]), "pulse_value_options": options,
+            "pulse_status": status, "pulse_saved_notice": saved_notice,
+            "pulse_live_entity": f"sensor.{NAMESPACE}_zaehlerstand_live"}
+
+
 def overview_periods(history, rules, now, zone):
     """This month and this year for the overview, from the bookkeeping the worker keeps (0.5.46)."""
     counter = history.get("consumption")
@@ -6344,6 +6403,7 @@ def start_panel(
                 source_light=html.escape(source.get("light", "")),
                 camera_light_checked="checked" if source.get("camera_light", True) is not False else "",
                 source_saved_notice=auto_saved_notice if saved == "source" else "",
+                **pulse_fields(history, auto_saved_notice if saved == "pulses" else ""),
                 notifications_enabled="checked" if delivery["enabled"] else "",
                 notification_review=delivery["review_minutes"], notification_delay=delivery["delivery_hours"],
                 notification_push=html.escape(delivery["push"]), notification_target=html.escape(delivery["target"]),
@@ -6902,6 +6962,18 @@ def start_panel(
                     problem(503)
                     return
                 self.redirect("?saved=source" + keep_mode)
+                return
+            if path == "/impulszaehler":
+                try:
+                    values = pulses.validated_settings(field("pulse_entity"), field("pulse_value"))
+                    atomic_settings_write(pulses.PULSE_SETTINGS, values)
+                except ValueError as error:
+                    problem(400, str(error), "Check the pulse sensor: it must be a sensor entity, e.g. sensor.gas_pulses.")
+                    return
+                except OSError:
+                    problem(503)
+                    return
+                self.redirect("?saved=pulses" + keep_mode)
                 return
             if path == "/benachrichtigungen":
                 try:

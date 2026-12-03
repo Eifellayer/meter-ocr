@@ -4,7 +4,7 @@
 
 ## Deutsch
 
-**Version 0.5.61 vom 30.11.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
+**Version 0.5.62 vom 03.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
 
 ### Einrichtung
 
@@ -103,6 +103,16 @@ light:
       - light.turn_off: blitz
 ```
 
+### Impulszähler (optional, Reed-Kontakt)
+
+Viele Gaszähler haben in der letzten Rolle einen Magneten (Aufdruck z. B. „1 Imp ≙ 0,01 m³“). Ein Reed-Kontakt oder Impulssensor darunter zählt jede Umdrehung. Die Firmware der Zählerkamera bringt dafür den Baustein `common/impulszaehler.yaml` mit: Reed-Kontakt zwischen einen freien GPIO und GND, in der Board-Datei `impuls_pin` und die Zeile `impulse: …` einkommentieren, Firmware neu aufspielen. Home Assistant bekommt dann den Sensor „Impulse gesamt“.
+
+In der App unter **Einstellungen → Impulszähler** diesen Sensor eintragen. Den Wert je Impuls lernt die App aus den Foto-Ablesungen selbst oder du stellst ihn fest ein. Das Foto bleibt die Hauptquelle:
+
+- Jede bestätigte Ablesung wird mit den gezählten Impulsen gegengeprüft; das Ergebnis steht im Prüfergebnis („Der Impulszähler bestätigt den Stand.“ oder die erwartete Abweichung).
+- Zwischen den Fotos führt die App den Stand Impuls für Impuls im Sensor `sensor.rf1_zaehlerstand_live` fort. Er geht nie rückwärts und eignet sich auch für Statistiken.
+- Ein Neustart des ESP setzt die Impulse auf 0; die App nimmt dann die nächste Ablesung als neuen Startpunkt.
+
 ### Schwierige Bilder, Spiegelungen und Experimente
 
 - **Spiegelung des Blitzes:** Überstrahlt ein Reflex dauerhaft dieselbe Ziffer, erkennt die Selbsteinrichtung das selbst und schließt mit den übrigen Ziffern ab. Die verdeckte Stelle ergänzt die App aus dem letzten bestätigten Stand, wenn nur ein Wert zum maximalen Durchfluss passt. Fehlt ein solcher Stand, bittet die Übersicht einmal um den aktuellen Zählerstand.
@@ -127,7 +137,7 @@ Nach einem App-Update oder Neustart lädt die geöffnete Weboberfläche selbst n
 
 ## English
 
-**Version 0.5.61 (30 Nov 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
+**Version 0.5.62 (3 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
 
 ### Setup
 
@@ -225,6 +235,16 @@ light:
       - delay: 30s
       - light.turn_off: blitz
 ```
+
+### Pulse counter (optional, reed contact)
+
+Many gas meters have a magnet in the last roller (marked e.g. “1 imp = 0.01 m³”). A reed contact or pulse sensor below it counts every turn. The meter camera firmware includes `common/impulszaehler.yaml` for this: reed contact between a free GPIO and GND, uncomment `impuls_pin` and the `impulse: …` line in the board file, flash again. Home Assistant then gets the sensor “Impulse gesamt”.
+
+Enter that sensor in the app under **Settings → Pulse counter**. The app learns the value of one pulse from the photo readings, or you set it. The photo stays the main source:
+
+- Every confirmed reading is checked against the counted pulses; the result appears in the check result.
+- Between photos the app carries the reading forward pulse by pulse in `sensor.rf1_zaehlerstand_live`. It never steps back and also suits statistics.
+- A restart of the ESP resets the pulses to 0; the app then takes the next reading as its new starting point.
 
 ### Difficult images, reflections and experiments
 

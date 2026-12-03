@@ -3,6 +3,7 @@
 # 8 MB Flash oder mehr, 8 MB PSRAM (octal), RGB-LED (WS2812) an GPIO48 als Blitz.
 
 substitutions:
+  # impuls_pin: GPIO14  # Reed-Kontakt / Impulssensor, siehe common/impulszaehler.yaml (Pin vorher am Board prüfen)
   board_name: ESP32-S3-CAM (Freenove / AI-Thinker)
   blitz_pin: GPIO48
   # Auf diesen Boards sitzt das Kameramodul so, dass das Bild ohne Spiegeln richtig herum ankommt.
@@ -13,6 +14,8 @@ packages:
   wlan: !include common/wlan.yaml
   blitz: !include common/blitz.yaml
   blitz_ws2812: !include common/blitz-ws2812.yaml
+  # Optional: Impulszähler (Reed-Kontakt) – beide Zeilen mit „impuls_pin“ einkommentieren:
+  # impulse: !include common/impulszaehler.yaml
 
 esp32:
   variant: esp32s3

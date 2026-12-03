@@ -3,6 +3,7 @@
 # Zum Flashen per USB brauchst du die Programmier-Platine (ESP32-CAM-MB) oder einen USB-Seriell-Adapter.
 
 substitutions:
+  # impuls_pin: GPIO13  # Reed-Kontakt / Impulssensor, siehe common/impulszaehler.yaml (Pin vorher am Board prüfen)
   board_name: AI-Thinker ESP32-CAM
   blitz_pin: GPIO4
   jpeg_qualitaet: "12"
@@ -12,6 +13,8 @@ packages:
   wlan: !include common/wlan.yaml
   blitz: !include common/blitz.yaml
   blitz_led: !include common/blitz-led.yaml
+  # Optional: Impulszähler (Reed-Kontakt) – beide Zeilen mit „impuls_pin“ einkommentieren:
+  # impulse: !include common/impulszaehler.yaml
 
 esp32:
   variant: esp32

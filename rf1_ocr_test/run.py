@@ -62,6 +62,7 @@ from checks import (without_light, turning_tail_unclear, meter_running, unclear_
                     REDUCED_PRECISION_NOTICE, REDUCED_PRECISION2_NOTICE, MOVING_DIGITS_NOTICE, only_last_compared_unclear)
 import check_cost
 import debug_log
+import pulses
 import experiments
 import demo
 import background_live
@@ -122,6 +123,8 @@ SOURCE_SETTINGS = Path("/data/bildquelle.json")
 ENTITY = f"sensor.{NAMESPACE}_kontrollbild"
 CORE_URL = f"http://supervisor/core/api/states/{ENTITY}"
 OCR_ENTITY = f"sensor.{NAMESPACE}_ocr_zaehlerstand"
+# 0.5.62: reading carried forward between photos by the optional pulse counter.
+PULSE_ENTITY = f"sensor.{NAMESPACE}_zaehlerstand_live"
 CONSUMPTION_ENTITY = f"sensor.{NAMESPACE}_verbrauch_gesamt"
 ENERGY_ENTITY = f"sensor.{NAMESPACE}_verbrauch_gesamt_kwh"
 MAX_IMAGE_PIXELS = 4_000_000
@@ -1812,6 +1815,60 @@ def publish_standalone(history, camera, token):
     publish_state(f"http://supervisor/core/api/states/{OCR_ENTITY}", payload, token)
 
 
+def pulse_check(history, latest, token, image_time, *, fetch=None, settings_path=None):
+    """Check a confirmed reading against the optional pulse counter and set its anchor (0.5.62).
+
+    Returns a short remark for the check detail ("" when no counter is set or nothing could be
+    compared). The photo stays the source of the reading; the pulses only confirm it.
+    """
+    settings = pulses.load_settings(settings_path or pulses.PULSE_SETTINGS)
+    if not settings["entity"]:
+        history.pop("pulse_counter", None)
+        return ""
+    decimals = latest.get("decimals")
+    prefix = meter_prefix(latest.get("reading"), decimals, latest.get("integer_digits", 5)) \
+        if type(decimals) is int and 0 <= decimals <= 3 else None
+    counted = pulses.read_count(settings["entity"], token, fetch or get_bytes)
+    if prefix is None or counted is None:
+        return ""
+    reading = prefix * 10 ** (3 - decimals) / 1000
+    count, unit = counted
+    state, verdict = pulses.on_reading(history.get("pulse_counter"), settings["entity"], reading, count, unit,
+                                       image_time, settings["value"])
+    # The live sensor never steps back; a statistic would read that as a meter reset.
+    state["published"] = max(reading, state.get("published") or 0.0)
+    history["pulse_counter"] = state
+    debug_log.record(kind="pulses", reading=round(reading, 3), count=count, unit=unit,
+                     value=pulses.pulse_value(state, settings["value"], unit), verdict=verdict)
+    return pulses.verdict_text(verdict)
+
+
+def publish_pulse_reading(history, token, *, fetch=None, settings_path=None):
+    """Carry the reading forward between photos from the pulse counter (0.5.62)."""
+    settings = pulses.load_settings(settings_path or pulses.PULSE_SETTINGS)
+    state = history.get("pulse_counter")
+    if not settings["entity"] or not state or state.get("entity") != settings["entity"]:
+        return False
+    counted = pulses.read_count(settings["entity"], token, fetch or get_bytes)
+    if counted is None:
+        return False
+    count, unit = counted
+    live = pulses.live_reading(state, count, unit, settings["value"])
+    if live is None:
+        return False
+    state["published"] = live
+    payload = {
+        "state": f"{live:.3f}",
+        "attributes": {"friendly_name": "Meter OCR Zählerstand live (Impulse)" + LABEL_SUFFIX,
+                       "unit_of_measurement": "m³", "device_class": "gas", "state_class": "total_increasing",
+                       "pulses_since_reading": round(count - state["anchor_count"], 3),
+                       "pulse_value_m3": pulses.pulse_value(state, settings["value"], unit),
+                       "last_photo_reading": state["anchor_value"]},
+    }
+    publish_state(f"http://supervisor/core/api/states/{PULSE_ENTITY}", payload, token)
+    return True
+
+
 def kept_on_reset(path, keep_statistics):
     """Files a factory reset with "keep statistics" leaves in place (0.5.58).
 
@@ -3374,6 +3431,7 @@ def main():
                     if standalone or published_standalone:
                         publish_standalone(history, standalone_source, token)
                         published_standalone = standalone
+                    publish_pulse_reading(history, token)
                     publish_consumption(history, token)
                     publish_energy(history, token, get_auto_rules())
                     if publish_periods(history, token, get_auto_rules(), time.time(), zone):
@@ -4749,6 +4807,11 @@ def main():
                         atomic_write(GOOD_IMAGE, picture, 0o644)
                         if mode == "slfork":
                             updated["last_slfork_match"] = {"reading": sample["actual_value"], "time": image_time}
+                    if new_standalone is not None and outcome in SUCCESSFUL_CHECKS:
+                        pulse_note = pulse_check(updated, new_standalone, token, image_time)
+                        if pulse_note:
+                            updated["check_detail"] = " ".join(
+                                part for part in (updated.get("check_detail"), pulse_note) if part)
                     data = {**sample, "crop_source": source, "ocr_attempts": ocr_attempts}
                     updated["ocr_rotation_adjustment"] = rotation_adjustment
                     if (not optimization_paused and not stationary_partial and not local_enabled
@@ -5177,6 +5240,7 @@ def main():
             if standalone or published_standalone:
                 publish_standalone(history, standalone_source, token)
                 published_standalone = standalone
+            publish_pulse_reading(history, token)
             publish_consumption(history, token)
             publish_energy(history, token, get_auto_rules())
             if publish_periods(history, token, get_auto_rules(), time.time(), zone):

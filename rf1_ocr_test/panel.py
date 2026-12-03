@@ -440,6 +440,12 @@ input{{font:inherit;border-radius:.55rem;padding:.62rem .8rem;min-height:2.55rem
 #manual-panel{{margin-top:.8rem}}
 .settings-note{{font-size:.85rem;color:var(--muted);margin:.7rem 0 0}}
 .save-notice{{font-size:.88rem;color:light-dark(#1e7650,#8ad4a9);margin:.7rem 0 0}}
+/* 0.6.3: the save button of the long settings form stays in view, and saving is confirmed where the user looks. */
+#auto-form > .crop-actions{{position:sticky;bottom:0;z-index:5;padding:.6rem 0 calc(.6rem + env(safe-area-inset-bottom));background:light-dark(#fff,#1c1f24);border-top:1px solid var(--edge)}}
+#auto-form > .crop-actions #save-auto-settings{{flex:1 1 12rem;min-height:2.8rem;font-weight:700}}
+.save-toast{{position:fixed;left:50%;bottom:calc(1.2rem + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;max-width:min(92vw,32rem);padding:.75rem 1.1rem;border-radius:.8rem;background:#1e7650;color:#fff;font-weight:650;box-shadow:0 6px 24px rgba(0,0,0,.3);transition:opacity .4s}}
+.save-toast::after{{content:attr(data-text)}}
+.save-toast[data-gone]{{opacity:0;pointer-events:none}}
 .crop-fields{{display:flex;gap:.8rem;flex-wrap:wrap;margin-top:.7rem}}
 .crop-fields label{{flex:1 1 10rem}}.crop-fields label:first-child{{flex-grow:2;flex-basis:16rem}}
 .crop-fields .settings-note{{flex-basis:100%;margin:0}}
@@ -2984,6 +2990,18 @@ function cropEditor(form, panel, fields, reset, save, emptyText, wizard = false)
     manualVersion = testVersion;
     if (!panel.hidden && area.hidden && !upload?.files[0]) loadImage();
   }};
+}}
+// 0.6.3: whatever was saved is confirmed in a short message at the bottom of the screen; the note in
+// the page itself may sit far outside the visible part.
+const savedNote = document.querySelector('.save-notice');
+if (savedNote && savedNote.textContent.trim()) {{
+  // The text is shown from an attribute: the note in the page stays the only place it stands as text.
+  const toast = Object.assign(document.createElement('div'), {{className: 'save-toast'}});
+  toast.dataset.text = '✓ ' + savedNote.textContent.trim();
+  toast.setAttribute('aria-hidden', 'true');
+  document.body.append(toast);
+  setTimeout(() => toast.dataset.gone = '1', 5000);
+  setTimeout(() => toast.remove(), 5600);
 }}
 const updateManualCropImage = cropEditor(manualForm, document.querySelector('#crop-draw'),
   document.querySelector('#crop-fields'), document.querySelector('#reset-manual-crop'), null,

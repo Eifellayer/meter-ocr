@@ -1149,7 +1149,7 @@ class BrowserTests(IngressFixture):
             self.assertEqual("true", page.locator("#digit-correction .digit-frame").last.get_attribute("aria-pressed"))
             with page.expect_navigation():
                 page.locator("#save-digit-correction").click()
-            self.assertTrue(page.get_by_text("Ziffernrahmen gespeichert.").is_visible())
+            self.assertTrue(page.locator(".save-notice").get_by_text("Ziffernrahmen gespeichert.").is_visible())
             self.assertEqual([*boxes[:-1], [865, 100, 990, 900]], self.rules["digit_boxes"])
             browser.close()
 

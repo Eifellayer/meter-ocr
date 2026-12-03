@@ -17,6 +17,8 @@ EXPERIMENTS = {
     "perspective": "Perspektivkorrektur (Kippung)",
     "seven_segment": "Digitalanzeige: Segmente direkt lesen",
     "wheel_reader": "Rollen-Leser: Stellung jeder Rolle (Modell von VisionState)",
+    "paddle_reader": "Zeilen-Leser: ganze Ziffernreihe mit PP-OCR lesen",
+    "straighten": "Schräge Ziffernreihe begradigen (Perspektive aus den Ziffern)",
 }
 # 0.5.45: procedures that only run beside the established ones and write the shadow log, each
 # selectable like the experiments. Unlike those they are on by default once experimental functions
@@ -126,6 +128,30 @@ def correct_keystone(register, ratio):
     quad = (0, centre - left_half, 0, centre + left_half,
             width, centre + right_half, width, centre - right_half)
     return register.transform(register.size, Image.Transform.QUAD, quad, resample=Image.Resampling.BICUBIC)
+
+
+def shadow_straighten(register, boxes, read_box, extra_readers=()):
+    """0.6.2: read the row again after straightening it; returns the shadow record part.
+
+    ``extra_readers`` are (name, function(picture, boxes)) of further shadow readers that read the
+    straightened row as well.
+    """
+    import straighten
+    started = time.monotonic()
+    glared = set(glare_slots(register, boxes))
+    glyphs = glyph_heights(register, [box for index, box in enumerate(boxes[:-1]) if index not in glared])
+    picture, moved, measured = straighten.straightened(register, boxes, glyphs)
+    record = {"measured": measured, "reading": None}
+    if picture is not None:
+        record["reading"] = "".join(read_box(picture, box) for box in moved)
+        for name, reader in extra_readers:
+            result = reader(picture, moved)
+            if isinstance(result, dict) and result.get("reading"):
+                record[name] = result["reading"]
+    elif measured is not None:
+        record["straight"] = True
+    record["seconds"] = round(time.monotonic() - started, 2)
+    return record
 
 
 def shadow_perspective(register, boxes, read_box):

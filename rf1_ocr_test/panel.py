@@ -5482,7 +5482,9 @@ def experiment_level_options(shadow, language="de"):
 
 EXPERIMENT_LABELS_EN = {"perspective": "Perspective correction (keystone)",
                          "seven_segment": "Digital display: read the segments directly",
-                         "wheel_reader": "Roller reader: position of each roller (VisionState model)"}
+                         "wheel_reader": "Roller reader: position of each roller (VisionState model)",
+                         "paddle_reader": "Row reader: read the whole digit row with PP-OCR",
+                         "straighten": "Straighten a slanted digit row (perspective from the digits)"}
 
 
 def experiment_options(auto_rules, language="de"):

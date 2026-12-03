@@ -74,6 +74,7 @@ import system_monitor
 import read_plan
 import seven_segment
 import wheel_shadow
+import paddle_shadow
 import lcd
 import glyph_match
 import kit_camera
@@ -975,6 +976,19 @@ def shadow_experiments(rules, manual, register, boxes, stable, light, forced):
                     result = {**result, "all_rollers": result["reading"],
                               "reading": result["reading"][:compared] if compared else result["reading"]}
                 record[name] = {**result, "seconds": round(time.monotonic() - started, 3)}
+            elif name == "paddle_reader":
+                # 0.6.2: PP-OCR reads the whole row as one line of text, beside the single digits.
+                started = time.monotonic()
+                result = paddle_shadow.read(register, boxes)
+                if "reading" in result:
+                    compared = len(re.sub(r"[^0-9?]", "", str(stable or "")))
+                    result = {**result, "all_rollers": result["reading"],
+                              "reading": result["reading"][:compared] if compared else result["reading"]}
+                record[name] = {**result, "seconds": round(time.monotonic() - started, 3)}
+            elif name == "straighten":
+                record[name] = experiments.shadow_straighten(
+                    register, boxes, read_box,
+                    (("wheel_reader", wheel_shadow.read), ("paddle_reader", paddle_shadow.read)))
         except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
             record[name] = {"error": type(error).__name__}
     return record

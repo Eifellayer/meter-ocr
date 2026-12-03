@@ -2,6 +2,13 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.6.6 – 04.12.2026
+
+- **Menü einheitlich.** Einstellungen und Werkzeuge sehen jetzt durchgehend gleich aus: Der Impulszähler und „Gaspreis und Kosten“ sind Listenzeilen wie die übrigen Einstellungen, die Werte von Kamera-Diagnose, Systemauslastung und „Kamera ausrichten“ stehen als Zeilen statt in Kacheln (lange Werte wurden dort mitten im Wort umbrochen), und die Hauptaktion jedes Bereichs hat die Akzentfarbe.
+- **Gaspreis weiter oben.** „Gaspreis und Kosten“ steht in den Einstellungen jetzt direkt unter den Prüfregeln und nicht mehr unter dem Bildausschnitt.
+- **Kamera ausrichten:** Nach „Fertig, Licht aus“ bleibt die Meldung stehen; ein noch laufender Bildabruf überschrieb sie mit „Live-Bild läuft“.
+- *English:* One look for the whole menu: the pulse counter and “Gas price and costs” are list rows like the other settings, the values of camera diagnosis, system load and “Align the camera” are rows instead of tiles (long values broke in the middle of a word), and the main action of each section uses the accent colour. “Gas price and costs” now sits right below the check rules. Align the camera: the message after “Done, light off” stays; a picture still on its way used to overwrite it.
+
 ## 0.6.5 – 04.12.2026
 
 - **Kamera ausrichten.** Unter *Werkzeuge › Kamera ausrichten* gibt es ein Live-Bild zum Aufhängen oder Nachrichten der Kamera: Das Licht bleibt an (bei der Zählerkamera über ihren Schalter „Blitz dauerhaft an“, sonst wird das Licht laufend neu eingeschaltet), das Bild erneuert sich alle zwei Sekunden, dazu stehen Schärfe, Helligkeit und Kontrast. Währenddessen pausieren die automatischen Prüfungen; wird die Seite geschlossen, endet der Modus nach kurzer Zeit von selbst und schaltet das Licht aus.

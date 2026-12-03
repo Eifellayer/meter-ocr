@@ -4,7 +4,7 @@
 
 ## Deutsch
 
-**Version 0.5.62 vom 03.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
+**Version 0.5.63 vom 03.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
 
 ### Einrichtung
 
@@ -103,6 +103,10 @@ light:
       - light.turn_off: blitz
 ```
 
+### Digitale Zähler (LCD, z. B. Stromzähler)
+
+Für Zähler mit Digitalanzeige (7-Segment-Ziffern) unter *Einrichtung* die **Anzeigeart „digital“** wählen. Die App sucht dann das Ziffernfeld der Anzeige selbst, gleicht schräg stehende Ziffern aus und liest jede Ziffer aus ihren Segmenten – ohne Texterkennung. Das gilt für den Test mit eigenem Foto und für die automatischen Prüfungen. Spiegelungen auf der Anzeige verdecken Segmente; unklare Ziffern erscheinen als „?“. Die Selbsteinrichtung ist für Digitalanzeigen noch nicht angepasst.
+
 ### Impulszähler (optional, Reed-Kontakt)
 
 Viele Gaszähler haben in der letzten Rolle einen Magneten (Aufdruck z. B. „1 Imp ≙ 0,01 m³“). Ein Reed-Kontakt oder Impulssensor darunter zählt jede Umdrehung. Die Firmware der Zählerkamera bringt dafür den Baustein `common/impulszaehler.yaml` mit: Reed-Kontakt zwischen einen freien GPIO und GND, in der Board-Datei `impuls_pin` und die Zeile `impulse: …` einkommentieren, Firmware neu aufspielen. Home Assistant bekommt dann den Sensor „Impulse gesamt“.
@@ -137,7 +141,7 @@ Nach einem App-Update oder Neustart lädt die geöffnete Weboberfläche selbst n
 
 ## English
 
-**Version 0.5.62 (3 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
+**Version 0.5.63 (3 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
 
 ### Setup
 
@@ -235,6 +239,10 @@ light:
       - delay: 30s
       - light.turn_off: blitz
 ```
+
+### Digital meters (LCD, e.g. electricity meters)
+
+For meters with a digital display (seven-segment digits) choose **display type “digital”** in the setup. The app then finds the digit field of the display itself, straightens slanted digits and reads each digit from its segments – without text recognition. This applies to the test with your own photo and to the automatic checks. Reflections on the display hide segments; unclear digits show as “?”. The self-setup is not yet adapted to digital displays.
 
 ### Pulse counter (optional, reed contact)
 

@@ -86,3 +86,4 @@ jobs:
           docker run --rm --entrypoint /usr/bin/python3 meter-ocr-test -c 'import run, checks, language, panel, reminder, consumption'
           docker run --rm --entrypoint tesseract meter-ocr-test --list-langs | grep -x eng
           docker run --rm --entrypoint /usr/bin/python3 meter-ocr-test -c "import wheel_shadow; from PIL import Image; r = wheel_shadow.read(Image.new('RGB', (160, 60), 'white'), [(0, 0, 40, 60), (40, 0, 80, 60), (80, 0, 120, 60), (120, 0, 160, 60)]); print(r); assert 'reading' in r, r"
+          docker run --rm --entrypoint /usr/bin/python3 meter-ocr-test -c "import paddle_shadow; from PIL import Image; r = paddle_shadow.read(Image.new('RGB', (160, 60), 'white'), [(0, 0, 40, 60), (40, 0, 80, 60), (80, 0, 120, 60), (120, 0, 160, 60)]); print(r); assert 'reading' in r, r"

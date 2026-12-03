@@ -28,6 +28,8 @@ FUNCTIONS = {
     "perspective": "Perspektivkorrektur",
     "seven_segment": "Sieben-Segment-Erkennung",
     "wheel_reader": "Rollen-Leser (VisionState-Modell)",
+    "paddle_reader": "Zeilen-Leser (PP-OCR)",
+    "straighten": "Begradigen der Ziffernreihe",
     "orientation": "Ausrichtung des Kamerabilds",
     "presort": "Vorsortierung nach Feldern mit Ziffer",
 }

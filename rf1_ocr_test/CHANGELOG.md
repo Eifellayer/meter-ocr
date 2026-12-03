@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.6.2 – 03.12.2026
+
+- **Zwei weitere Leser im Schattenmodus (Experimente).** *Zeilen-Leser:* liest die ganze Ziffernreihe als eine Textzeile mit dem Modell PP-OCRv6 tiny, ohne die Stege zwischen den Rollen. *Begradigen:* misst aus den Ziffern selbst, wie schräg und perspektivisch verzerrt die Reihe im Bild liegt, entzerrt sie in einem Schritt und liest sie erneut (mit der bewährten Erkennung und, falls vorhanden, mit Rollen- und Zeilen-Leser). Beide lesen nur mit, wenn „Experimentelle Funktionen testen“ und das jeweilige Experiment gewählt sind und der Rechner Leistung frei hat; die Ergebnisse stehen im Schattenmodus-Protokoll und entscheiden nichts. Vorbild ist das Projekt VisionState (Apache-2.0, siehe SOURCES.md).
+- *English:* Two more readers in shadow mode (experiments). *Row reader:* reads the whole digit row as one line of text with the PP-OCRv6 tiny model, without the dividers between the rollers. *Straightening:* measures from the digits themselves how slanted and distorted the row lies in the picture, undoes it in one step and reads the row again (with the established recognition and, where available, the roller and row readers). Both only read along when experimental functions and the experiment are switched on and the machine has spare capacity; results go to the shadow mode log and decide nothing. Modelled on the VisionState project (Apache-2.0, see SOURCES.md).
+
 ## 0.6.1 – 03.12.2026
 
 - **Einrichtungsassistent neu: sechs kurze Schritte.** Kamera auswählen, Zähler beschreiben, Zählerstand ablesen, Ziffern finden, Gaspreis und Kosten, Fertig. Jeder Schritt beginnt mit einem Satz, was zu tun ist, und zeigt nur die Felder, die fast jeder braucht. Alles Weitere (Vergleichsgenauigkeit, Prüfplan, Korrekturen, Benachrichtigungsziele) liegt je Schritt unter „Erweitert“. An den Einstellungen selbst und ihren Werten ändert sich nichts.

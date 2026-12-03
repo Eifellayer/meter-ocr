@@ -443,6 +443,17 @@ input{{font:inherit;border-radius:.55rem;padding:.62rem .8rem;min-height:2.55rem
 /* 0.6.3: the save button of the long settings form stays in view, and saving is confirmed where the user looks. */
 #auto-form > .crop-actions{{position:sticky;bottom:0;z-index:5;padding:.6rem 0 calc(.6rem + env(safe-area-inset-bottom));background:light-dark(#fff,#1c1f24);border-top:1px solid var(--edge)}}
 #auto-form > .crop-actions #save-auto-settings{{flex:1 1 12rem;min-height:2.8rem;font-weight:700}}
+/* 0.6.6: one look for the whole menu – values of the tools as rows, primary actions in the accent colour. */
+#view-tools dl.consumption-summary{{display:grid;grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--edge);border-radius:var(--radius);background:var(--surface-2);overflow:hidden}}
+#view-tools dl.consumption-summary > div{{display:flex;align-items:baseline;justify-content:space-between;gap:.9rem;padding:.7rem .95rem;border:0;border-radius:0;background:transparent;border-top:1px solid var(--edge)}}
+#view-tools dl.consumption-summary > div:first-child{{border-top:0}}
+#view-tools dl.consumption-summary dt{{font-size:.92rem;font-weight:650;color:var(--ink)}}
+#view-tools dl.consumption-summary dd{{margin:0;font-size:.95rem;font-weight:400;letter-spacing:0;text-align:right;overflow-wrap:anywhere}}
+#alignment-start,#pulse-form > button{{background:var(--accent);color:var(--accent-ink);border-color:transparent}}
+#gas-price-settings{{margin:1rem 0}}
+#gas-price-settings > summary{{font-size:1rem;font-weight:700;color:var(--ink)}}
+#gas-price-settings .energy-factors{{margin:.6rem 0}}
+#pulse-form{{margin-top:.7rem}}
 .save-toast{{position:fixed;left:50%;bottom:calc(1.2rem + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;max-width:min(92vw,32rem);padding:.75rem 1.1rem;border-radius:.8rem;background:#1e7650;color:#fff;font-weight:650;box-shadow:0 6px 24px rgba(0,0,0,.3);transition:opacity .4s}}
 .save-toast::after{{content:attr(data-text)}}
 .save-toast[data-gone]{{opacity:0;pointer-events:none}}
@@ -843,27 +854,27 @@ body{{max-width:100rem}}
 }}
 /* ---------- 0.5.61: the fields of the settings forms are rows of one grouped list ---------- */
 #settings{{container-type:inline-size}}
-#source-form,.notification-form,#fallback-form,#auto-settings-grid{{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:0;padding:0;border:1px solid var(--edge);border-radius:var(--radius);background:var(--surface-2);overflow:hidden}}
-#source-form > label,.notification-form > label,#fallback-form > label,#esp-camera-only,#auto-settings-grid > .settings-field{{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-row:auto;grid-column:1/-1;align-items:center;gap:.3rem .9rem;min-height:3.75rem;margin:0;padding:.65rem .95rem;border:0;border-bottom:1px solid var(--edge);border-radius:0;background:transparent;color:var(--ink);font-size:.95rem;font-weight:600;transition:background .15s}}
-#source-form > label:focus-within,.notification-form > label:focus-within,#fallback-form > label:focus-within,#auto-settings-grid > .settings-field:focus-within{{background:var(--surface)}}
+#source-form,.notification-form,#fallback-form,#auto-settings-grid,#pulse-form,#gas-price-settings .energy-factors{{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:0;padding:0;border:1px solid var(--edge);border-radius:var(--radius);background:var(--surface-2);overflow:hidden}}
+#source-form > label,.notification-form > label,#fallback-form > label,#esp-camera-only,#auto-settings-grid > .settings-field,#pulse-form > label,#gas-price-settings .energy-factors > label{{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-row:auto;grid-column:1/-1;align-items:center;gap:.3rem .9rem;min-height:3.75rem;margin:0;padding:.65rem .95rem;border:0;border-bottom:1px solid var(--edge);border-radius:0;background:transparent;color:var(--ink);font-size:.95rem;font-weight:600;transition:background .15s}}
+#source-form > label:focus-within,.notification-form > label:focus-within,#fallback-form > label:focus-within,#auto-settings-grid > .settings-field:focus-within,#pulse-form > label:focus-within,#gas-price-settings .energy-factors > label:focus-within{{background:var(--surface)}}
 #source-form > label.check-option,.notification-form > label.check-option{{display:flex}}
 #source-form > label.check-option:has(input:checked),.notification-form > label.check-option:has(input:checked){{background:var(--accent-soft)}}
-#esp-camera-only > .check-option,#auto-settings-grid .settings-wide > .check-option{{min-height:0;padding:0;border:0;border-radius:0;background:transparent}}
+#esp-camera-only > .check-option,#auto-settings-grid .settings-wide > .check-option,#gas-price-settings .energy-factors .settings-wide > .check-option{{min-height:0;padding:0;border:0;border-radius:0;background:transparent}}
 #esp-camera-only > .settings-note{{margin:0;font-weight:400}}
-#auto-settings-grid .settings-wide > .field-help{{padding-left:0}}
-#auto-settings-grid > .settings-field > .field-label{{align-self:center}}
-#source-form input:not([type="checkbox"]),#source-form select,.notification-form input:not([type="checkbox"]),#fallback-form input,#auto-settings-grid select,#auto-settings-grid input:not([type="checkbox"]){{width:100%;min-height:2.6rem;font-weight:400}}
-#source-form > button,.notification-form > button,#fallback-form > button{{justify-self:stretch;width:auto;min-width:0;max-width:calc(100% - 1.9rem);min-height:2.9rem;margin:.85rem .95rem}}
-#source-form > [hidden],.notification-form > [hidden],#fallback-form > [hidden],#auto-settings-grid > [hidden]{{display:none}}
-#auto-settings-grid > .settings-field:last-child{{border-bottom:0}}
+#auto-settings-grid .settings-wide > .field-help,#gas-price-settings .energy-factors .settings-wide > .field-help{{padding-left:0}}
+#auto-settings-grid > .settings-field > .field-label,#gas-price-settings .energy-factors > label > .field-label{{align-self:center}}
+#source-form input:not([type="checkbox"]),#source-form select,.notification-form input:not([type="checkbox"]),#fallback-form input,#auto-settings-grid select,#auto-settings-grid input:not([type="checkbox"]),#pulse-form input,#gas-price-settings .energy-factors select,#gas-price-settings .energy-factors input:not([type="checkbox"]){{width:100%;min-height:2.6rem;font-weight:400}}
+#source-form > button,.notification-form > button,#fallback-form > button,#pulse-form > button{{justify-self:stretch;width:auto;min-width:0;max-width:calc(100% - 1.9rem);min-height:2.9rem;margin:.85rem .95rem}}
+#source-form > [hidden],.notification-form > [hidden],#fallback-form > [hidden],#auto-settings-grid > [hidden],#pulse-form > [hidden],#gas-price-settings .energy-factors > [hidden]{{display:none}}
+#auto-settings-grid > .settings-field:last-child,#gas-price-settings .energy-factors > label:last-child{{border-bottom:0}}
 @container (min-width:36rem){{
-#source-form > label:not(.check-option),.notification-form > label:not(.check-option),#fallback-form > label,#auto-settings-grid > .settings-field:not(.settings-wide){{grid-template-columns:minmax(0,1fr) minmax(0,19rem)}}
-#auto-settings-grid > .settings-field:not(.settings-wide){{grid-template-columns:minmax(0,1fr) minmax(0,14rem)}}
-#auto-settings-grid > .settings-field:not(.settings-wide) > .field-label{{grid-column:1;grid-row:1}}
-#auto-settings-grid > .settings-field:not(.settings-wide) > .field-help{{grid-column:1;grid-row:2}}
-#auto-settings-grid > .settings-field:not(.settings-wide):not(:has(.field-help)) > .field-label{{grid-row:1/span 2}}
-#auto-settings-grid > .settings-field:not(.settings-wide) > select,#auto-settings-grid > .settings-field:not(.settings-wide) > input{{grid-column:2;grid-row:1/span 2;align-self:center}}
-#source-form > button,.notification-form > button,#fallback-form > button{{justify-self:end;min-width:12rem}}
+#source-form > label:not(.check-option),.notification-form > label:not(.check-option),#fallback-form > label,#auto-settings-grid > .settings-field:not(.settings-wide),#pulse-form > label,#gas-price-settings .energy-factors > label:not(.settings-wide){{grid-template-columns:minmax(0,1fr) minmax(0,19rem)}}
+#auto-settings-grid > .settings-field:not(.settings-wide),#gas-price-settings .energy-factors > label:not(.settings-wide){{grid-template-columns:minmax(0,1fr) minmax(0,14rem)}}
+#auto-settings-grid > .settings-field:not(.settings-wide) > .field-label,#gas-price-settings .energy-factors > label:not(.settings-wide) > .field-label{{grid-column:1;grid-row:1}}
+#auto-settings-grid > .settings-field:not(.settings-wide) > .field-help,#gas-price-settings .energy-factors > label:not(.settings-wide) > .field-help{{grid-column:1;grid-row:2}}
+#auto-settings-grid > .settings-field:not(.settings-wide):not(:has(.field-help)) > .field-label,#gas-price-settings .energy-factors > label:not(.settings-wide):not(:has(.field-help)) > .field-label{{grid-row:1/span 2}}
+#auto-settings-grid > .settings-field:not(.settings-wide) > select,#auto-settings-grid > .settings-field:not(.settings-wide) > input,#gas-price-settings .energy-factors > label:not(.settings-wide) > select,#gas-price-settings .energy-factors > label:not(.settings-wide) > input{{grid-column:2;grid-row:1/span 2;align-self:center}}
+#source-form > button,.notification-form > button,#fallback-form > button,#pulse-form > button{{justify-self:end;min-width:12rem}}
 }}
 </style>
 <header>
@@ -1709,6 +1720,17 @@ name: Zählerstand (OCR)</code></pre>
 <label class="settings-field"><span class="field-label">Bildbereich</span>
 <select name="crop_mode" id="auto-crop-mode">{auto_crop_mode_options}</select></label>
 </div>
+<details class="help" id="gas-price-settings" open>
+<summary>Gaspreis und Kosten</summary>
+<div class="energy-factors">
+<label>Arbeitspreis (Cent/kWh)<input name="gas_work_price" type="text" inputmode="decimal" maxlength="8" placeholder="z. B. 10,59" value="{gas_work_price}"></label>
+<label>Grundpreis (€/Jahr)<input name="gas_base_price" type="text" inputmode="decimal" maxlength="9" placeholder="z. B. 209,87" value="{gas_base_price}"></label>
+<label>Zustandszahl<input name="gas_state_factor" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 0,9636" value="{gas_state_factor}"></label>
+<label>Brennwert (kWh/m³)<input name="calorific_value" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 11,25" value="{calorific_value}"></label>
+<label>oder Umrechnungsfaktor<input name="kwh_conversion_factor" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 10,84" value="{kwh_conversion_factor}"></label>
+</div>
+<small>Die Werte stehen auf der Gasabrechnung oder beim Netzbetreiber. Entweder Zustandszahl und Brennwert eintragen oder nur den fertigen Umrechnungsfaktor (er hat Vorrang). Dann gibt es zusätzlich <code>sensor.rf1_verbrauch_gesamt_kwh</code> für das Energie-Dashboard. Leer lassen schaltet es ab. Mit den Preisen von der Abrechnung rechnet die App auch die Gaskosten für heute, diesen Monat und dieses Jahr aus.</small>
+</details>
 <p class="settings-note frames-note" id="frames-note-settings">{frames_note}</p>
 <div class="crop-draw" id="auto-crop-draw" hidden>
 <p class="settings-note">Ziehe mit Maus oder Finger einen Rahmen um die gesamte Ziffernreihe.</p>
@@ -1738,17 +1760,6 @@ name: Zählerstand (OCR)</code></pre>
 <p class="settings-note">Wähle den Ausschnitt im Originalbild. Die Vorkommabreite gilt nach der Drehung.</p>
 </div>
 <div class="settings-more">
-<details class="help" id="gas-price-settings" open>
-<summary>Gaspreis und Kosten</summary>
-<div class="energy-factors">
-<label>Arbeitspreis (Cent/kWh)<input name="gas_work_price" type="text" inputmode="decimal" maxlength="8" placeholder="z. B. 10,59" value="{gas_work_price}"></label>
-<label>Grundpreis (€/Jahr)<input name="gas_base_price" type="text" inputmode="decimal" maxlength="9" placeholder="z. B. 209,87" value="{gas_base_price}"></label>
-<label>Zustandszahl<input name="gas_state_factor" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 0,9636" value="{gas_state_factor}"></label>
-<label>Brennwert (kWh/m³)<input name="calorific_value" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 11,25" value="{calorific_value}"></label>
-<label>oder Umrechnungsfaktor<input name="kwh_conversion_factor" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 10,84" value="{kwh_conversion_factor}"></label>
-</div>
-<small>Die Werte stehen auf der Gasabrechnung oder beim Netzbetreiber. Entweder Zustandszahl und Brennwert eintragen oder nur den fertigen Umrechnungsfaktor (er hat Vorrang). Dann gibt es zusätzlich <code>sensor.rf1_verbrauch_gesamt_kwh</code> für das Energie-Dashboard. Leer lassen schaltet es ab. Mit den Preisen von der Abrechnung rechnet die App auch die Gaskosten für heute, diesen Monat und dieses Jahr aus.</small>
-</details>
 <details class="help setup-help">
 <summary>ⓘ Automatik im Hintergrund verbessern</summary>
 <label class="check-option"><input type="checkbox" name="fine_alignment_enabled" value="1" {fine_alignment_checked}> Ziffernrahmen langfristig feinjustieren</label>
@@ -3039,6 +3050,7 @@ async function alignmentPicture() {{
   if (!alignmentTimer) return;
   try {{
     const data = await alignmentCall('picture');
+    if (!alignmentTimer) return;  // stopped while this picture was on its way
     alignmentImage.src = 'data:image/jpeg;base64,' + data.image;
     alignmentImage.hidden = false;
     document.querySelector('#alignment-values').hidden = false;

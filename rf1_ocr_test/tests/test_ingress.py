@@ -103,6 +103,9 @@ class IngressFixture(TestCase):
         self.automatic_available = False
         return True
 
+    def camera_alignment(self, action):
+        raise ValueError("no camera")
+
     def start_panel(self):
         def wizard_image(source, *, full_size=False):
             self.wizard_image_sources.append(source)
@@ -127,6 +130,7 @@ class IngressFixture(TestCase):
             automatic_preview=self.automatic_preview, get_activity=lambda: dict(self.activity),
             discover_sources=lambda: self.suggestions,
             get_wizard_image=wizard_image,
+            camera_alignment=lambda action: self.camera_alignment(action),
             test_source_image=getattr(self, "test_source", None),
             get_calibration=lambda: self.calibration, control_calibration=self.control_calibration,
             get_calibration_image=lambda kind, version: self.calibration_images.get((kind, version)),

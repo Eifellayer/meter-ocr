@@ -2,6 +2,12 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.6.5 – 04.12.2026
+
+- **Kamera ausrichten.** Unter *Werkzeuge › Kamera ausrichten* gibt es ein Live-Bild zum Aufhängen oder Nachrichten der Kamera: Das Licht bleibt an (bei der Zählerkamera über ihren Schalter „Blitz dauerhaft an“, sonst wird das Licht laufend neu eingeschaltet), das Bild erneuert sich alle zwei Sekunden, dazu stehen Schärfe, Helligkeit und Kontrast. Währenddessen pausieren die automatischen Prüfungen; wird die Seite geschlossen, endet der Modus nach kurzer Zeit von selbst und schaltet das Licht aus.
+- **Assistent prüft den Zählerstand sofort.** Ein eingetragener Stand mit zu wenigen Nachkommastellen (etwa „10660,2“ bei zwei verglichenen Stellen) ging bisher durch alle Schritte und scheiterte erst beim Speichern auf einer kahlen Fehlerseite. Jetzt sagt der Schritt „Zählerstand ablesen“ gleich, wie viele Nachkommastellen fehlen.
+- *English:* Aligning the camera: *Tools › Align the camera* shows a live picture for hanging up or adjusting the camera. The light stays on (through the meter camera's “permanent flash” switch, otherwise the light is switched on again and again), the picture refreshes every two seconds, with sharpness, brightness and contrast beside it. Automatic checks pause meanwhile; when the page is closed, the mode ends by itself shortly and switches the light off. The assistant checks the reading at once: a reading with too few decimals passed all steps and failed only on saving, on a bare error page; the step now says how many decimals are needed.
+
 ## 0.6.4 – 03.12.2026
 
 - **Nicht verglichene Nachkommastellen werden nicht mehr angezeigt.** Wer nur bis zur zweiten Nachkommastelle vergleicht, sah in der Übersicht bei fast jeder Prüfung ein „?“ für die dritte Rolle („10659,95?“), weil sie meist zwischen zwei Ziffern steht. Gelesener Stand, Leseversuche und die Anzeige während der Prüfung zeigen jetzt nur noch die Stellen, die auch verglichen werden. Am Lesen und Prüfen ändert sich nichts.

@@ -5518,6 +5518,20 @@ def experiment_options(auto_rules, language="de"):
     return "\n".join(rows)
 
 
+def visible_reading(value, decimals):
+    """A reading as the pages show it: only the decimals that are compared (0.6.4).
+
+    A roller that is not compared is often between two digits and read as "?"; shown on every
+    check it looks like a fault although nothing is wrong. Without a stored precision (no check
+    yet) the value stays as it is.
+    """
+    text = str(value)
+    whole, point, fraction = text.partition(".")
+    if type(decimals) is not int or not 0 <= decimals <= 3 or not point or not re.fullmatch(r"[0-9?Nn]*", whole + fraction):
+        return value
+    return whole + ("." + fraction[:decimals] if decimals else "")
+
+
 def experiment_settings(field):
     """Levels of the experiments; the setup wizard and the settings send the same fields.
 
@@ -5936,7 +5950,8 @@ def start_panel(
                        "No automatic result yet." if language == "en" else "Noch kein automatisches Prüfergebnis."),
             "tone": tone, "heading": heading, "icon": icon, "routine_ok": routine_ok,
             "incident": incident,
-            "ocr": str(history["ocr_value"]) if history.get("ocr_value") is not None else "–",
+            "ocr": (visible_reading(history["ocr_value"], history.get("comparison_decimals"))
+                    if history.get("ocr_value") is not None else "–"),
             "reference": str(history["last_reference"]) if history.get("last_reference") is not None else "–",
             "reference_time": history.get("last_reference_time"),
             "reference_is_fallback": history.get("last_reference_is_fallback", False),
@@ -5946,7 +5961,8 @@ def start_panel(
             "background_work": get_background_work(language) if get_background_work else [],
             "last_check": last_check_at(history),
             "last_match": history.get("last_match_at"),
-            "readings": history.get("ocr_readings", []) if show_attempts else [],
+            "readings": [visible_reading(item, history.get("comparison_decimals"))
+                         for item in history.get("ocr_readings", [])] if show_attempts else [],
             "failure_attempts": failure_attempts,
             "retry_suppressed": retry_suppressed,
             "recovery_notice": recovery_notice,
@@ -5976,9 +5992,12 @@ def start_panel(
             "activity_total": activity.get("total"),
             "activity_phase": phase,
             "check_status": status or "",
-            "activity_reading": activity.get("reading"),
+            "activity_reading": (visible_reading(activity["reading"], history.get("comparison_decimals"))
+                                 if activity.get("reading") else activity.get("reading")),
             "activity_candidates": activity.get("candidates"),
-            "activity_readings": activity.get("readings"),
+            "activity_readings": ([visible_reading(item, history.get("comparison_decimals"))
+                                   for item in activity["readings"]]
+                                  if isinstance(activity.get("readings"), list) else activity.get("readings")),
             "paused": paused,
             "source_connection": source_connection,
             "source_connection_state": history.get("source_connection_status", "unknown"),

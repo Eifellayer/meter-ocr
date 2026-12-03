@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.6.4 – 03.12.2026
+
+- **Nicht verglichene Nachkommastellen werden nicht mehr angezeigt.** Wer nur bis zur zweiten Nachkommastelle vergleicht, sah in der Übersicht bei fast jeder Prüfung ein „?“ für die dritte Rolle („10659,95?“), weil sie meist zwischen zwei Ziffern steht. Gelesener Stand, Leseversuche und die Anzeige während der Prüfung zeigen jetzt nur noch die Stellen, die auch verglichen werden. Am Lesen und Prüfen ändert sich nichts.
+- *English:* Decimals that are not compared are no longer shown. With two compared decimals the overview showed a “?” for the third roller on almost every check, because it usually stands between two digits. The read value, the reading attempts and the display during a check now show only the positions that are compared. Reading and checking are unchanged.
+
 ## 0.6.3 – 03.12.2026
 
 - **Speichern-Knopf der Einstellungen bleibt sichtbar.** Unter *Einstellungen › Automatische Prüfung* stand der Knopf zum Speichern ganz am Ende des langen Formulars, mehrere Bildschirmlängen unter Feldern wie dem Prüfintervall. Er bleibt jetzt beim Scrollen am unteren Bildschirmrand stehen.

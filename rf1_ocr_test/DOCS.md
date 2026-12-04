@@ -4,7 +4,7 @@
 
 ## Deutsch
 
-**Version 0.6.7 vom 04.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
+**Version 0.6.8 vom 04.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
 
 ### Einrichtung
 
@@ -123,6 +123,7 @@ In der App unter **Einstellungen → Impulszähler** diesen Sensor eintragen. De
 
 - **Spiegelung des Blitzes:** Überstrahlt ein Reflex dauerhaft dieselbe Ziffer, erkennt die Selbsteinrichtung das selbst und schließt mit den übrigen Ziffern ab. Die verdeckte Stelle ergänzt die App aus dem letzten bestätigten Stand, wenn nur ein Wert zum maximalen Durchfluss passt. Fehlt ein solcher Stand, bittet die Übersicht einmal um den aktuellen Zählerstand.
 - **Experimentelle Funktionen** (Einstellungen → Automatik im Hintergrund verbessern → Experimentelle Funktionen testen): standardmäßig aus. Angehakte Verfahren laufen nur zur Probe mit (Schattenmodus), nur bei freier Rechenleistung; es zählt weiterhin nur das bewährte Ergebnis. Beide stehen im **Schattenmodus-Protokoll** (Werkzeuge › Debug-Protokoll), das du herunterladen und mitschicken kannst. Zur Wahl stehen: Schätzung unklarer Nachkommastellen, Stillstand per Bildvergleich, Perspektivkorrektur, Sieben-Segment-Erkennung, Ausrichtung des Kamerabilds und Vorsortierung der Rahmen. Was sich im Schattenmodus bewährt, wird fest eingebaut – so ist seit 0.5.53 die Ausrichtung am Farbwechsel der Rollen Teil der Selbsteinrichtung.
+- **Zusätzliche Leser für unklare Ziffern** (seit 0.6.8 Standard, abschaltbar unter Einstellungen → Automatik im Hintergrund verbessern): Bleibt eine verglichene Ziffer unklar, lesen ein Rollen-Leser (Stellung jeder Rolle) und ein Zeilen-Leser (ganze Ziffernreihe, PP-OCR) das Bild zusätzlich. Ergänzt wird nur, wenn beide dasselbe lesen und keiner einer sicher erkannten Ziffer widerspricht; der Stand durchläuft danach dieselben Prüfungen wie jede Ablesung. Beide Leser stammen aus dem Projekt VisionState (Apache-2.0, siehe SOURCES.md).
 - **Bildqualität bestimmt die Dauer:** Je schlechter das Kamerabild (Unschärfe, Spiegelungen, schwaches Licht, sehr schräger Blickwinkel), desto länger dauern Einrichtung und Optimierung. Ein scharfes Bild ohne Lichtfleck auf den Ziffern spart am meisten Zeit. Den Hinweis in der App kannst du mit einem Häkchen dauerhaft ausblenden und in den Einstellungen wieder einschalten.
 - **Fehler melden** (Werkzeuge → Debug-Protokoll, und im Hinweis bei wiederholten Fehlprüfungen): öffnet ein vorausgefülltes GitHub-Formular ohne private Daten. Das Debug-Protokoll hängst du selbst an.
 
@@ -143,7 +144,7 @@ Nach einem App-Update oder Neustart lädt die geöffnete Weboberfläche selbst n
 
 ## English
 
-**Version 0.6.7 (4 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
+**Version 0.6.8 (4 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
 
 ### Setup
 
@@ -262,6 +263,7 @@ Enter that sensor in the app under **Settings → Pulse counter**. The app learn
 
 - **Flash reflection:** If a reflection permanently washes out the same digit, automatic setup detects it and finishes with the remaining digits. The app fills the hidden digit from the last confirmed reading when only one value fits the maximum flow. Without such a reading the overview asks once for the current meter reading.
 - **Experimental functions** (Settings → Improve automatic checks in the background → Test experimental functions): off by default. Ticked procedures only run alongside for trial (shadow mode), only with spare capacity; only the proven result counts. Both are written to the **shadow mode log** (Tools › Debug log), which you can download and send along. Available: estimate of unclear decimals, standstill by picture comparison, perspective correction, seven-segment recognition, orientation of the camera picture and presorting of frames. What proves itself in shadow mode is built in for good – since 0.5.53 the orientation by the colour change of the rollers is part of automatic setup.
+- **Extra readers for unclear digits** (standard since 0.6.8, can be switched off under Settings → Improve automatic checks in the background): when a compared digit stays unclear, a roller reader (position of each roller) and a row reader (whole digit row, PP-OCR) read the picture as well. A digit is filled only when both read the same and neither contradicts a digit read with certainty; the reading then passes the same checks as any other. Both readers come from the VisionState project (Apache-2.0, see SOURCES.md).
 - **Image quality sets the pace:** the worse the camera picture (blur, reflections, weak light, a very steep angle), the longer setup and optimisation take. A sharp picture without a light spot on the digits saves the most time. You can hide the notice in the app for good with a tick and switch it on again in the settings.
 - **Report a problem** (Tools → Debug log, and in the notice after repeated failed checks): opens a prefilled GitHub form without private data. Attach the debug log yourself.
 

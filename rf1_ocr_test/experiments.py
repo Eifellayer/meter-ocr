@@ -20,7 +20,6 @@ EXPERIMENTS = {
     "wheel_reader": "Rollen-Leser: Stellung jeder Rolle (Modell von VisionState)",
     "paddle_reader": "Zeilen-Leser: ganze Ziffernreihe mit PP-OCR lesen",
     "straighten": "Schräge Ziffernreihe begradigen (Perspektive aus den Ziffern)",
-    "reader_fill": "Unklare Ziffern ergänzen, wenn Rollen- und Zeilen-Leser übereinstimmen (wirkt auf das Ergebnis)",
 }
 # 0.5.45: procedures that only run beside the established ones and write the shadow log, each
 # selectable like the experiments. Unlike those they are on by default once experimental functions
@@ -50,6 +49,14 @@ def shadow_active(rules, name):
 # A trapezoid below this difference in glyph height is treated as level.
 MIN_KEYSTONE = 0.03
 MAX_KEYSTONE = 0.35
+
+
+def extra_readers_active(rules):
+    """0.6.8: the roller and row reader fill unclear digits for everyone unless switched off.
+
+    Was the experiment "reader_fill" (0.6.7); it does not depend on experimental functions.
+    """
+    return isinstance(rules, dict) and rules.get("extra_readers_enabled") is not False
 
 
 def enabled_experiments(rules):
@@ -136,7 +143,7 @@ FILL_MIN_CONFIDENCE = 0.85
 
 
 def reader_fill(reading, register, boxes, decimals, integer_digits, readers):
-    """Fill unclear compared digits from two independent readers (0.6.7), or None.
+    """Fill unclear compared digits from two independent readers (0.6.7, standard since 0.6.8), or None.
 
     ``reading`` is the established reading with "?" for unclear digits. A digit is filled only
     when both readers read the whole compared part alike, the row reader is sure of its line and

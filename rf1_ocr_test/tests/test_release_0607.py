@@ -41,11 +41,10 @@ class ReaderFillTests(unittest.TestCase):
     def test_a_clear_reading_is_left_alone(self):
         self.assertIsNone(self.fill("10665.43?", reader("10665437"), reader("10665437", confidence=.95)))
 
-    def test_it_is_an_experiment_that_is_off_until_chosen(self):
-        self.assertIn("reader_fill", experiments.EXPERIMENTS)
-        self.assertFalse(experiments.shadow_active({"experiments_enabled": True, "experiments": {}}, "reader_fill"))
+    def test_it_takes_effect_in_the_check(self):
+        # 0.6.8: no longer an experiment, see test_release_0608.
         source = (APP / "run.py").read_text(encoding="utf-8")
-        self.assertIn('experiments.shadow_active(active_rules, "reader_fill")', source)
+        self.assertIn("experiments.reader_fill(", source)
         self.assertIn('ocr_method = "reader_fill"', source)
 
 

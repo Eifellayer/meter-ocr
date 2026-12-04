@@ -387,6 +387,9 @@ EN_UI = {
     "Ziffernrahmen langfristig feinjustieren": "Fine-tune digit boxes over time",
     "Prüfintervall an den Verbrauch anpassen (früher prüfen, wenn eine Rolle bald umspringt)":
         "Adapt the check interval to consumption (check sooner when a roller is about to change)",
+    "Zusätzliche Leser für unklare Ziffern (empfohlen)": "Extra readers for unclear digits (recommended)",
+    "Bleibt eine Ziffer unklar, lesen zwei weitere Leser das Bild: einer erkennt die Stellung jeder Rolle, der andere die ganze Ziffernreihe. Die Ziffer wird nur ergänzt, wenn beide dasselbe lesen und keiner einer sicher erkannten Ziffer widerspricht. Danach wird der Stand wie jede Ablesung geprüft.":
+        "When a digit stays unclear, two more readers read the picture: one recognises the position of each roller, the other the whole digit row. The digit is filled only when both read the same and neither contradicts a digit read with certainty. The reading is then checked like any other.",
     "Vorläufig ergänzt": "Provisionally reconstructed",
     "Gelb markierte Ziffern sind berechnet. Der Wert dient der Orientierung.":
         "Yellow digits are calculated. The reading is for guidance.",

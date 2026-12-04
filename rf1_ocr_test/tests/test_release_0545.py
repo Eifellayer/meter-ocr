@@ -28,7 +28,7 @@ class ChoiceTests(unittest.TestCase):
 
     def test_stored_choices(self):
         stored = valid_experiments({"perspective": True, "standstill": False, "presort": "ja"})
-        self.assertEqual({"perspective": True, "seven_segment": False, "wheel_reader": False, "paddle_reader": False, "straighten": False, "reader_fill": False, "decimal_estimate": True,
+        self.assertEqual({"perspective": True, "seven_segment": False, "wheel_reader": False, "paddle_reader": False, "straighten": False, "decimal_estimate": True,
                           "standstill": False, "orientation": True, "presort": True}, stored)
 
     def test_each_procedure_has_its_own_switch(self):

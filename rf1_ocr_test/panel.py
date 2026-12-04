@@ -1766,6 +1766,9 @@ name: Zählerstand (OCR)</code></pre>
 <label class="check-option"><input type="checkbox" name="self_repair_enabled" value="1" {self_repair_checked}> Selbstreparatur bei wiederholten Fehlmessungen</label>
 <p>Die App sucht nach etwa 40 Minuten anhaltender Erkennungsprobleme einen besseren Rahmen und versucht es danach alle zwei Stunden erneut. Probleme nur an der letzten Rolle zählen dabei nicht mit. Der bisherige Rahmen gilt bis zur erfolgreichen Gegenprobe.</p>
 <label class="check-option"><input type="checkbox" name="adaptive_interval_enabled" value="1" {adaptive_interval_checked}> Prüfintervall an den Verbrauch anpassen (früher prüfen, wenn eine Rolle bald umspringt)</label>
+<input type="hidden" name="extra_readers_option_present" value="1">
+<label class="check-option"><input type="checkbox" name="extra_readers_enabled" value="1" {extra_readers_checked}> Zusätzliche Leser für unklare Ziffern (empfohlen)</label>
+<p>Bleibt eine Ziffer unklar, lesen zwei weitere Leser das Bild: einer erkennt die Stellung jeder Rolle, der andere die ganze Ziffernreihe. Die Ziffer wird nur ergänzt, wenn beide dasselbe lesen und keiner einer sicher erkannten Ziffer widerspricht. Danach wird der Stand wie jede Ablesung geprüft.</p>
 </details>
 <details class="help setup-help experiments-box" id="experiments-settings">
 <summary>Experimentelle Funktionen (Schattenbetrieb)</summary>
@@ -5594,8 +5597,7 @@ EXPERIMENT_LABELS_EN = {"perspective": "Perspective correction (keystone)",
                          "seven_segment": "Digital display: read the segments directly",
                          "wheel_reader": "Roller reader: position of each roller (VisionState model)",
                          "paddle_reader": "Row reader: read the whole digit row with PP-OCR",
-                         "straighten": "Straighten a slanted digit row (perspective from the digits)",
-                         "reader_fill": "Fill unclear digits when roller and row reader agree (affects the result)"}
+                         "straighten": "Straighten a slanted digit row (perspective from the digits)"}
 
 
 def experiment_options(auto_rules, language="de"):
@@ -6495,6 +6497,7 @@ def start_panel(
                 geometry_warning_text=html.escape(summary["geometry_warning"]),
                 calibration_restore_hidden="" if has_calibration_backup and has_calibration_backup() else "hidden",
                 self_repair_checked="checked" if auto_rules.get("self_repair_enabled") else "",
+                extra_readers_checked="checked" if auto_rules.get("extra_readers_enabled", True) is not False else "",
                 wizard_fine_alignment_checked="checked" if setup_pending or auto_rules.get("fine_alignment_enabled") else "",
                 wizard_self_repair_checked="checked" if setup_pending or auto_rules.get("self_repair_enabled") else "",
                 calibration_min=MIN_IMAGE_LIMIT, calibration_max=MAX_IMAGES,
@@ -7452,6 +7455,8 @@ def start_panel(
                                          "self_repair_enabled": field("self_repair_enabled") == "1",
                                          "adaptive_interval_enabled": field("adaptive_interval_enabled") == "1",
                                          **experiment_settings(field),
+                                         **({"extra_readers_enabled": field("extra_readers_enabled") == "1"}
+                                            if field("extra_readers_option_present") == "1" else {}),
                                          "reflection_suggestion_hidden": field("reflection_suggestion_hidden") == "1",
                                          "quality_hint_hidden": field("quality_hint_hidden") == "1",
                                          "polarity": polarity[0], "crop_mode": crop_mode[0],

@@ -4125,10 +4125,10 @@ def main():
                         pattern = disputed_digit_pattern(same_frame, comparison_decimals, integer_digits,
                                                          SHIFTED_DIGIT_POSITIONS)
                         # 0.6.7: unclear compared digits are filled when the roller reader and the row
-                        # reader agree on them (an experiment that takes effect, off by default).
+                        # reader agree on them; standard for everyone since 0.6.8 (can be switched off).
                         fill_source = observed or ocr
                         if (not manual and regular_status != "match" and read_state.get("register") is not None
-                                and experiments.shadow_active(active_rules, "reader_fill")
+                                and experiments.extra_readers_active(active_rules)
                                 and active_rules.get("meter_display") != "digital"):
                             try:
                                 filled_reading = experiments.reader_fill(

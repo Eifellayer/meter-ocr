@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.6.7 – 04.12.2026
+
+- **Unklare Ziffern aus zwei weiteren Lesern ergänzen (Experiment, wirkt auf das Ergebnis).** Bleibt bei einer Prüfung eine verglichene Ziffer unklar, liest die App das Zählwerk zusätzlich mit dem Rollen-Leser und dem Zeilen-Leser. Nur wenn beide alle verglichenen Stellen gleich lesen, der Zeilen-Leser sich sicher ist und keiner einer sicher gelesenen Ziffer widerspricht, wird die unklare Stelle ergänzt. Der Stand durchläuft danach dieselben Prüfungen wie jeder andere (zweite Aufnahme, Durchflussgrenze). Gedacht für flaue oder schräge Kamerabilder, auf denen die Texterkennung einzelner Ziffern scheitert. Aus, bis es unter *Experimentelle Funktionen* gewählt wird; jede Ergänzung steht im Schattenmodus-Protokoll.
+- *English:* Filling unclear digits from two more readers (experiment that affects the result). When a compared digit stays unclear, the app also reads the counter with the roller reader and the row reader. Only when both read all compared positions alike, the row reader is sure and neither contradicts a digit read with certainty is the unclear position filled. The reading then passes the same checks as any other (second picture, flow limit). Meant for dull or slanted camera pictures on which text recognition of single digits fails. Off until chosen under *Experimental functions*; every fill is written to the shadow mode log.
+
 ## 0.6.6 – 04.12.2026
 
 - **Menü einheitlich.** Einstellungen und Werkzeuge sehen jetzt durchgehend gleich aus: Der Impulszähler und „Gaspreis und Kosten“ sind Listenzeilen wie die übrigen Einstellungen, die Werte von Kamera-Diagnose, Systemauslastung und „Kamera ausrichten“ stehen als Zeilen statt in Kacheln (lange Werte wurden dort mitten im Wort umbrochen), und die Hauptaktion jedes Bereichs hat die Akzentfarbe.

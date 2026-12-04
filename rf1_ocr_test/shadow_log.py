@@ -30,6 +30,7 @@ FUNCTIONS = {
     "wheel_reader": "Rollen-Leser (VisionState-Modell)",
     "paddle_reader": "Zeilen-Leser (PP-OCR)",
     "straighten": "Begradigen der Ziffernreihe",
+    "reader_fill": "Ergänzung aus Rollen- und Zeilen-Leser",
     "orientation": "Ausrichtung des Kamerabilds",
     "presort": "Vorsortierung nach Feldern mit Ziffer",
 }

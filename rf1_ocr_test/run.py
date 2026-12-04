@@ -4124,6 +4124,31 @@ def main():
                         observed = same_frame[-1] if same_frame else ""
                         pattern = disputed_digit_pattern(same_frame, comparison_decimals, integer_digits,
                                                          SHIFTED_DIGIT_POSITIONS)
+                        # 0.6.7: unclear compared digits are filled when the roller reader and the row
+                        # reader agree on them (an experiment that takes effect, off by default).
+                        fill_source = observed or ocr
+                        if (not manual and regular_status != "match" and read_state.get("register") is not None
+                                and experiments.shadow_active(active_rules, "reader_fill")
+                                and active_rules.get("meter_display") != "digital"):
+                            try:
+                                filled_reading = experiments.reader_fill(
+                                    fill_source, read_state["register"],
+                                    [*read_state["whole_boxes"], *read_state["fraction_boxes"]],
+                                    comparison_decimals, integer_digits, (wheel_shadow.read, paddle_shadow.read))
+                            except (OSError, ValueError, TypeError, RuntimeError, KeyError):
+                                filled_reading = None
+                            if filled_reading and compare_sample(
+                                    sample, filled_reading, comparison_decimals, integer_digits=integer_digits,
+                                    exact_prefix=exact_partial)[0] in ("match", "ocr_only"):
+                                shadow_log.record("reader_fill", image=str(read_state.get("captured") or ""),
+                                                  shadow={"reading": filled_reading},
+                                                  established={"reading": fill_source}, agree=None)
+                                ocr, ocr_confirmed, ocr_readings = filled_reading, True, [filled_reading, filled_reading]
+                                ocr_method = "reader_fill"
+                                observed, pattern = filled_reading, None
+                                regular_status = compare_sample(
+                                    sample, ocr, comparison_decimals, ocr_confirmed=ocr_confirmed,
+                                    integer_digits=integer_digits, exact_prefix=exact_partial)[0]
                         paused_now = not manual and get_auto_paused()
                         # 0.5.14 (B5): a digit known to be hidden is not rechecked
                         # intensively; that only cost time (about 70 s per check, recheck timed out).

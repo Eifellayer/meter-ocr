@@ -7,6 +7,7 @@ whether an experiment is better and never wrong. An experiment becomes standard 
 """
 
 import os
+import re
 import time
 
 from PIL import Image
@@ -19,6 +20,7 @@ EXPERIMENTS = {
     "wheel_reader": "Rollen-Leser: Stellung jeder Rolle (Modell von VisionState)",
     "paddle_reader": "Zeilen-Leser: ganze Ziffernreihe mit PP-OCR lesen",
     "straighten": "Schräge Ziffernreihe begradigen (Perspektive aus den Ziffern)",
+    "reader_fill": "Unklare Ziffern ergänzen, wenn Rollen- und Zeilen-Leser übereinstimmen (wirkt auf das Ergebnis)",
 }
 # 0.5.45: procedures that only run beside the established ones and write the shadow log, each
 # selectable like the experiments. Unlike those they are on by default once experimental functions
@@ -128,6 +130,38 @@ def correct_keystone(register, ratio):
     quad = (0, centre - left_half, 0, centre + left_half,
             width, centre + right_half, width, centre - right_half)
     return register.transform(register.size, Image.Transform.QUAD, quad, resample=Image.Resampling.BICUBIC)
+
+
+FILL_MIN_CONFIDENCE = 0.85
+
+
+def reader_fill(reading, register, boxes, decimals, integer_digits, readers):
+    """Fill unclear compared digits from two independent readers (0.6.7), or None.
+
+    ``reading`` is the established reading with "?" for unclear digits. A digit is filled only
+    when both readers read the whole compared part alike, the row reader is sure of its line and
+    neither contradicts a digit the established reading is sure of. Digits that are not compared
+    stay as they are. The caller still checks the result like any other reading.
+    """
+    digits = re.sub(r"[^0-9?]", "", str(reading or ""))
+    compared = integer_digits + decimals
+    if len(digits) < compared or "?" not in digits[:compared] or len(boxes) < compared or len(readers) != 2:
+        return None
+    texts = []
+    for reader in readers:
+        result = reader(register, boxes)
+        text = result.get("reading") if isinstance(result, dict) else None
+        if (not text or len(text) != len(boxes) or not text.isdigit() or result.get("digits_missing")
+                or ("confidence" in result and len(texts) == 1 and result["confidence"] < FILL_MIN_CONFIDENCE)):
+            return None
+        texts.append(text)
+    first, second = texts
+    if first[:compared] != second[:compared]:
+        return None
+    if any(known != "?" and known != read for known, read in zip(digits[:compared], first)):
+        return None
+    filled = first[:compared] + digits[compared:]
+    return filled[:integer_digits] + ("." + filled[integer_digits:] if len(filled) > integer_digits else "")
 
 
 def shadow_straighten(register, boxes, read_box, extra_readers=()):

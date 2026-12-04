@@ -5594,7 +5594,8 @@ EXPERIMENT_LABELS_EN = {"perspective": "Perspective correction (keystone)",
                          "seven_segment": "Digital display: read the segments directly",
                          "wheel_reader": "Roller reader: position of each roller (VisionState model)",
                          "paddle_reader": "Row reader: read the whole digit row with PP-OCR",
-                         "straighten": "Straighten a slanted digit row (perspective from the digits)"}
+                         "straighten": "Straighten a slanted digit row (perspective from the digits)",
+                         "reader_fill": "Fill unclear digits when roller and row reader agree (affects the result)"}
 
 
 def experiment_options(auto_rules, language="de"):

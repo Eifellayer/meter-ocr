@@ -1849,6 +1849,7 @@ Bei anhaltenden Problemen benachrichtigen
 <summary><strong>App-Daten zurücksetzen</strong></summary>
 <div class="manual-content">
 <p class="settings-note">Du kannst die Einrichtung vollständig zurücksetzen oder die bestätigten Zählerstands- und Verbrauchsstatistiken behalten. Home-Assistant-App-Konfiguration und Entitäten bleiben in beiden Fällen bestehen.</p>
+<p class="settings-note">Das Zurücksetzen betrifft nur diesen Zähler. Weitere Zähler bleiben unverändert.</p>
 <button type="button" id="open-reset-keep">Werkseinstellungen – Statistik behalten</button>
 <button type="button" id="open-reset">Auf Werkseinstellungen zurücksetzen</button>
 </div></details>
@@ -1889,6 +1890,7 @@ Bei anhaltenden Problemen benachrichtigen
 </dialog>
 <dialog class="setup-dialog" id="reset-dialog" aria-labelledby="reset-title">
 <h2 id="reset-title">Werkseinstellungen wiederherstellen?</h2>
+<p>Das Zurücksetzen betrifft nur diesen Zähler. Weitere Zähler bleiben unverändert.</p>
 <p id="reset-full-info">Gespeicherte Bildquelle, OCR- und Benachrichtigungseinstellungen, Prüfhistorie, Verbrauchsstatistik und Testbilder werden zurückgesetzt. Home-Assistant-App-Konfiguration und Entitätsnamen bleiben erhalten.</p>
 <p id="reset-keep-info" hidden>Bildquelle, OCR- und Benachrichtigungseinstellungen, Prüfhistorie und Testbilder werden zurückgesetzt. Bestätigte Zählerstands- und Verbrauchsstatistiken, der kumulierte Verbrauch und die von deinem Zähler gelernten Ziffernbilder bleiben erhalten. Anschließend ist eine neue Einrichtung erforderlich.</p>
 <form method="post" action="werkreset" id="reset-form">

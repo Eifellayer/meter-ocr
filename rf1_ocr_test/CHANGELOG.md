@@ -2,6 +2,13 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.3 – 05.12.2026
+
+- **Selbsteinrichtung: gemerkte Rahmen gelten nur für die Bilddrehung, in der sie gefunden wurden.** Nach einer Vierteldrehung oder Spiegelung des Bildes konnte ein Neustart der Einrichtung einen früher gemerkten Rahmen wieder als Startpunkt nehmen, obwohl er im gedrehten Bild an der falschen Stelle liegt. Die Einrichtung hing dann an diesem Rahmen fest. Rahmen aus ungedrehten Bildern bleiben gültig.
+- **Suche mit eingegebenem Stand auch Stunden nach der Eingabe.** Die Suche nach der Ziffernreihe und die automatische Vierteldrehung aus 0.7.2 setzten aus, wenn die Eingabe des Zählerstands schon einige Stunden zurücklag. Sie arbeiten jetzt, solange der Stand höchstens 200 Schritte weitergelaufen sein kann.
+- **Zurücksetzen nennt seinen Geltungsbereich.** Bei „App-Daten zurücksetzen“ und im Bestätigungsdialog steht jetzt, dass nur der gerade gewählte Zähler zurückgesetzt wird.
+- *English:* Setup: remembered frames only count for the picture orientation they were found in. After a quarter turn or mirroring of the picture, a restarted setup could take an earlier remembered frame as its starting point although it lies in the wrong place of the turned picture, and then stuck to it. Frames from unturned pictures stay valid. Search with the entered reading also hours after the entry: the digit row search and the automatic quarter turn of 0.7.2 paused when the reading had been entered some hours before; they now work as long as the reading cannot have advanced by more than 200 steps. The reset section and its confirmation dialog now say that only the selected meter is reset.
+
 ## 0.7.2 – 05.12.2026
 
 - **Wasserzähler: ein falsch gelesener Zeiger blockiert nichts mehr.** Eine einzelne Fehlablesung der Zeiger konnte den Sensor „Zählerstand genau“ auf einen zu hohen Wert setzen; alle richtigen Werte danach wurden als „niedriger als vorher“ verworfen. Jetzt gilt: Kleine Schritte nach vorn werden sofort übernommen. Ein großer Sprung oder ein niedrigerer Wert wartet auf die nächste Prüfung und wird übernommen, wenn diese daran anschließt. Außerdem legt die App Reihenfolge und Drehrichtung der Zifferblätter fest, sobald sie bekannt sind, statt sie bei jeder Prüfung neu zu suchen.

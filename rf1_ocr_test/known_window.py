@@ -180,7 +180,7 @@ def wanted_readings(known, digits, flow_lph, now):
     flow = flow_lph if type(flow_lph) in (int, float) and flow_lph > 0 else 0
     low = known["value"] // 1000
     high = (known["value"] + int(flow * elapsed / 3600)) // 1000
-    if high - low > 20:
+    if high - low > 200:
         # The entry is too old to say which digits stand there now.
         return ()
     texts = tuple(str(value).zfill(digits) for value in range(low, high + 2))

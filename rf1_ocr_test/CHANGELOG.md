@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.7 – 05.12.2026
+
+- **Selbsteinrichtung sucht die Ziffernreihe in jeder Richtung.** Ein runder Wasserzähler hängt oft beliebig verdreht, und sein kleines Zählwerk steht zwischen viel anderer Schrift. Wurde der Zählerstand eingegeben und hat das Zählwerk keine Nachkommastellen, probiert die Einrichtung das Bild jetzt einmal in allen Richtungen durch. Wo sich in mehreren benachbarten Richtungen eine Ziffernreihe zeigt, liegt das Zählwerk; dort wird mit dem eingegebenen Stand gelesen. Die kleinen Zeiger eines Wasserzählers zeigen dabei, wo das Zählergesicht liegt; ohne Zeiger wird die Bildmitte durchsucht.
+- *English:* The setup searches the digit row in every direction. A round water meter is often mounted turned by any angle, and its small counter sits among much other print. When the reading has been entered and the counter has no decimals, the setup now tries the picture once in all directions. Where a digit row shows up in several neighbouring directions, the counter lies; there it is read with the entered reading. The small pointer dials of a water meter show where the meter's face is; without dials the middle of the picture is searched.
+
 ## 0.7.6 – 05.12.2026
 
 - **Große Kamerabilder: suchen im Arbeitsmaß, lesen aus dem vollen Bild.** Liefert die Kamera Bilder mit mehr als 800 Pixeln Kantenlänge (Zählerkamera-Firmware ab 1.0.2), arbeiten Suche, Rahmen und alle gespeicherten Koordinaten weiter auf einem Bild mit höchstens 800 Pixeln. Nur die Ziffern werden aus dem vollen Kamerabild geschnitten und damit größer gelesen. Gespeicherte Rahmen bleiben nach einem Firmware-Update gültig, und die Suche wird durch die größeren Bilder nicht langsamer.

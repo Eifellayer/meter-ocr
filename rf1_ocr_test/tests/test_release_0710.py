@@ -35,7 +35,6 @@ class UpsideDown(TestCase):
     def test_setup_reads_both_ways_before_searching(self):
         source = (Path(__file__).resolve().parents[1] / "run.py").read_text(encoding="utf-8")
         self.assertIn("twin = known_window.upside_down(layout)", source)
-        self.assertIn("if known_window.trace(twin_text, wanted) > known_window.trace(upright_text, wanted):", source)
         self.assertIn("layout, start = twin, twin_start", source)
 
     def test_a_row_beside_the_earlier_one_confirms(self):

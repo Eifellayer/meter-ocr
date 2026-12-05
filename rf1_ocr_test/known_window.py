@@ -12,6 +12,8 @@ import math
 import time
 from dataclasses import replace
 
+from PIL import Image, ImageChops, ImageFilter
+
 # Cells are given in thousandths of the turned crop, like the digit frames of the app.
 FULL = 1000
 MIN_CELL = 12
@@ -276,6 +278,117 @@ def search(start, wanted, read, deadline, *, clock=time.monotonic, turns=TURNS):
         if found is not None:
             return (*found, best_seen)
     return None, 0, None, best_seen
+
+
+def stroke_rows(gray, left, right, top, bottom):
+    """Strength of upright strokes per picture row: digits change between dark and light along a row."""
+    region = gray.crop((left, top, right, bottom))
+    edges = ImageChops.difference(region, ImageChops.offset(region, 3, 0)).crop((3, 0, region.width, region.height))
+    return list(edges.resize((1, edges.height), Image.Resampling.BOX).getdata())
+
+
+def dark_columns(gray, left, right, top, bottom):
+    """Darkness per picture column of a band, above the lightest column nearby (uneven light taken out)."""
+    band = gray.crop((left, top, right, bottom)).resize((right - left, 1), Image.Resampling.BOX)
+    values = [255 - value for value in band.getdata()]
+    span = max(3, (right - left) // 6)
+    return [value - min(values[max(0, index - span):index + span + 1]) for index, value in enumerate(values)]
+
+
+def comb(profile, count, low, high):
+    """``(score, pitch, start)`` of ``count`` evenly spaced dark digits in a darkness profile, or None."""
+    size = len(profile)
+    sums = [0]
+    for value in profile:
+        sums.append(sums[-1] + value)
+
+    def mean(first, last):
+        first, last = max(0, int(round(first))), min(size, int(round(last)))
+        return (sums[last] - sums[first]) / (last - first) if last > first else 0
+
+    best = None
+    pitch = low
+    while pitch <= high:
+        for start in range(0, int(size - count * pitch) + 1):
+            cores = [mean(start + (place + .2) * pitch, start + (place + .8) * pitch) for place in range(count)]
+            gaps = [mean(start + (place - .1) * pitch, start + (place + .1) * pitch) for place in range(count + 1)]
+            score = sum(cores) / count - sum(gaps) / (count + 1) - .3 * (max(cores) - min(cores))
+            if best is None or score > best[0]:
+                best = (score, pitch, start)
+        pitch += max(1, low / 30)
+    return best
+
+
+def fit_row(register, row, count):
+    """The digit row near ``row``, laid onto the digits themselves (thousandths of ``register``), or None.
+
+    0.7.12: a row moved and resized by trial misses the digits by a little too often. The digits
+    show where they are: the picture rows with the most upright strokes are the height of the
+    digits, and along them the digits are dark at an even distance.
+    """
+    gray = register.convert("L").filter(ImageFilter.GaussianBlur(max(1, register.width // 250)))
+    width, height = gray.size
+    left, top, right, bottom = (row[0] * width // FULL, row[1] * height // FULL,
+                                row[2] * width // FULL, row[3] * height // FULL)
+    if right - left < count * 4 or bottom - top < 8:
+        return None
+    cell = (right - left) / count
+    first, last = max(0, int(left - cell)), min(width, int(right + cell))
+    rows = stroke_rows(gray, first, last, top, bottom)
+    best = None
+    for share in (.25, .33, .42, .55):
+        tall = max(4, int((bottom - top) * share))
+        if tall > len(rows):
+            continue
+        total = sum(rows[:tall])
+        for start in range(0, len(rows) - tall + 1):
+            if start:
+                total += rows[start + tall - 1] - rows[start - 1]
+            value = total / tall * share ** .35
+            if best is None or value > best[0]:
+                best = (value, start, tall)
+    if best is None:
+        return None
+    band_top, band_bottom = top + best[1], top + best[1] + best[2]
+    found = comb(dark_columns(gray, first, last, band_top, band_bottom), count, cell * .6, cell * 1.25)
+    if found is None or found[0] <= 0:
+        return None
+    _score, pitch, start = found
+    pad = .3 * best[2]
+    return (max(0, round((first + start) * FULL / width)), max(0, round((band_top - pad) * FULL / height)),
+            min(FULL, round((first + start + count * pitch) * FULL / width)),
+            min(FULL, round((band_bottom + pad) * FULL / height)))
+
+
+def grown(rect, wider=1.0, taller=1.0):
+    """``rect`` made wider and taller around its middle."""
+    left, top, right, bottom = rect
+    middle_x, middle_y = (left + right) / 2, (top + bottom) / 2
+    half_width, half_height = (right - left) * wider / 2, (bottom - top) * taller / 2
+    return (max(0, round(middle_x - half_width)), max(0, round(middle_y - half_height)),
+            min(FULL, round(middle_x + half_width)), min(FULL, round(middle_y + half_height)))
+
+
+def vote(texts, wanted):
+    """Several readings of the same row taken together: ``(shown, text)``.
+
+    A blurred digit is read in one attempt and not in the next. A place counts as read when the
+    entered digit was read there at least as often as any other digit. ``shown`` is True when at
+    most one place stays open and one single reading showed three places without a contradiction.
+    """
+    best = None
+    for known in wanted:
+        merged = []
+        for place, digit in enumerate(known):
+            seen = [text[place] for text in texts if place < len(text) and text[place].isdigit()]
+            right = seen.count(digit)
+            merged.append(digit if right and right >= len(seen) - right else "?")
+        text = "".join(merged)
+        clear = any(agreement(single, known)[0] >= 3 and not agreement(single, known)[1] for single in texts)
+        result = (clear and text.count("?") <= 1, -text.count("?"), text)
+        if best is None or result[:2] > best[:2]:
+            best = result
+    return (best[0], best[2]) if best else (False, "")
 
 
 def wanted_readings(known, digits, flow_lph, now):

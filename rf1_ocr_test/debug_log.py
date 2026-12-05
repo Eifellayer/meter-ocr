@@ -3,9 +3,11 @@
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+
+from app_channel import DATA_ROOT
 from threading import Lock
 
-DEBUG_LOG = Path("/data/debug-protokoll.jsonl")
+DEBUG_LOG = Path(f"{DATA_ROOT}/debug-protokoll.jsonl")
 MAX_ENTRIES = 600
 _lock = Lock()
 

@@ -1,6 +1,6 @@
 # Roadmap
 
-Stand: 04.12.2026 · Version **0.6.8** vom 04.12.2026
+Stand: 05.12.2026 · Version **0.7.0** vom 05.12.2026
 
 AI Meter Reader liest mechanische Zähler (zuerst Gaszähler) über ein Kamerabild aus – lokal, ohne Cloud. Leitbild ist „Fire and Forget“: Zähler und Kamera auswählen, alles andere erledigt die App selbst und zeigt Unsicherheit offen an.
 
@@ -16,6 +16,7 @@ Erledigtes steht im [Changelog](rf1_ocr_test/CHANGELOG.md), die Zeit vor 0.1.0 i
 | **Oberfläche im Smartphone-Stil** | Gruppierte Listen mit großen Tippflächen und weichen Übergängen, wie bei aktuellen Smartphone-Oberflächen. Seit 0.5.57 für Einstellungen und Werkzeuge, seit 0.5.61 auch für die Formulare unter Bildquelle, Automatische Prüfung und Benachrichtigungen; Übersicht, Assistent, manueller Test und Dialoge folgen Seite für Seite. |
 | **Licht und Kamera** | Lichttest in der Einrichtung, optional externe LED, Kamera-Diagnose direkt in der App. |
 | **Weniger Last** | Seit 0.5.58 hält die App zu jeder Prüfung fest, was sie an Rechenzeit, Texterkennung und Arbeitsspeicher kostet. Auf dieser Grundlage bekommt jede Prüfung ein festes Budget. |
+| **Mehrere Zähler und Wasserzähler** | Seit 0.7.0 verwaltet eine App mehrere Zähler, und bei Wasserzählern liest sie die roten Zeiger für die Nachkommastellen. Als Nächstes: Erfahrungen mit weiteren Wasserzählern, Zeiger auch bei wenig Licht, gemeinsame Übersicht aller Zähler. |
 | **Stillstand erkennen** | Steht der Zähler, Prüfungen sparen – erkannt per Bildvergleich der Rollen. |
 
 ## Mit der ESPHome-Kamera

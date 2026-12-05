@@ -13,11 +13,13 @@ null when the picture did not allow a comparison).
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+
+from app_channel import DATA_ROOT
 from threading import Lock
 
 import experiments
 
-SHADOW_LOG = Path("/data/schattenmodus-protokoll.jsonl")
+SHADOW_LOG = Path(f"{DATA_ROOT}/schattenmodus-protokoll.jsonl")
 MAX_ENTRIES = 1000
 _lock = Lock()
 

@@ -3259,7 +3259,13 @@ def main():
                             """
                             wanted = known_window.wanted_readings(
                                 attempt.known_reading, whole, active_rules["max_flow_lph"], time.time())
-                            if not wanted or fraction or attempt.automatic or attempt.background or attempt.intensive:
+                            if fraction or attempt.automatic or attempt.background or attempt.intensive:
+                                return None
+                            if not wanted:
+                                # 0.7.4: no reading entered. Digits read at all are the only trace
+                                # there is; none in three pictures turns the picture as well.
+                                shown = str(calibration_preview.get("reading") or "")
+                                attempt.window_evidence.append(sum(character.isdigit() for character in shown))
                                 return None
                             ends = time.monotonic() + KNOWN_WINDOW_SECONDS
 

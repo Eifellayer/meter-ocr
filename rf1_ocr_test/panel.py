@@ -1493,6 +1493,7 @@ name: Zählerstand (OCR)</code></pre>
 <fieldset class="setup-step" data-step="1"><legend>2. Zähler beschreiben</legend>
 <p class="setup-lead">Was für ein Zähler ist es, und wie viele Ziffern zeigt er? Schau kurz auf den Zähler und zähle die Stellen vor und nach dem Komma.</p>
 <label>Zählerart<select name="meter_kind">{meter_kind_options}</select></label>
+<p class="settings-note" id="wizard-water-note" hidden>Wasserzähler: Zähle nur die Ziffernrollen. Hat der Zähler darunter kleine Zeiger, sind es meist 5 Ziffern vor dem Komma und keine danach; die Zeiger liest die App zusätzlich. Die Nachkommastellen sind deshalb auf 0 vorbelegt.</p>
 <label>Anzeigeart<select name="meter_display">{meter_display_options}</select></label>
 <label>Ziffern vor dem Komma<select name="integer_digits">{integer_digit_options}</select></label>
 <label>Nachkommastellen auf dem Zähler<select name="fraction_digits">{fraction_digit_options}</select></label>
@@ -1503,7 +1504,7 @@ name: Zählerstand (OCR)</code></pre>
 <p {wizard_initial_hidden}>Die Selbsteinrichtung bestätigt zuerst die ersten zwei Nachkommastellen. Die dritte sucht die App danach automatisch im Hintergrund und justiert die Rahmen mit der Zeit selbst nach. Du musst dafür nichts tun.</p>
 <label class="check-option"><input type="checkbox" name="precision_mode" value="1" {precision_checked}> Präzisionsmodus: auch die dritte Nachkommastelle vergleichen</label>
 </div>
-<p class="settings-note setup-help">Die Vergleichsgenauigkeit darf kleiner sein als die angezeigte Stellenzahl. Kleine Zeiger werden nicht automatisch gelesen; bei Rollen und Zeigern bitte nur die Ziffernrollen einstellen.</p>
+<p class="settings-note setup-help">Die Vergleichsgenauigkeit darf kleiner sein als die angezeigte Stellenzahl. Bei Rollen und Zeigern bitte nur die Ziffernrollen einstellen; die kleinen Zeiger eines Wasserzählers liest die App zusätzlich.</p>
 </details>
 <div class="setup-controls"><button type="button" class="setup-back">Zurück</button><span class="setup-count"></span><button type="button" class="setup-next">Weiter</button></div>
 </fieldset>
@@ -2661,6 +2662,22 @@ setupForm.querySelector('[name="fraction_digits"]').addEventListener('change', e
   if (Number(precision.value) > maximum) precision.value = String(maximum);
   precision.dispatchEvent(new Event('change'));
 }});
+// 0.7.4: a water meter usually shows whole cubic metres on its rollers.
+(() => {{
+  const kind = setupForm.querySelector('[name="meter_kind"]');
+  const fraction = setupForm.querySelector('[name="fraction_digits"]');
+  const note = document.querySelector('#wizard-water-note');
+  if (!kind || !fraction) return;
+  const show = () => {{ if (note) note.hidden = kind.value !== 'water'; }};
+  kind.addEventListener('change', () => {{
+    show();
+    if (kind.value === 'water' && fraction.value !== '0') {{
+      fraction.value = '0';
+      fraction.dispatchEvent(new Event('change'));
+    }}
+  }});
+  show();
+}})();
 document.querySelectorAll('[data-precision-options]').forEach(options => {{
   const select = options.closest('form').querySelector('[name="decimals"]');
   const fraction = options.closest('form').querySelector('[name="fraction_digits"]');

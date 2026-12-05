@@ -915,6 +915,15 @@ def select_register(frame, overlay, manual_crop, manual_width, rotation=0, whole
     register = turn_crop(crop_register(frame, manual_crop), rotation)
     if not 0 < manual_width <= register.width:
         raise ValueError("vorkomma_breite liegt außerhalb des Ausschnitts")
+    detail = detail_picture(frame)
+    if detail is not None:
+        # 0.7.6: the same place cut from the full camera picture, so small digits are read large.
+        scale = detail.width / frame.width
+        left, top, right, bottom = (round(value * scale) for value in manual_crop)
+        sharp = turn_crop(crop_register(detail, (left, top, min(right, detail.width), min(bottom, detail.height))),
+                          rotation)
+        manual_width = max(1, min(sharp.width, round(manual_width * sharp.width / register.width)))
+        register = sharp
     if digit_boxes:
         boxes = scale_digit_boxes(digit_boxes, register.size)
         return register, manual_width, boxes[:whole_digits], boxes[whole_digits:], "manual"
@@ -1634,6 +1643,52 @@ def mirrored_picture(content):
     return oriented_picture(content, mirrored=True)
 
 
+# 0.7.6: large camera pictures. Frames, the search and every stored coordinate work on a picture
+# of at most WORK_SIDE pixels, as they always did; only the digits are cut from the full picture.
+WORK_SIDE = 800
+DETAIL_MARK = b"amr-detail:"
+DETAIL_KEEP = 4
+_detail_pictures = {}
+_detail_lock = Lock()
+
+
+def working_picture(content):
+    """A camera picture reduced to the working size, remembering the full picture for reading.
+
+    Pictures that already fit, and pictures that cannot be read, come back unchanged.
+    """
+    try:
+        with Image.open(io.BytesIO(content)) as image:
+            if max(image.size) <= WORK_SIDE or image.format != "JPEG" or image.width * image.height > 2 * MAX_IMAGE_PIXELS:
+                return content
+            full = image.convert("RGB")
+        small = full.copy()
+        small.thumbnail((WORK_SIDE, WORK_SIDE), Image.Resampling.LANCZOS)
+        key = hashlib.sha256(content).hexdigest()[:24].encode()
+        with io.BytesIO() as buffer:
+            small.save(buffer, "JPEG", quality=92, comment=DETAIL_MARK + key)
+            reduced = buffer.getvalue()
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return content
+    with _detail_lock:
+        _detail_pictures[key] = (full, small.size)
+        while len(_detail_pictures) > DETAIL_KEEP:
+            _detail_pictures.pop(next(iter(_detail_pictures)))
+    return reduced
+
+
+def detail_picture(frame):
+    """The full camera picture a working picture was reduced from, or None."""
+    mark = frame.info.get("comment") if isinstance(getattr(frame, "info", None), dict) else None
+    if not isinstance(mark, bytes) or not mark.startswith(DETAIL_MARK):
+        return None
+    with _detail_lock:
+        kept = _detail_pictures.get(mark[len(DETAIL_MARK):])
+    if kept is None or kept[1] != frame.size:
+        return None
+    return kept[0]
+
+
 def mirror_capture(result, rules):
     """A captured picture (and its overlay) mirrored and turned the way the setup says.
 
@@ -1642,11 +1697,18 @@ def mirror_capture(result, rules):
     the counter lies upright for the search. Every picture after that is treated the same way.
     """
     mirrored, rotation = rules.get("image_mirrored") is True, rules.get("image_rotation") or 0
-    if result is None or not (mirrored or rotation in QUARTER_TURNS):
+    if result is None:
         return result
     picture, drawn, sample = result
-    return (oriented_picture(picture, mirrored, rotation),
-            oriented_picture(drawn, mirrored, rotation) if drawn else drawn, sample)
+    if mirrored or rotation in QUARTER_TURNS:
+        picture = oriented_picture(picture, mirrored, rotation)
+        drawn = oriented_picture(drawn, mirrored, rotation) if drawn else drawn
+    if not drawn:
+        # A picture with a drawn overlay keeps its size: both must lie on top of each other.
+        picture = working_picture(picture)
+    if picture is result[0] and drawn is result[1]:
+        return result
+    return picture, drawn, sample
 
 
 def wizard_camera_preview(source, token, zone, *, full_size=False, mirrored=False, rotation=0):
@@ -3563,6 +3625,9 @@ def main():
             if (attempt.state == "waiting" and not attempt.verification_pending and attempt.known_window is None
                     and not (attempt.automatic or attempt.background or attempt.intensive) and attempt.region is None
                     and setup_auto_turn["count"] < MAX_AUTO_TURNS
+                    # 0.7.6: only while nothing that looks like a counter was found at all. A counter
+                    # found but read badly is no reason to turn the picture away from it.
+                    and not attempt.shortlist
                     and len(attempt.window_evidence) >= AUTO_TURN_IMAGES
                     and max(attempt.window_evidence[-AUTO_TURN_IMAGES:]) < AUTO_TURN_DIGITS):
                 # 0.7.2: three pictures without a trace of the entered reading - the counter may

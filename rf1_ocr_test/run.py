@@ -1465,7 +1465,15 @@ def read_visible_digits(register, integer_width, whole_boxes, fraction_boxes, li
                      for index, (cell, score) in enumerate(zip(cells, scores))]
         whole = "".join(cells).ljust(whole_digits, "?")
         if scores and whole_range is not None:
-            whole = glyph_match.anchored_whole(whole, scores, *whole_range)
+            anchored = glyph_match.anchored_whole(whole, scores, *whole_range)
+            if not fraction_digits:
+                # 0.7.0: a register without decimals (e.g. the rollers of a water meter) has no
+                # digit that changes often. Its last two digits must really be read; taken from
+                # the known reading they would confirm any place in the picture as the counter.
+                kept = max(0, whole_digits - 2)
+                anchored = anchored[:kept] + "".join(
+                    "?" if seen == "?" else filled for seen, filled in zip(whole[kept:], anchored[kept:]))
+            whole = anchored
         if (prefer_boxes and whole_digits >= 4 and whole.count("?") == 1 and len(whole_boxes) == whole_digits
                 and not glared & set(range(whole_digits))):
             # Recover one weak cell with a tightly cropped row read. Keep
@@ -1989,8 +1997,9 @@ def pointer_reading(history, picture, rules, reading, token, image_time, *, rota
     if result is None:
         return ""
     count = len(result["digits"])
-    # The number of dials found once is kept: with a pointer missing the places would shift.
-    if count < (known.get("dials") or 0):
+    # The dials found once are kept with their places: with a pointer missing in between the
+    # digits would shift. Only the finest dials may be missing (they lie at the edge of the light).
+    if count < (known.get("dials") or 0) and not pointer_dials.leading_dials(result["centres"], known.get("centres")):
         return "Zeiger: nicht alle Zeiger erkannt, Nachkommastellen diesmal ausgelassen."
     fraction_text = f"{result['fraction']:.{count}f}"
     attributes = {"dials": count, "digits": "".join(str(digit) for digit in result["digits"]),
@@ -2000,12 +2009,19 @@ def pointer_reading(history, picture, rules, reading, token, image_time, *, rota
         "attributes": {"friendly_name": "Meter OCR Zeiger Nachkommastellen" + LABEL_SUFFIX,
                        "unit_of_measurement": "m³", "icon": "mdi:gauge", **attributes}}, token)
     previous = known.get("total") if type(known.get("total")) in (int, float) else None
+    if previous is not None:
+        # Compare at the precision of this reading (fewer dials found than last time).
+        previous = int(previous * 10 ** count + 1e-6) / 10 ** count
     total = pointer_dials.combine(whole, result, previous)
     if total is None:
         return f"Zeiger: ,{fraction_text[2:]} (Rollen nicht sicher gelesen)."
     if previous is not None and total < previous - 1e-9:
         return f"Zeiger: {total:.{count}f} m³ liegt unter dem letzten Stand und wurde nicht übernommen."
-    history["pointer_reading"] = {"total": total, "dials": count, "time": image_time}
+    if count >= (known.get("dials") or 0):
+        history["pointer_reading"] = {"total": total, "dials": count, "time": image_time,
+                                      "centres": [list(centre) for centre in result["centres"]]}
+    else:
+        history["pointer_reading"] = {**known, "total": max(total, known.get("total") or total), "time": image_time}
     publish(f"http://supervisor/core/api/states/{PRECISE_ENTITY}", {
         "state": f"{total:.{count}f}",
         "attributes": {"friendly_name": "Meter OCR Zählerstand genau (mit Zeigern)" + LABEL_SUFFIX,

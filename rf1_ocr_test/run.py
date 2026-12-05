@@ -3376,14 +3376,14 @@ def main():
                                 return Layout(box, rotation, width,
                                               known_window.uniform_boxes(rect, whole), "known_window")
 
-                            def reader(layout):
+                            def reader(layout, profile=OCR_PROFILES[0]):
                                 def read_row(rect, turn=0):
                                     if stopped():
                                         return "?" * whole
                                     trial = with_row(layout, rect, turn)
                                     return read_visible_digits(
                                         *register_for(trial)[:4], options["helle_ziffern"], active_rules["polarity"],
-                                        profile=OCR_PROFILES[0], whole_digits=whole, fraction_digits=0,
+                                        profile=profile, whole_digits=whole, fraction_digits=0,
                                         prefer_boxes=True, recognize=cached_digit, cell_row=False,
                                         whole_range=None, parallel=True)
                                 return read_row
@@ -3398,8 +3398,39 @@ def main():
                                     return text
                                 return read_and_note
 
+                            def fitted(layout):
+                                """0.7.12: the row laid onto the digits, read several ways and taken together."""
+                                start = known_window.row_of(layout.digit_boxes)
+                                if start is None:
+                                    return None
+                                rect = known_window.fit_row(register_for(layout)[0], start, whole)
+                                if rect is None:
+                                    return None
+                                wide = known_window.grown(rect, 1.08, 1.3)
+                                texts = []
+                                for place, profile in ((rect, OCR_PROFILES[0]), (wide, OCR_PROFILES[0]),
+                                                       (rect, OCR_PROFILES[1]), (wide, OCR_PROFILES[1])):
+                                    if time.monotonic() >= ends or stopped():
+                                        break
+                                    texts.append(reader(layout, profile)(place))
+                                    shown, text = known_window.vote(texts, wanted)
+                                    if shown:
+                                        break
+                                else:
+                                    shown, text = known_window.vote(texts, wanted) if texts else (False, "")
+                                debug_log.record(kind="setup_known_window", step="fitted", shown=bool(texts) and shown,
+                                                 reading=text if texts else "", box=list(layout.box),
+                                                 rotation=layout.rotation, row=list(rect), reads=texts)
+                                return (with_row(layout, rect), text) if texts and shown else None
+
                             if attempt.known_window is not None and attempt.known_window[1] != captured:
                                 earlier = attempt.known_window[0]
+                                again = fitted(earlier)
+                                if again is not None:
+                                    attempt.window_evidence.append(whole - again[1].count("?"))
+                                    debug_log.record(kind="setup_known_window", step="confirmed", reading=again[1],
+                                                     box=list(again[0].box), rotation=again[0].rotation)
+                                    return again[0]
                                 text = reader(earlier)(known_window.row_of(earlier.digit_boxes))
                                 evidence = known_window.best_agreement(text, wanted)[0]
                                 if known_window.accepts(text, wanted):
@@ -3449,11 +3480,19 @@ def main():
                                     upright_text = logged(reader(layout))(start)
                                     twin_start = known_window.row_of(twin.digit_boxes)
                                     twin_text = logged(reader(twin))(twin_start)
-                                    if known_window.trace(twin_text, wanted) > known_window.trace(upright_text, wanted):
+                                    # 0.7.12: only on clear evidence - a single digit more read the
+                                    # other way up turned a counter found the right way round.
+                                    if (known_window.trace(twin_text, wanted) >= 4
+                                            and known_window.trace(twin_text, wanted) >= known_window.trace(upright_text, wanted) + 3):
                                         debug_log.record(kind="setup_known_window", step="turned_over",
                                                          box=list(layout.box), rotation=twin.rotation,
                                                          upright=upright_text, turned=twin_text)
                                         layout, start = twin, twin_start
+                                found = fitted(layout)
+                                if found is not None:
+                                    attempt.known_window = (found[0], captured)
+                                    evidence = max(evidence, whole - found[1].count("?"))
+                                    break
                                 if start is None:
                                     register = register_for(layout)[0]
                                     window = glyph_register_layout(register, whole, 0)

@@ -80,6 +80,7 @@ import lcd
 import glyph_match
 import kit_camera
 import known_window
+import register_scan
 import meters
 import pointer_dials
 from layout import (MANUAL_ROW_UNCLEAR, PARTLY_UNCLEAR, RAW_ROW_UNCLEAR, digit_row_tilt, fine_rotation as valid_fine_rotation, crop_coordinates, find_digit_row,
@@ -3371,9 +3372,21 @@ def main():
                                                      box=list(earlier.box), rotation=earlier.rotation)
                                     return earlier
                                 attempt.known_window = None
+                            # 0.7.7: first the places a search in every direction found - a counter
+                            # lying at any angle among other print. Searched once per setup.
+                            if attempt.window_scan is None:
+                                scan_started = time.monotonic()
+                                attempt.window_scan = [
+                                    Layout(tuple(box), rotation - 360 if rotation > 180 else rotation,
+                                           rotated_width(box[2] - box[0], box[3] - box[1], rotation),
+                                           known_window.uniform_boxes(row, whole), "known_window")
+                                    for box, rotation, row in register_scan.places(frame, whole, stopped)]
+                                debug_log.record(kind="setup_register_scan",
+                                                 seconds=round(time.monotonic() - scan_started, 1),
+                                                 places=[[list(place.box), place.rotation] for place in attempt.window_scan])
                             ranked = sorted((item for item in attempt.shortlist.items() if len(item[1]) == 3),
                                             key=lambda item: item[1][0], reverse=True)
-                            for layout, _score in ranked[:3]:
+                            for layout in [*attempt.window_scan, *(layout for layout, _score in ranked[:3])]:
                                 if attempt.known_window is not None or time.monotonic() >= ends or stopped():
                                     break
                                 start = known_window.row_of(layout.digit_boxes)

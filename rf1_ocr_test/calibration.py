@@ -1372,6 +1372,8 @@ class Calibration:
     # how many digits of that reading each picture showed at best.
     known_window: tuple | None = None
     window_evidence: list = field(default_factory=list)
+    # 0.7.7: places a search in every direction found (None: not searched yet).
+    window_scan: list | None = None
     known_flow: float = 0.0
     glare_mismatch: bool = False
     auto_reflection: bool = False

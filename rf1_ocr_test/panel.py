@@ -691,6 +691,14 @@ white-space:pre-line;line-height:1.24em;text-align:center;animation:roll 2.2s li
 .setup-stepper li[data-state="current"]::before{{background:var(--accent);color:var(--accent-ink);border-color:transparent}}
 .setup-stepper li[data-state="done"]::before{{content:"✓";color:var(--accent);border-color:var(--accent)}}
 .setup-lead{{grid-column:1/-1;margin:0;font-size:1.02rem;line-height:1.45;color:var(--ink)}}
+.setup-question{{grid-column:1/-1;display:grid;gap:.6rem;padding:.2rem 0 .6rem}}
+.setup-question h3{{margin:0;font-size:1.12rem}}
+.choice-row{{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.6rem}}
+.choice{{display:grid;gap:.25rem;align-content:center;min-height:4.2rem;padding:.8rem .9rem;text-align:center;font-size:1.05rem;border-width:2px}}
+.choice small{{font-weight:400;font-size:.82rem;line-height:1.3;opacity:.85}}
+.choice[aria-pressed="true"]{{border-color:var(--accent,#2dd4bf);box-shadow:0 0 0 2px var(--accent,#2dd4bf) inset}}
+.count-picture{{display:grid;gap:.5rem;justify-items:start}}
+.count-picture img{{max-width:min(100%,26rem);height:auto;border-radius:.6rem}}
 .setup-stepper li{{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.85rem}}
 @media(max-width:760px){{.setup-stepper li{{justify-content:center;font-size:0;gap:0;padding:.35rem}}.setup-stepper li::before{{font-size:.75rem}}}}
 .setup-step{{border-top:0;padding:0}}
@@ -1491,12 +1499,37 @@ name: Zählerstand (OCR)</code></pre>
 <div class="setup-controls"><span class="setup-count"></span><button type="button" class="setup-next">Weiter</button></div>
 </fieldset>
 <fieldset class="setup-step" data-step="1"><legend>2. Zähler beschreiben</legend>
-<p class="setup-lead">Was für ein Zähler ist es, und wie viele Ziffern zeigt er? Schau kurz auf den Zähler und zähle die Stellen vor und nach dem Komma.</p>
-<label>Zählerart<select name="meter_kind">{meter_kind_options}</select></label>
-<p class="settings-note" id="wizard-water-note" hidden>Wasserzähler: Zähle nur die Ziffernrollen. Hat der Zähler darunter kleine Zeiger, sind es meist 5 Ziffern vor dem Komma und keine danach; die Zeiger liest die App zusätzlich. Die Nachkommastellen sind deshalb auf 0 vorbelegt.</p>
-<label>Anzeigeart<select name="meter_display">{meter_display_options}</select></label>
+<p class="setup-lead">Drei kurze Fragen zu deinem Zähler. Tippe jeweils das Passende an.</p>
+<div class="setup-question">
+<h3>1. Was für ein Zähler ist es?</h3>
+<div class="choice-row" data-choice="meter_kind">
+<button type="button" class="choice" data-value="gas"><strong>Gas</strong></button>
+<button type="button" class="choice" data-value="water"><strong>Wasser</strong></button>
+<button type="button" class="choice" data-value="electricity"><strong>Strom</strong></button>
+</div>
+<select name="meter_kind" hidden>{meter_kind_options}</select>
+</div>
+<div class="setup-question">
+<h3>2. Wie zeigt er den Stand an?</h3>
+<div class="choice-row" data-choice="meter_display">
+<button type="button" class="choice" data-value="rollers"><strong>Ziffernrollen</strong><small>Zahlen auf drehenden Rollen</small></button>
+<button type="button" class="choice" data-value="mixed"><strong>Rollen und kleine Zeiger</strong><small>Rollen, darunter runde Zeiger-Uhren (oft bei Wasser)</small></button>
+<button type="button" class="choice" data-value="digital"><strong>Digitalanzeige</strong><small>Ziffern auf einem Display</small></button>
+</div>
+<select name="meter_display" hidden>{meter_display_options}</select>
+</div>
+<div class="setup-question">
+<h3>3. Wie viele Ziffern zeigt er?</h3>
+<p class="settings-note">Zähle im Kamerabild die Ziffern vor und nach dem Komma. Kleine Zeiger zählen nicht mit.</p>
+<div class="count-picture">
+<img id="wizard-count-image" alt="Kamerabild des Zählers" hidden>
+<p id="wizard-count-status" class="settings-note" role="status" aria-live="polite">Das Kamerabild erscheint hier, sobald die Bildquelle gewählt ist.</p>
+<button type="button" id="wizard-count-load">Kamerabild laden</button>
+</div>
+<p class="settings-note" id="wizard-water-note" hidden>Bei Rollen mit kleinen Zeigern zählen nur die Ziffernrollen: meist 5 Ziffern vor dem Komma und keine danach. Die Zeiger liest die App zusätzlich. Die Nachkommastellen sind deshalb auf 0 vorbelegt.</p>
 <label>Ziffern vor dem Komma<select name="integer_digits">{integer_digit_options}</select></label>
 <label>Nachkommastellen auf dem Zähler<select name="fraction_digits">{fraction_digit_options}</select></label>
+</div>
 <details class="setup-help setup-advanced"><summary>Erweitert: Vergleichsgenauigkeit</summary>
 <label>Verglichen wird bis<select name="decimals">{wizard_decimal_options}</select></label>
 <div class="settings-note setup-help" data-precision-options {precision_hidden}>
@@ -2662,21 +2695,87 @@ setupForm.querySelector('[name="fraction_digits"]').addEventListener('change', e
   if (Number(precision.value) > maximum) precision.value = String(maximum);
   precision.dispatchEvent(new Event('change'));
 }});
-// 0.7.4: a water meter usually shows whole cubic metres on its rollers.
+// 0.7.9: the meter is described with three questions and large buttons; the camera picture is
+// shown beside the digit count. 0.7.4: a water meter, and every counter with pointer dials,
+// usually shows whole cubic metres on its rollers.
 (() => {{
   const kind = setupForm.querySelector('[name="meter_kind"]');
+  const display = setupForm.querySelector('[name="meter_display"]');
   const fraction = setupForm.querySelector('[name="fraction_digits"]');
   const note = document.querySelector('#wizard-water-note');
-  if (!kind || !fraction) return;
-  const show = () => {{ if (note) note.hidden = kind.value !== 'water'; }};
-  kind.addEventListener('change', () => {{
-    show();
-    if (kind.value === 'water' && fraction.value !== '0') {{
+  if (!kind || !display || !fraction) return;
+  const rows = [...setupForm.querySelectorAll('.choice-row')];
+  const mark = () => rows.forEach(row => {{
+    const field = setupForm.elements[row.dataset.choice];
+    row.querySelectorAll('.choice').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.value === field.value)));
+  }});
+  const withoutDecimals = () => {{
+    if (note) note.hidden = display.value !== 'mixed' && kind.value !== 'water';
+    if ((display.value === 'mixed' || kind.value === 'water') && display.value !== 'digital' && fraction.value !== '0') {{
       fraction.value = '0';
       fraction.dispatchEvent(new Event('change'));
     }}
+  }};
+  rows.forEach(row => row.addEventListener('click', event => {{
+    const button = event.target.closest('.choice');
+    if (!button) return;
+    const field = setupForm.elements[row.dataset.choice];
+    if (field.value !== button.dataset.value) {{
+      field.value = button.dataset.value;
+      field.dispatchEvent(new Event('change', {{bubbles: true}}));
+    }}
+    mark();
+  }}));
+  kind.addEventListener('change', () => {{
+    withoutDecimals();
+    mark();
   }});
-  show();
+  display.addEventListener('change', () => {{ withoutDecimals(); mark(); }});
+  if (note) note.hidden = display.value !== 'mixed' && kind.value !== 'water';
+  mark();
+
+  const picture = document.querySelector('#wizard-count-image');
+  const status = document.querySelector('#wizard-count-status');
+  const load = document.querySelector('#wizard-count-load');
+  if (!picture || !status || !load) return;
+  let pictureUrl = null;
+  let running = 0;
+  const loadPicture = async () => {{
+    const turn = ++running;
+    const body = new URLSearchParams();
+    for (const name of [...wizardSourceFields, 'csrf', 'lang', 'mode']) {{
+      const field = setupForm.elements[name];
+      if (field && (field.type !== 'checkbox' || field.checked)) body.set(name, field.value);
+    }}
+    load.disabled = true;
+    status.hidden = false;
+    status.textContent = 'Kamerabild wird geladen …';
+    try {{
+      const response = await fetch('einrichtungsbild', {{method: 'POST', body, cache: 'no-store'}});
+      if (!response.ok) throw new Error();
+      const image = await response.blob();
+      if (turn !== running) return;
+      if (pictureUrl) URL.revokeObjectURL(pictureUrl);
+      pictureUrl = URL.createObjectURL(image);
+      picture.src = pictureUrl;
+      picture.hidden = false;
+      status.hidden = true;
+      load.textContent = 'Kamerabild neu laden';
+    }} catch (_) {{
+      if (turn === running)
+        status.textContent = 'Kein Kamerabild verfügbar. Prüfe die Bildquelle oder lies direkt am Zähler ab.';
+    }} finally {{
+      if (turn === running) load.disabled = false;
+    }}
+  }};
+  load.addEventListener('click', loadPicture);
+  // Shown by itself when the step with the questions opens.
+  const step = picture.closest('.setup-step');
+  const opened = () => {{ if (step && !step.hidden && step.offsetParent !== null && picture.hidden && !load.disabled) loadPicture(); }};
+  setupForm.addEventListener('click', event => {{
+    if (event.target.closest('.setup-next, .setup-back')) setTimeout(opened, 150);
+  }});
 }})();
 document.querySelectorAll('[data-precision-options]').forEach(options => {{
   const select = options.closest('form').querySelector('[name="decimals"]');

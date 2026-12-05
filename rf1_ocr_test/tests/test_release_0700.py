@@ -336,3 +336,46 @@ class FurtherMeterProcesses(TestCase):
             meters.add("Neu", registry)
             children.sync()
             self.assertEqual(children.processes, {}, "nothing starts while the app is ending")
+
+
+class PointerPlaces(TestCase):
+    KNOWN = [[525, 154], [607, 253], [603, 375], [486, 467]]
+
+    def test_only_the_finest_dials_may_be_missing(self):
+        self.assertTrue(pointer_dials.leading_dials([(527, 150), (604, 256), (600, 380)], self.KNOWN))
+        self.assertFalse(pointer_dials.leading_dials([(604, 256), (600, 380), (486, 467)], self.KNOWN),
+                         "without the coarsest dial every digit would shift")
+        self.assertFalse(pointer_dials.leading_dials([(527, 150)], None))
+
+    def test_reading_with_a_dial_missing_keeps_the_known_places(self):
+        import run
+        sent = []
+        publish = lambda url, payload, token: sent.append((url.rsplit("/", 1)[1], payload["state"]))
+        rules = {"meter_kind": "water", "rotation": 0}
+        history = {}
+        full = io.BytesIO()
+        dial_picture(0.4263).save(full, "JPEG", quality=90)
+        partial = io.BytesIO()
+        dial_picture(0.427, dials=3).save(partial, "JPEG", quality=90)
+        with patch.object(run.debug_log, "record"):
+            self.assertEqual(run.pointer_reading(history, full.getvalue(), rules, "00012", "T", "t1", publish=publish),
+                             "Mit Zeigern: 12.4263 m³.")
+            self.assertEqual(run.pointer_reading(history, partial.getvalue(), rules, "00012", "T", "t2", publish=publish),
+                             "Mit Zeigern: 12.427 m³.")
+        self.assertEqual(history["pointer_reading"]["dials"], 4, "the meter still has four dials")
+        self.assertEqual(len(history["pointer_reading"]["centres"]), 4)
+        self.assertEqual(sent[-1], (run.PRECISE_ENTITY, "12.427"))
+
+
+class RegisterWithoutDecimals(TestCase):
+    def test_last_two_digits_are_never_taken_from_the_known_reading(self):
+        import run
+        from PIL import Image as Picture
+        blank = Picture.new("RGB", (250, 50), (150, 150, 140))
+        boxes = [(index * 50, 0, index * 50 + 50, 50) for index in range(5)]
+        unreadable = lambda *args, **kwargs: None
+        without = run.read_visible_digits(blank, 250, boxes, [], False, "auto", profile=None, whole_digits=5,
+                                          fraction_digits=0, prefer_boxes=True, recognize=unreadable,
+                                          whole_range=(501, 501))
+        self.assertEqual(str(without).replace(",", ".").split(".")[0][-2:], "??",
+                         "an empty place in the picture must not read as the known value")

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 
-from PIL import Image
+from PIL import Image, ImageFilter
 
 WORK_WIDTH = 640
 MIN_DIALS, MAX_DIALS = 2, 5
@@ -38,8 +38,9 @@ def light_colour(image):
 def red_mask(image):
     """Pixels that are clearly red against the light of the picture, as rows of 0/1."""
     width, height = image.size
-    rgb = image.convert("RGB")
-    light_r, light_g, light_b = light_colour(rgb)
+    light_r, light_g, light_b = light_colour(image)
+    # A light blur keeps single noisy pixels of dark areas out of the mask.
+    rgb = image.convert("RGB").filter(ImageFilter.BoxBlur(1))
     data = rgb.tobytes()
     rows = []
     for y in range(height):
@@ -47,10 +48,11 @@ def red_mask(image):
         row = bytearray(width)
         for x in range(width):
             r, g, b = data[base + x * 3], data[base + x * 3 + 1], data[base + x * 3 + 2]
-            if r < 14:
+            # Also in the shadow at the edge of the light: judged by the share of red, not by brightness.
+            if r < 9 or r - g < 4:
                 continue
             red, green, blue = r / light_r, g / light_g, b / light_b
-            if red >= green * 1.45 and red >= blue * 1.2 and red - green >= .06:
+            if red >= green * 1.45 and red >= blue * 1.2:
                 row[x] = 1
         rows.append(row)
     return rows
@@ -149,7 +151,7 @@ def find_pointers(image):
         shape = pointer(points)
         # A pointer is a drop on the lit dial face, not a red reflection at the dark rim.
         if (1.15 <= shape["elongation"] <= 4.5 and shape["asymmetry"] >= 1.08
-                and surroundings(small, rows, points) >= .3):
+                and surroundings(small, rows, points) >= .08):
             shapes.append(shape)
     if not shapes:
         return []
@@ -270,6 +272,14 @@ def read_pointers(shapes, upright=0.0, mirrored=False):
         "centres": [tuple(round(part) for part in shape["centre"]) for shape in sequence],
         "clockwise": directions == [1] * len(sequence),
     }
+
+
+def leading_dials(centres, known):
+    """True when ``centres`` are the first (coarsest) of the ``known`` dial places, in order."""
+    if not known or not centres or len(centres) > len(known) or len(known) < 2:
+        return False
+    spacing = min(math.dist(a, b) for index, a in enumerate(known) for b in known[index + 1:])
+    return all(math.dist(found, place) <= spacing * .4 for found, place in zip(centres, known))
 
 
 def read(image, upright=0.0, mirrored=False):

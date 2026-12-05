@@ -40,7 +40,9 @@ class KnownWindow(TestCase):
         self.assertEqual(known_window.agreement("40501", "00501"), (4, 1))
         self.assertTrue(known_window.accepts("?0501", self.WANTED))
         self.assertTrue(known_window.accepts("00502", self.WANTED), "the next number is the meter running on")
-        self.assertFalse(known_window.accepts("0050?", self.WANTED), "the last two digits must be read")
+        self.assertTrue(known_window.accepts("0050?", self.WANTED), "0.7.8: a last roller between two digits")
+        self.assertFalse(known_window.accepts("?050?", self.WANTED), "only one digit may stay unread")
+        self.assertFalse(known_window.accepts("005?1", self.WANTED), "a digit in the middle must be read")
         self.assertFalse(known_window.accepts("40501", self.WANTED), "no digit may contradict")
         self.assertFalse(known_window.accepts("??501", self.WANTED))
         self.assertFalse(known_window.accepts("?????", self.WANTED))
@@ -82,7 +84,20 @@ class KnownWindow(TestCase):
         rect, turn, text, _ = known_window.search((100, 330, 900, 620), self.WANTED, read, deadline=1, clock=lambda: 0)
         self.assertEqual((turn, text), (-4, "?0501"))
         self.assertLessEqual(rect[3] - rect[1], 240)
-        self.assertLessEqual(len(calls), 6)
+        self.assertLessEqual(len(calls), 12)
+
+    def test_unread_ends_make_the_row_wider_first(self):
+        """0.7.8: both end digits unread - the row is too narrow."""
+        calls = []
+
+        def read(rect, turn=0):
+            calls.append(rect)
+            return "00501" if rect[2] - rect[0] >= 800 else "?050?"
+
+        rect, _turn, text, _ = known_window.search((150, 360, 850, 640), self.WANTED, read, deadline=1, clock=lambda: 0)
+        self.assertEqual(text, "00501")
+        self.assertGreaterEqual(rect[2] - rect[0], 800)
+        self.assertLessEqual(len(calls), 3)
 
     def test_search_stops_at_the_deadline(self):
         ticks = iter(range(100))

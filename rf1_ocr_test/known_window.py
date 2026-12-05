@@ -53,11 +53,18 @@ def best_agreement(text, wanted):
 
 
 def accepts(text, wanted):
-    """The picture shows the entered reading: at most the first digit unread, none contradicting."""
+    """The picture shows the entered reading: at most one digit unread, none contradicting.
+
+    The unread digit may be the first one, or (0.7.8) the last one when every digit before it
+    was read: the last roller of a counter with pointer dials turns all the time and often
+    stands between two digits.
+    """
+    whole = str(text or "").split(".")[0]
     for known in wanted:
         matches, wrong = agreement(text, known)
-        tail = str(text or "").split(".")[0][-2:]
-        if not wrong and matches >= len(known) - 1 and tail == known[-2:]:
+        if wrong or matches < len(known) - 1:
+            continue
+        if whole[-2:] == known[-2:] or (whole[-1:] == "?" and whole[:-1] == known[:-1]):
             return True
     return False
 
@@ -135,28 +142,34 @@ def search(start, wanted, read, deadline, *, clock=time.monotonic, turns=TURNS):
     steps = ({"widen": .9}, {"widen": 1.1}, {"shift": -.25}, {"shift": .25}, {"lift": -.15}, {"lift": .15},
              {"heighten": 1.25}, {"heighten": .8})
 
-    def tighten(rect):
-        """A row that is nearly right: lower, higher and flatter rows, each a little turned.
+    def tighten(rect, text):
+        """A row that is nearly right: wider, flatter, lower and higher rows, each a little turned.
 
         0.7.5: on small digits a thin 1 at the end of the row only reads from a row that fits
-        its height closely and lies straight. No single step shows the way there, so the few
-        likely rows are simply tried.
+        its height closely and lies straight. 0.7.8: digits unread at an end of the row mean a
+        row that is too narrow, so wider rows come first then. No single step shows the way
+        there, so the few likely rows are simply tried.
         """
         nonlocal best_seen
-        for heighten in (.8, 1.0, .65):
-            for lift in (0.0, .12, -.12):
-                for turn in turns:
-                    if heighten == 1.0 and not lift and not turn:
-                        continue
-                    trial = moved(rect, lift=lift, heighten=heighten)
-                    result = score(trial, turn)
-                    if result is None:
-                        continue
-                    best_seen = max(best_seen, result[1])
-                    if accepts(result[2], wanted):
-                        return done(trial, turn, result[2])
-                if clock() >= deadline:
-                    return None
+        widths = (1.15, 1.3, 1.0) if text[:1] == "?" or text[-1:] == "?" else (1.0, 1.15)
+        trials = [(widen, heighten, 0.0, 0) for widen in widths for heighten in (.8, 1.0)]
+        trials += [(widen, heighten, lift, turn) for heighten in (.8, 1.0, .65) for lift in (0.0, .12, -.12)
+                   for turn in turns for widen in widths[:2]]
+        tried = {(1.0, 1.0, 0.0, 0)}
+        for trial in trials:
+            if trial in tried:
+                continue
+            tried.add(trial)
+            if clock() >= deadline:
+                return None
+            widen, heighten, lift, turn = trial
+            place = moved(rect, lift=lift, heighten=heighten, widen=widen)
+            result = score(place, turn)
+            if result is None:
+                continue
+            best_seen = max(best_seen, result[1])
+            if accepts(result[2], wanted):
+                return done(place, turn, result[2])
         return None
 
     def refine(value, rect):
@@ -190,7 +203,7 @@ def search(start, wanted, read, deadline, *, clock=time.monotonic, turns=TURNS):
             return (*done(rect, 0, result[2]), best_seen)
         if result[1] >= max(2, count - 3) and result[0] == result[1] * 2:
             # Nearly there (no digit contradicts): adjust this row before trying others.
-            found = tighten(rect) or refine(result[0], rect)
+            found = tighten(rect, result[2]) or refine(result[0], rect)
             if found is not None:
                 return (*found, best_seen)
         seeds.append((result[0], rect))

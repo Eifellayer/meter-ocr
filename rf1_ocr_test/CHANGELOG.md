@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.13 – 05.12.2026
+
+- **Selbsteinrichtung nutzt den Rollen-Leser und den Zeilen-Leser.** Die beiden Leser, die bisher nur im Schattenmodus mitliefen, lesen in der Einrichtung jetzt die an den Ziffern ausgerichtete Reihe mit. Ihre Lesungen zählen zusammen mit der Texterkennung: Unscharfe Ziffern, die die Texterkennung offen lässt, können so trotzdem zum eingegebenen Zählerstand passen. Sind die Leser nicht eingebaut, läuft die Einrichtung wie bisher. An der laufenden Ablesung ändert sich nichts; dort bleiben beide Leser im Schattenmodus.
+- *English:* The setup uses the roller reader and the line reader. The two readers that so far only ran in shadow mode now also read the row fitted to the digits during the setup. Their readings count together with the text recognition: blurred digits the text recognition leaves open can still fit the entered reading this way. Without the readers built in, the setup runs as before. Nothing changes for the regular readings; there both readers stay in shadow mode.
+
 ## 0.7.12 – 05.12.2026
 
 - **Selbsteinrichtung legt die Ziffernfelder auf die Ziffern selbst.** Bisher wurde eine Reihe gleich breiter Felder probeweise verschoben und in der Größe geändert; dabei lagen die Felder oft knapp daneben. Jetzt zeigen die Ziffern, wo sie stehen: Die Bildzeilen mit den meisten senkrechten Strichen ergeben die Höhe der Ziffern, und entlang dieser Zeilen stehen die Ziffern dunkel in gleichem Abstand.

@@ -2,6 +2,12 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.10 – 05.12.2026
+
+- **Selbsteinrichtung liest eine auf dem Kopf gefundene Ziffernreihe auch andersherum.** Die Suche fand das Zählwerk manchmal um eine halbe Drehung verkehrt. Weil eine 0 auch kopfüber wie eine 0 aussieht, zeigte so eine Reihe scheinbar einen Teil des eingegebenen Stands, und die Einrichtung suchte dort vergeblich weiter. Jetzt liest sie jeden Kandidaten einmal in beiden Richtungen und sucht mit der Richtung weiter, die mehr vom eingegebenen Stand zeigt.
+- **Bestätigung am selben Platz statt in derselben Reihe.** Zeigte eine Reihe den eingegebenen Stand, musste das nächste Bild ihn in genau dieser Reihe wieder zeigen. Eine Randziffer wird aber mal gelesen und mal nicht; dann begann die Suche von vorn und lief ins Zeitlimit. Jetzt bestätigt auch eine leicht verschobene Reihe am selben Platz.
+- *English:* The setup also reads a digit row found upside down the other way up. The search sometimes found the counter turned by half a turn. Because a 0 looks like a 0 upside down as well, such a row seemed to show part of the entered reading, and the setup kept searching there in vain. It now reads every candidate once in both directions and goes on with the direction that shows more of the entered reading. Confirmation at the same place instead of in the same row: when a row showed the entered reading, the next picture had to show it in exactly that row again; a digit at the edge is read in one picture and not in the next, so the search started over and ran into the time limit. A slightly moved row at the same place now confirms as well.
+
 ## 0.7.9 – 05.12.2026
 
 - **Einrichtung fragt den Zähler in drei einfachen Schritten ab.** Der Schritt „Zähler beschreiben“ besteht jetzt aus drei Fragen mit großen Knöpfen: Was für ein Zähler ist es (Gas, Wasser, Strom)? Wie zeigt er den Stand an (Ziffernrollen, Rollen und kleine Zeiger, Digitalanzeige)? Wie viele Ziffern zeigt er? Neben der dritten Frage erscheint das Kamerabild von selbst, damit sich die Ziffern dort abzählen lassen; ein Knopf lädt es neu. Bei Rollen mit kleinen Zeigern und bei Wasserzählern sind die Nachkommastellen auf 0 vorbelegt.

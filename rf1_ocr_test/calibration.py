@@ -1374,6 +1374,8 @@ class Calibration:
     window_evidence: list = field(default_factory=list)
     # 0.7.7: places a search in every direction found (None: not searched yet).
     window_scan: list | None = None
+    # 0.7.8: digits a digital display showed in the previous picture of this setup.
+    digital_seen: str = ""
     known_flow: float = 0.0
     glare_mismatch: bool = False
     auto_reflection: bool = False

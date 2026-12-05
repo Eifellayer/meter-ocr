@@ -136,6 +136,8 @@ OCR_ENTITY = f"sensor.{NAMESPACE}_ocr_zaehlerstand"
 PULSE_ENTITY = f"sensor.{NAMESPACE}_zaehlerstand_live"
 CONSUMPTION_ENTITY = f"sensor.{NAMESPACE}_verbrauch_gesamt"
 ENERGY_ENTITY = f"sensor.{NAMESPACE}_verbrauch_gesamt_kwh"
+# 0.7.8: pictures of a setup in which a digital display is looked for although rollers were chosen.
+DIGITAL_PROBE_IMAGES = 2
 # 0.7.2: setup of a register without decimals - search with the entered reading as a guide.
 KNOWN_WINDOW_SECONDS = 150
 AUTO_TURN_IMAGES = 3
@@ -870,6 +872,8 @@ _digital_rows = {}
 def digital_register(frame, whole_digits, fraction_digits, light_digits=False):
     """Straightened digit row of a digital display as a register, or None when none is found."""
     expected = whole_digits + fraction_digits
+    # 0.7.8: from the full camera picture when the working picture was reduced from one.
+    frame = detail_picture(frame) or frame
     key = (frame.size, expected)
     row = _digital_rows.get(key)
     if row is not None:
@@ -3014,6 +3018,7 @@ def main():
                     print("Einrichtung: Ausrichtung auf Wunsch um 180° gedreht")
                     debug_log.record(kind="setup_flip", wrong_turns=list(job.wrong_turns))
             attempt = deepcopy(job)
+            digital_found = {"now": False}
         if attempt.intensive:
             active_rules = {**active_rules, "decimals": 3}
         deadline = time.monotonic() + 30
@@ -3314,6 +3319,37 @@ def main():
                                 picture, options["helle_ziffern"] if polarity == "auto" else polarity == "light",
                                 digits, profile=profile, force_polarity=polarity != "auto", deadline=fine_deadline))
 
+                        def digital_probe():
+                            """0.7.8: is this a digital display although rollers were chosen?
+
+                            Looked at in the first pictures of a setup started by the user. It only
+                            counts when every digit is read and the digits are the entered reading
+                            or, without one, the same in two pictures.
+                            """
+                            if (attempt.automatic or attempt.background or attempt.intensive or attempt.region
+                                    or len(attempt.seen) > DIGITAL_PROBE_IMAGES
+                                    or active_rules.get("meter_display") == "digital"):
+                                return False
+                            light = bool(options["helle_ziffern"])
+                            sharp = detail_picture(frame) or frame
+                            try:
+                                row = lcd.find_row(sharp, whole + fraction, light)
+                                if row is None or len(row.boxes) != whole + fraction:
+                                    return False
+                                strip, boxes = lcd.row_strip(sharp, row)
+                                digits = lcd.read_strip(strip, boxes, whole, light).replace(".", "")
+                            except (OSError, ValueError, ZeroDivisionError, IndexError):
+                                return False
+                            wanted = known_window.wanted_readings(
+                                attempt.known_reading, whole, active_rules["max_flow_lph"], time.time())
+                            earlier, attempt.digital_seen = attempt.digital_seen, digits
+                            if "?" in digits or len(digits) != whole + fraction:
+                                return False
+                            fits = digits[:whole] in wanted if wanted else earlier == digits
+                            debug_log.record(kind="setup_digital_probe", reading=digits, fits=fits,
+                                             entered=bool(wanted))
+                            return fits
+
                         def known_window_step():
                             """0.7.2: find the digit row with the entered reading as a guide.
 
@@ -3499,6 +3535,8 @@ def main():
                             report_calibration("verify", rotation=attempt.candidate.rotation)
                             selected = attempt.verify(frame, sample, captured, active_rules, read, stopped,
                                                       on_image=on_image, on_decision=report_decision)
+                        elif digital_probe():
+                            digital_found["now"] = True
                         else:
                             report_calibration("search")
                             attempt.presort_shadow = shadow_log.enabled(active_rules, "presort") and not attempt.automatic
@@ -3566,6 +3604,20 @@ def main():
                 attempt.searching_since = None
                 attempt.last_image_at = now
             if calibration is not job or job.state != "testing":
+                return True
+            if digital_found["now"]:
+                # 0.7.8: the display is digital. The roller search ends; a digital display needs
+                # no frame, its digit row is found with every check.
+                save_auto_rules({**get_auto_rules(), "meter_display": "digital"}, request_check=False)
+                attempt.state = "cancelled"
+                setup_entries.append(setup_end_log(attempt, now))
+                calibration = attempt
+                _digital_rows.clear()
+                request_automatic_check(on_demand=True)
+                debug_log.record(kind="setup_digital", trigger="auto")
+                print("Selbsteinrichtung: Digitalanzeige erkannt, Anzeigeart umgestellt")
+                write_setup_log(setup_entries)
+                wake_worker.set()
                 return True
             if (attempt.shortlist != job.shortlist and attempt.shortlist
                     and calibration_configuration_now() == calibration_configuration):

@@ -3408,19 +3408,32 @@ def main():
                                     return None
                                 wide = known_window.grown(rect, 1.08, 1.3)
                                 texts = []
+                                # 0.7.13: the two readers taken over from VisionState read the fitted
+                                # row first, when they are built in. They were trained on such
+                                # rollers and read blurred digits the text recognition leaves open.
+                                try:
+                                    fitted_register = register_for(with_row(layout, rect))
+                                    cells = [*fitted_register[2], *fitted_register[3]]
+                                    for read_rollers in (wheel_shadow.read, paddle_shadow.read):
+                                        result = read_rollers(fitted_register[0], cells)
+                                        reading = result.get("reading") if isinstance(result, dict) else None
+                                        if (isinstance(reading, str) and len(reading) == whole
+                                                and all(sign.isdigit() or sign == "?" for sign in reading)):
+                                            texts.append(reading)
+                                except (OSError, ValueError, TypeError, RuntimeError, IndexError) as error:
+                                    print(f"Rollen-Leser in der Einrichtung nicht nutzbar: {type(error).__name__}")
+                                roller_reads = len(texts)
+                                shown, text = known_window.vote(texts, wanted) if texts else (False, "")
                                 for place, profile in ((rect, OCR_PROFILES[0]), (wide, OCR_PROFILES[0]),
                                                        (rect, OCR_PROFILES[1]), (wide, OCR_PROFILES[1])):
-                                    if time.monotonic() >= ends or stopped():
+                                    if shown or time.monotonic() >= ends or stopped():
                                         break
                                     texts.append(reader(layout, profile)(place))
                                     shown, text = known_window.vote(texts, wanted)
-                                    if shown:
-                                        break
-                                else:
-                                    shown, text = known_window.vote(texts, wanted) if texts else (False, "")
                                 debug_log.record(kind="setup_known_window", step="fitted", shown=bool(texts) and shown,
                                                  reading=text if texts else "", box=list(layout.box),
-                                                 rotation=layout.rotation, row=list(rect), reads=texts)
+                                                 rotation=layout.rotation, row=list(rect), reads=texts,
+                                                 roller_reads=roller_reads)
                                 return (with_row(layout, rect), text) if texts and shown else None
 
                             if attempt.known_window is not None and attempt.known_window[1] != captured:

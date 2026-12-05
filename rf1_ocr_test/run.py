@@ -3407,6 +3407,20 @@ def main():
                                     debug_log.record(kind="setup_known_window", step="confirmed", reading=text,
                                                      box=list(earlier.box), rotation=earlier.rotation)
                                     return earlier
+                                # 0.7.10: the same place counts, not the very same row. A digit at
+                                # the edge is read in one picture and not in the next; a row
+                                # beside the earlier one that shows the reading confirms it too.
+                                rect, turn, text, best = known_window.search(
+                                    known_window.row_of(earlier.digit_boxes), wanted, logged(reader(earlier)),
+                                    min(ends, time.monotonic() + KNOWN_WINDOW_SECONDS / 2))
+                                evidence = max(evidence, best)
+                                if rect is not None:
+                                    confirmed = with_row(earlier, rect, turn)
+                                    attempt.window_evidence.append(evidence)
+                                    debug_log.record(kind="setup_known_window", step="confirmed", reading=text,
+                                                     box=list(confirmed.box), rotation=confirmed.rotation,
+                                                     row=list(rect), reads=window_reads[:12])
+                                    return confirmed
                                 attempt.known_window = None
                             # 0.7.7: first the places a search in every direction found - a counter
                             # lying at any angle among other print. Searched once per setup.
@@ -3426,6 +3440,19 @@ def main():
                                 if attempt.known_window is not None or time.monotonic() >= ends or stopped():
                                     break
                                 start = known_window.row_of(layout.digit_boxes)
+                                if start is not None:
+                                    # 0.7.10: a row found upside down shows a few digits as well (a 0
+                                    # stays a 0). Both ways are read once; the search goes on with
+                                    # the way that shows more of the entered reading.
+                                    twin = known_window.upside_down(layout)
+                                    upright_text = logged(reader(layout))(start)
+                                    twin_start = known_window.row_of(twin.digit_boxes)
+                                    twin_text = logged(reader(twin))(twin_start)
+                                    if known_window.trace(twin_text, wanted) > known_window.trace(upright_text, wanted):
+                                        debug_log.record(kind="setup_known_window", step="turned_over",
+                                                         box=list(layout.box), rotation=twin.rotation,
+                                                         upright=upright_text, turned=twin_text)
+                                        layout, start = twin, twin_start
                                 if start is None:
                                     register = register_for(layout)[0]
                                     window = glyph_register_layout(register, whole, 0)

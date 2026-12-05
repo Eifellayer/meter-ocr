@@ -9,6 +9,7 @@ entered reading. Every digit must really be read; nothing is filled in from the 
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 
 # Cells are given in thousandths of the turned crop, like the digit frames of the app.
 FULL = 1000
@@ -67,6 +68,20 @@ def accepts(text, wanted):
         if whole[-2:] == known[-2:] or (whole[-1:] == "?" and whole[:-1] == known[:-1]):
             return True
     return False
+
+
+def trace(text, wanted):
+    """How much of the entered reading a text shows: matching digits count, contradicting ones against."""
+    matches, wrong = best_agreement(text, wanted)
+    return matches * 2 - wrong * 3
+
+
+def upside_down(layout):
+    """The same place read the other way up: turned by half a turn, its digit cells mirrored."""
+    rotation = layout.rotation + 180 if layout.rotation <= 0 else layout.rotation - 180
+    cells = tuple((FULL - right, FULL - bottom, FULL - left, FULL - top)
+                  for left, top, right, bottom in reversed(layout.digit_boxes))
+    return replace(layout, rotation=rotation, digit_boxes=cells)
 
 
 def offset(text, wanted):

@@ -3444,6 +3444,11 @@ def main():
                                                  best=best, reads=window_reads[reads_before:][:12])
                                 if rect is not None:
                                     attempt.known_window = (with_row(layout, rect, turn), captured)
+                                elif best < 2 and layout in attempt.window_scan:
+                                    # 0.7.9: a place of the search in every direction that shows no
+                                    # trace of the entered reading is not a counter (other print, or
+                                    # the row upside down). It is not tried again in this setup.
+                                    attempt.window_scan = [place for place in attempt.window_scan if place != layout]
                             attempt.window_evidence.append(evidence)
                             return None
 

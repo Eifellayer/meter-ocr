@@ -1071,8 +1071,25 @@ EN_UI = {
     "Verglichen wird bis": "Compare through",
     "Die Vergleichsgenauigkeit darf kleiner sein als die angezeigte Stellenzahl. Bei Rollen und Zeigern bitte nur die Ziffernrollen einstellen; die kleinen Zeiger eines Wasserzählers liest die App zusätzlich.":
         "You can compare fewer places than the meter shows. For a meter with rollers and dials, configure only the roller digits; the app reads the small pointer dials of a water meter in addition.",
-    "Wasserzähler: Zähle nur die Ziffernrollen. Hat der Zähler darunter kleine Zeiger, sind es meist 5 Ziffern vor dem Komma und keine danach; die Zeiger liest die App zusätzlich. Die Nachkommastellen sind deshalb auf 0 vorbelegt.":
-        "Water meter: count only the roller digits. If the meter has small pointer dials below them, it usually shows 5 digits before the decimal point and none after it; the app reads the dials in addition. The decimal places are therefore preset to 0.",
+    "Bei Rollen mit kleinen Zeigern zählen nur die Ziffernrollen: meist 5 Ziffern vor dem Komma und keine danach. Die Zeiger liest die App zusätzlich. Die Nachkommastellen sind deshalb auf 0 vorbelegt.":
+        "With rollers and small pointer dials only the roller digits count: usually 5 digits before the decimal point and none after it. The app reads the dials in addition. The decimal places are therefore preset to 0.",
+    "Drei kurze Fragen zu deinem Zähler. Tippe jeweils das Passende an.": "Three short questions about your meter. Tap what fits.",
+    "1. Was für ein Zähler ist es?": "1. What kind of meter is it?",
+    "2. Wie zeigt er den Stand an?": "2. How does it show the reading?",
+    "3. Wie viele Ziffern zeigt er?": "3. How many digits does it show?",
+    "Zahlen auf drehenden Rollen": "Numbers on turning rollers",
+    "<strong>Rollen und kleine Zeiger</strong>": "<strong>Rollers and small pointer dials</strong>",
+    "Rollen, darunter runde Zeiger-Uhren (oft bei Wasser)": "Rollers with round pointer dials below (common on water meters)",
+    "<strong>Digitalanzeige</strong>": "<strong>Digital display</strong>",
+    "<strong>Wasser</strong>": "<strong>Water</strong>",
+    "<strong>Strom</strong>": "<strong>Electricity</strong>",
+    "<strong>Ziffernrollen</strong>": "<strong>Number rollers</strong>",
+    "Ziffern auf einem Display": "Digits on a display",
+    "Zähle im Kamerabild die Ziffern vor und nach dem Komma. Kleine Zeiger zählen nicht mit.":
+        "Count the digits before and after the decimal point in the camera picture. Small pointer dials do not count.",
+    "Kamerabild des Zählers": "Camera picture of the meter",
+    "Das Kamerabild erscheint hier, sobald die Bildquelle gewählt ist.": "The camera picture appears here once the image source is chosen.",
+    "Kamerabild neu laden": "Reload camera picture",
     "Fallback-Zählerstand (optional)": "Fallback meter reading (optional)",
     "Stand abgelesen am": "Reading recorded at",
     "ⓘ Wie wird der Fallback verwendet?": "ⓘ How is the fallback used?",

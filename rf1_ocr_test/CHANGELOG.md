@@ -2,6 +2,12 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.9 – 05.12.2026
+
+- **Einrichtung fragt den Zähler in drei einfachen Schritten ab.** Der Schritt „Zähler beschreiben“ besteht jetzt aus drei Fragen mit großen Knöpfen: Was für ein Zähler ist es (Gas, Wasser, Strom)? Wie zeigt er den Stand an (Ziffernrollen, Rollen und kleine Zeiger, Digitalanzeige)? Wie viele Ziffern zeigt er? Neben der dritten Frage erscheint das Kamerabild von selbst, damit sich die Ziffern dort abzählen lassen; ein Knopf lädt es neu. Bei Rollen mit kleinen Zeigern und bei Wasserzählern sind die Nachkommastellen auf 0 vorbelegt.
+- **Selbsteinrichtung: Plätze ohne Spur des Zählerstands fallen weg.** Zeigt ein Platz aus der Suche in allen Richtungen keine Spur des eingegebenen Stands (andere Schrift, oder die Reihe steht auf dem Kopf), probiert die Einrichtung ihn in den folgenden Bildern nicht erneut und nutzt die Zeit für die übrigen Kandidaten.
+- *English:* The setup asks about the meter in three simple steps. The step "Describe the meter" now consists of three questions with large buttons: what kind of meter is it (gas, water, electricity)? How does it show the reading (number rollers, rollers and small pointer dials, digital display)? How many digits does it show? The camera picture appears beside the third question by itself so that the digits can be counted there; a button reloads it. For rollers with small pointer dials and for water meters the decimal places are preset to 0. Self-setup: places without a trace of the reading are dropped. When a place from the search in every direction shows no trace of the entered reading (other print, or the row upside down), the setup does not try it again in the following pictures and uses the time for the other candidates.
+
 ## 0.7.8 – 05.12.2026
 
 - **Selbsteinrichtung erkennt eine Digitalanzeige von selbst.** Ist als Anzeigeart ein Rollenzählwerk gewählt, schaut eine vom Nutzer gestartete Einrichtung in den ersten Bildern trotzdem nach einer Digitalanzeige (LCD). Liest sie dort alle Ziffern und passen sie zum eingegebenen Zählerstand – oder ohne Eingabe in zwei Bildern gleich –, stellt die App die Anzeigeart auf „digital“ um und liest ab dann die Anzeige. Sonst läuft die Rollensuche wie bisher.

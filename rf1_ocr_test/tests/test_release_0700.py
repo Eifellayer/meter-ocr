@@ -276,7 +276,7 @@ class PointerSensors(TestCase):
             self.assertEqual(history["pointer_reading"]["dials"], 4)
             sent.clear()
             note = run.pointer_reading(history, self.jpeg(0.1, 20), rules, "00501", "TOKEN", "t", publish=lambda *a: sent.append(a))
-            self.assertIn("unter dem letzten Stand", note)
+            self.assertIn("wartet auf die Bestätigung", note)
             self.assertEqual(len(sent), 1, "only the decimals, not a total that went back")
             sent.clear()
             self.assertEqual(run.pointer_reading(history, self.jpeg(0.5), {"meter_kind": "gas"}, "00501", "T", "t",
@@ -379,3 +379,53 @@ class RegisterWithoutDecimals(TestCase):
                                           whole_range=(501, 501))
         self.assertEqual(str(without).replace(",", ".").split(".")[0][-2:], "??",
                          "an empty place in the picture must not read as the known value")
+
+
+class PointerTotals(TestCase):
+    def test_small_steps_are_taken_at_once(self):
+        accepted, known = pointer_dials.settle(501.1638, {}, 1000)
+        self.assertTrue(accepted)
+        accepted, known = pointer_dials.settle(501.2231, known, 2800)
+        self.assertEqual((accepted, known["total"]), (True, 501.2231))
+
+    def test_one_misread_pointer_neither_runs_ahead_nor_blocks(self):
+        _, known = pointer_dials.settle(501.1638, {}, 0)
+        accepted, known = pointer_dials.settle(501.815, known, 1800)
+        self.assertFalse(accepted, "a jump of 650 litres in half an hour waits for the next reading")
+        self.assertEqual(known["total"], 501.1638)
+        accepted, known = pointer_dials.settle(501.2231, known, 3600)
+        self.assertEqual((accepted, known["total"]), (True, 501.2231))
+        self.assertNotIn("pending", known)
+
+    def test_a_wrong_total_is_corrected_by_two_readings_that_agree(self):
+        known = {"total": 501.815, "at": 0}
+        accepted, known = pointer_dials.settle(501.2231, known, 1800)
+        self.assertFalse(accepted)
+        accepted, known = pointer_dials.settle(501.2350, known, 3600)
+        self.assertEqual((accepted, known["total"]), (True, 501.235))
+
+    def test_a_real_large_consumption_arrives_one_check_later(self):
+        _, known = pointer_dials.settle(12.0, {}, 0)
+        accepted, known = pointer_dials.settle(12.4, known, 1800)
+        self.assertFalse(accepted)
+        accepted, known = pointer_dials.settle(12.6, known, 3600)
+        self.assertEqual((accepted, known["total"]), (True, 12.6))
+
+    def test_order_of_the_dials_is_fixed_once_known(self):
+        import run
+        sent = []
+        publish = lambda url, payload, token: sent.append((url.rsplit("/", 1)[1], payload["state"]))
+        rules = {"meter_kind": "water", "rotation": 0}
+        history = {}
+        first = io.BytesIO()
+        dial_picture(0.4263).save(first, "JPEG", quality=90)
+        with patch.object(run.debug_log, "record") as record:
+            run.pointer_reading(history, first.getvalue(), rules, "00012", "T", "t1", publish=publish)
+            self.assertEqual(history["pointer_reading"]["layout_votes"], {"0:clockwise": 1})
+            run.pointer_reading(history, first.getvalue(), rules, "00012", "T", "t2", publish=publish)
+            self.assertEqual(record.call_args.kwargs["fixed"], "0:clockwise")
+        shapes = pointer_dials.find_pointers(dial_picture(0.4263))
+        free = pointer_dials.read_pointers(shapes)
+        fixed = pointer_dials.read_pointers(shapes, layout={"reversed": True, "turn": "clockwise"})
+        self.assertEqual(free["layout"], {"reversed": False, "turn": "clockwise"})
+        self.assertNotEqual(fixed["digits"], free["digits"], "a fixed layout is used as given")

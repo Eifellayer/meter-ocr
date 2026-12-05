@@ -52,7 +52,7 @@ from checks import (
 from calibration import (Calibration, Layout, CAPTURE_INTERVAL, PERFECT_CONFIRMATION_INTERVAL, DEFAULT_LIMIT, MIN_IMAGES, MIN_IMAGE_LIMIT, MAX_IMAGES, MAX_ATTEMPTS,
                          DEFAULT_INTENSIVE_AGREEMENT, SHORTLIST_LIMIT, TIME_LIMIT, LAST_DIGIT_CAPTURE_INTERVAL,
                          image_quality_hints, orientation_agreement, presort_ranks, register_light_hints, two_decimal_reading,
-                         counter_layout, uncertain_slots, valid_intensive_agreement)
+                         counter_layout, glyph_register_layout, uncertain_slots, valid_intensive_agreement)
 from consumption import (DEFAULT_FLOW_LPH, LOWER_READING, LOWER_PENDING, LOWER_RECOVERED, MAX_FLOW_LPH,
                          CALORIFIC_RANGE, CONVERSION_RANGE, STATE_FACTOR_RANGE, ImplausibleReading, energy_kwh, plausible_lower_drop, track_lower_series,
                          valid_energy_factor, BASE_PRICE_RANGE, WORK_PRICE_RANGE, kwh_factor, period_values,
@@ -79,6 +79,7 @@ import paddle_shadow
 import lcd
 import glyph_match
 import kit_camera
+import known_window
 import meters
 import pointer_dials
 from layout import (MANUAL_ROW_UNCLEAR, PARTLY_UNCLEAR, RAW_ROW_UNCLEAR, digit_row_tilt, fine_rotation as valid_fine_rotation, crop_coordinates, find_digit_row,
@@ -134,6 +135,11 @@ OCR_ENTITY = f"sensor.{NAMESPACE}_ocr_zaehlerstand"
 PULSE_ENTITY = f"sensor.{NAMESPACE}_zaehlerstand_live"
 CONSUMPTION_ENTITY = f"sensor.{NAMESPACE}_verbrauch_gesamt"
 ENERGY_ENTITY = f"sensor.{NAMESPACE}_verbrauch_gesamt_kwh"
+# 0.7.2: setup of a register without decimals - search with the entered reading as a guide.
+KNOWN_WINDOW_SECONDS = 50
+AUTO_TURN_IMAGES = 3
+AUTO_TURN_DIGITS = 3
+MAX_AUTO_TURNS = 3
 # 0.7.0: water meters - decimals from the red pointer dials and the reading including them.
 POINTER_ENTITY = f"sensor.{NAMESPACE}_zeiger_nachkomma"
 PRECISE_ENTITY = f"sensor.{NAMESPACE}_zaehlerstand_genau"
@@ -1985,22 +1991,34 @@ def pointer_reading(history, picture, rules, reading, token, image_time, *, rota
     except (OSError, ValueError, Image.DecompressionBombError):
         return ""
     upright = (rules.get("rotation") or 0) + (rules.get("rotation_fine") or 0) + (rotation_adjustment or 0)
+    known = history.get("pointer_reading") if isinstance(history.get("pointer_reading"), dict) else {}
+    # Order and turning direction of the dials are fixed once they are known: the usual build
+    # after one reading, any other only after three readings that agree on it.
+    votes = known.get("layout_votes") if isinstance(known.get("layout_votes"), dict) else {}
+    usual = "0:" + pointer_dials.TURNS[0]
+    fixed_key = usual if votes.get(usual) else next((key for key, count in votes.items() if count >= 3), None)
+    fixed = None
+    if fixed_key:
+        reverse, _, turn = fixed_key.partition(":")
+        fixed = {"reversed": reverse == "1", "turn": turn}
     shapes = pointer_dials.find_pointers(image)
-    result = pointer_dials.read_pointers(shapes, upright)
+    result = pointer_dials.read_pointers(shapes, upright, layout=fixed)
     whole_text = str(reading or "").split(".")[0].split(",")[0]
     whole = int(whole_text) if whole_text.isdigit() else None
-    known = history.get("pointer_reading") if isinstance(history.get("pointer_reading"), dict) else {}
     debug_log.record(kind="pointer_dials", found=len(shapes), upright=round(upright, 1), whole=whole,
                      digits="".join(str(digit) for digit in result["digits"]) if result else None,
                      values=result["values"] if result else None, mismatch=result["mismatch"] if result else None,
-                     angles=[round(shape["angle"]) for shape in shapes])
+                     angles=[round(shape["angle"]) for shape in shapes], fixed=fixed_key)
     if result is None:
         return ""
     count = len(result["digits"])
+    full = count >= (known.get("dials") or 0)
     # The dials found once are kept with their places: with a pointer missing in between the
     # digits would shift. Only the finest dials may be missing (they lie at the edge of the light).
-    if count < (known.get("dials") or 0) and not pointer_dials.leading_dials(result["centres"], known.get("centres")):
+    if not full and not pointer_dials.leading_dials(result["centres"], known.get("centres")):
         return "Zeiger: nicht alle Zeiger erkannt, Nachkommastellen diesmal ausgelassen."
+    if fixed is None and result["mismatch"] > pointer_dials.MAX_MISMATCH:
+        return ""
     fraction_text = f"{result['fraction']:.{count}f}"
     attributes = {"dials": count, "digits": "".join(str(digit) for digit in result["digits"]),
                   "pointer_values": result["values"], "mismatch": result["mismatch"], "last_image": image_time}
@@ -2009,25 +2027,35 @@ def pointer_reading(history, picture, rules, reading, token, image_time, *, rota
         "attributes": {"friendly_name": "Meter OCR Zeiger Nachkommastellen" + LABEL_SUFFIX,
                        "unit_of_measurement": "m³", "icon": "mdi:gauge", **attributes}}, token)
     previous = known.get("total") if type(known.get("total")) in (int, float) else None
-    if previous is not None:
-        # Compare at the precision of this reading (fewer dials found than last time).
-        previous = int(previous * 10 ** count + 1e-6) / 10 ** count
     total = pointer_dials.combine(whole, result, previous)
     if total is None:
         return f"Zeiger: ,{fraction_text[2:]} (Rollen nicht sicher gelesen)."
-    if previous is not None and total < previous - 1e-9:
-        return f"Zeiger: {total:.{count}f} m³ liegt unter dem letzten Stand und wurde nicht übernommen."
-    if count >= (known.get("dials") or 0):
-        history["pointer_reading"] = {"total": total, "dials": count, "time": image_time,
-                                      "centres": [list(centre) for centre in result["centres"]]}
-    else:
-        history["pointer_reading"] = {**known, "total": max(total, known.get("total") or total), "time": image_time}
+    now = time.time()
+    compared = dict(known)
+    if previous is not None and not full:
+        # Compare at the precision of this reading (fewer dials found than last time).
+        compared["total"] = int(previous * 10 ** count + 1e-6) / 10 ** count
+    accepted, settled = pointer_dials.settle(total, compared, now)
+    if previous is not None and not full and accepted and abs(settled["total"] - compared["total"]) < 1e-9:
+        settled["total"] = previous
+    if full:
+        key = f"{int(result['layout']['reversed'])}:{result['layout']['turn']}"
+        settled["layout_votes"] = {**votes, key: min(9, votes.get(key, 0) + 1)} if accepted else votes
+        settled.update(dials=count, centres=[list(centre) for centre in result["centres"]])
+    settled["time"] = image_time
+    history["pointer_reading"] = settled
+    if not accepted:
+        return (f"Zeiger: {total:.{count}f} m³ weicht deutlich vom letzten Stand ab und wartet auf die "
+                "Bestätigung durch die nächste Prüfung.")
+    shown = settled["total"]
+    # Shown with the places of the stored total when this reading added nothing to it.
+    places = count if abs(shown - total) < 1e-9 or full else max(count, known.get("dials") or 0)
     publish(f"http://supervisor/core/api/states/{PRECISE_ENTITY}", {
-        "state": f"{total:.{count}f}",
+        "state": f"{shown:.{places}f}",
         "attributes": {"friendly_name": "Meter OCR Zählerstand genau (mit Zeigern)" + LABEL_SUFFIX,
                        "unit_of_measurement": "m³", "device_class": "water", "state_class": "total_increasing",
                        **attributes}}, token)
-    return f"Mit Zeigern: {total:.{count}f} m³."
+    return f"Mit Zeigern: {shown:.{places}f} m³."
 
 
 def pulse_check(history, latest, token, image_time, *, fetch=None, settings_path=None, kind="gas"):
@@ -2679,6 +2707,9 @@ def main():
     # 0.5.31: "Steht auf dem Kopf?" during the setup; the worker turns the frames with its next picture.
     orientation_flip = {"requested": False}
 
+    # 0.7.2: quarter turns of the picture the setup has made by itself in this setup.
+    setup_auto_turn = {"count": 0}
+
     def control_calibration(action, limit, region=None, *, verification_id=None, trigger="user", reading=None):
         nonlocal calibration, calibration_configuration, calibration_next
         with settings_lock:
@@ -2702,6 +2733,9 @@ def main():
                     step = 90 if action == "turn-right" else 270
                     changed = {"image_rotation": ((rules_now.get("image_rotation") or 0) + step) % 360}
                 save_auto_rules({**rules_now, **changed}, request_check=False)
+                if trigger != "auto":
+                    # The user has turned the picture: the app does not turn it again by itself.
+                    setup_auto_turn["count"] = MAX_AUTO_TURNS
                 mirrored_restart = calibration.limit, calibration.region
                 calibration.state = "cancelled"
                 calibration = None
@@ -3217,6 +3251,68 @@ def main():
                                 picture, options["helle_ziffern"] if polarity == "auto" else polarity == "light",
                                 digits, profile=profile, force_polarity=polarity != "auto", deadline=fine_deadline))
 
+                        def known_window_step():
+                            """0.7.2: find the digit row with the entered reading as a guide.
+
+                            Only for a register without decimals. Returns a frame once the same
+                            row showed the entered reading on two different pictures.
+                            """
+                            wanted = known_window.wanted_readings(
+                                attempt.known_reading, whole, active_rules["max_flow_lph"], time.time())
+                            if not wanted or fraction or attempt.automatic or attempt.background or attempt.intensive:
+                                return None
+                            ends = time.monotonic() + KNOWN_WINDOW_SECONDS
+
+                            def with_row(layout, rect):
+                                return Layout(layout.box, layout.rotation, layout.width,
+                                              known_window.uniform_boxes(rect, whole), "known_window")
+
+                            def reader(layout):
+                                def read_row(rect):
+                                    if stopped():
+                                        return "?" * whole
+                                    trial = with_row(layout, rect)
+                                    return read_visible_digits(
+                                        *register_for(trial)[:4], options["helle_ziffern"], active_rules["polarity"],
+                                        profile=OCR_PROFILES[0], whole_digits=whole, fraction_digits=0,
+                                        prefer_boxes=True, recognize=cached_digit, cell_row=False,
+                                        whole_range=None, parallel=True)
+                                return read_row
+
+                            evidence = 0
+                            if attempt.known_window is not None and attempt.known_window[1] != captured:
+                                earlier = attempt.known_window[0]
+                                text = reader(earlier)(known_window.row_of(earlier.digit_boxes))
+                                evidence = known_window.best_agreement(text, wanted)[0]
+                                if known_window.accepts(text, wanted):
+                                    attempt.window_evidence.append(evidence)
+                                    debug_log.record(kind="setup_known_window", step="confirmed", reading=text,
+                                                     box=list(earlier.box), rotation=earlier.rotation)
+                                    return earlier
+                                attempt.known_window = None
+                            ranked = sorted((item for item in attempt.shortlist.items() if len(item[1]) == 3),
+                                            key=lambda item: item[1][0], reverse=True)
+                            for layout, _score in ranked[:3]:
+                                if attempt.known_window is not None or time.monotonic() >= ends or stopped():
+                                    break
+                                start = known_window.row_of(layout.digit_boxes)
+                                if start is None:
+                                    register = register_for(layout)[0]
+                                    window = glyph_register_layout(register, whole, 0)
+                                    if window is None:
+                                        continue
+                                    start = (window.box[0] * 1000 // register.width, window.box[1] * 1000 // register.height,
+                                             window.box[2] * 1000 // register.width, window.box[3] * 1000 // register.height)
+                                rect, text, best = known_window.search(
+                                    start, wanted, reader(layout), min(ends, time.monotonic() + KNOWN_WINDOW_SECONDS / 2))
+                                evidence = max(evidence, best)
+                                if rect is not None:
+                                    attempt.known_window = (with_row(layout, rect), captured)
+                                    debug_log.record(kind="setup_known_window", step="found", reading=text,
+                                                     box=list(layout.box), rotation=layout.rotation, row=list(rect))
+                            attempt.window_evidence.append(evidence)
+                            return None
+
                         if attempt.intensive:
                             earlier_frames = []
                             for stream_picture in stream_pictures[:-1]:
@@ -3329,6 +3425,11 @@ def main():
                             )
                             if attempt.presort_shadow:
                                 log_presort(attempt, sample.get("esp_timestamp") or captured)
+                            if candidate is None and not stopped():
+                                try:
+                                    candidate = known_window_step()
+                                except (OSError, ValueError, ZeroDivisionError) as error:
+                                    print(f"Suche mit bekanntem Stand nicht möglich: {type(error).__name__}")
                             if candidate is not None:
                                 if attempt.automatic:
                                     attempt.begin_verification(time.monotonic())
@@ -3434,7 +3535,25 @@ def main():
                 attempt.stage = "verify_wait" if attempt.verification_pending else "waiting"
             if attempt.state not in ("waiting", "testing"):
                 setup_entries.append(setup_end_log(attempt, now))
+                setup_auto_turn["count"] = 0
             calibration = attempt
+            if (attempt.state == "waiting" and not attempt.verification_pending and attempt.known_window is None
+                    and not (attempt.automatic or attempt.background or attempt.intensive) and attempt.region is None
+                    and setup_auto_turn["count"] < MAX_AUTO_TURNS
+                    and len(attempt.window_evidence) >= AUTO_TURN_IMAGES
+                    and max(attempt.window_evidence[-AUTO_TURN_IMAGES:]) < AUTO_TURN_DIGITS):
+                # 0.7.2: three pictures without a trace of the entered reading - the counter may
+                # lie on its side. Turn the picture a quarter and search again, like the button does.
+                try:
+                    setup_auto_turn["count"] += 1
+                    debug_log.record(kind="setup_auto_turn", turns=setup_auto_turn["count"],
+                                     evidence=attempt.window_evidence[-AUTO_TURN_IMAGES:])
+                    print("Selbsteinrichtung: keine Spur des eingegebenen Stands, Bild wird um 90° gedreht")
+                    control_calibration("turn-right", 0, trigger="auto")
+                    write_setup_log(setup_entries)
+                    return True
+                except ValueError:
+                    pass
             capture_interval = LAST_DIGIT_CAPTURE_INTERVAL if attempt.intensive else (
                 PERFECT_CONFIRMATION_INTERVAL if attempt.full_hits else CAPTURE_INTERVAL)
             calibration_next = now if orientation_flip["requested"] else now + capture_interval

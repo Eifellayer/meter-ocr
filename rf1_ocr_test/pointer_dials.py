@@ -237,32 +237,47 @@ def digits_of(values):
     return digits
 
 
-def read_pointers(shapes, upright=0.0, mirrored=False):
+TURNS = ("clockwise", "alternating", "alternating_back")
+
+
+def turn_directions(turn, count):
+    if turn == "alternating":
+        return [1 if step % 2 == 0 else -1 for step in range(count)]
+    if turn == "alternating_back":
+        return [-1 if step % 2 == 0 else 1 for step in range(count)]
+    return [1] * count
+
+
+def read_pointers(shapes, upright=0.0, mirrored=False, layout=None):
     """Decimals from the pointers.
 
     ``upright`` is the clockwise turn in degrees that makes the numbers of the meter stand
-    upright (the turn the app already uses for the digit row). Returns None when no reading
-    fits, else a dict with ``digits`` (coarsest first), ``fraction`` (e.g. 0.1292), ``mismatch``
-    and the single ``values``.
+    upright (the turn the app already uses for the digit row). ``layout`` fixes the order and
+    turning direction once they are known for this meter (``{"reversed": bool, "turn": name}``);
+    without it the best fitting one is taken. Returns None when no reading fits, else a dict with
+    ``digits`` (coarsest first), ``fraction`` (e.g. 0.1292), ``mismatch``, the single ``values``
+    and the ``layout`` used.
     """
     if not MIN_DIALS <= len(shapes) <= MAX_DIALS:
         return None
     ordered = arc_order(shapes)
+    count = len(ordered)
+    if layout is not None:
+        choices = [(bool(layout.get("reversed")), layout.get("turn") if layout.get("turn") in TURNS else TURNS[0])]
+    else:
+        choices = [(reverse, turn) for reverse in (False, True) for turn in TURNS]
     best = None
-    for reverse_penalty, sequence in ((0, ordered), (.5, ordered[::-1])):
+    for reverse, turn in choices:
+        sequence = ordered[::-1] if reverse else ordered
         angles = [(-shape["angle"]) % 360 if mirrored else shape["angle"] for shape in sequence]
-        count = len(sequence)
-        for directions in ([1] * count, [1 if step % 2 == 0 else -1 for step in range(count)],
-                           [-1 if step % 2 == 0 else 1 for step in range(count)]):
-            values = dial_values(angles, upright, directions)
-            score = mismatch(values)
-            # The usual build: the coarsest dial next to the end of the rollers, all turning
-            # clockwise. Another order or direction must fit clearly better to be taken.
-            score += reverse_penalty + (0 if directions == [1] * count else .5)
-            if best is None or score < best[0]:
-                best = (score, values, sequence, directions)
-    score, values, sequence, directions = best
-    if score > MAX_MISMATCH:
+        values = dial_values(angles, upright, turn_directions(turn, count))
+        # The usual build: the coarsest dial next to the end of the rollers, all turning
+        # clockwise. Another order or direction must fit clearly better to be taken.
+        score = mismatch(values) + (.5 if reverse else 0) + (.5 if turn != TURNS[0] else 0)
+        if best is None or score < best[0]:
+            best = (score, values, sequence, reverse, turn)
+    score, values, sequence, reverse, turn = best
+    if layout is None and score > MAX_MISMATCH:
         return None
     digits = digits_of(values)
     fraction = sum(digit / 10 ** (place + 1) for place, digit in enumerate(digits))
@@ -270,7 +285,7 @@ def read_pointers(shapes, upright=0.0, mirrored=False):
         "digits": digits, "fraction": round(fraction, len(digits)), "mismatch": round(score, 2),
         "values": [round(value, 2) for value in values],
         "centres": [tuple(round(part) for part in shape["centre"]) for shape in sequence],
-        "clockwise": directions == [1] * len(sequence),
+        "clockwise": turn == TURNS[0], "layout": {"reversed": reverse, "turn": turn},
     }
 
 
@@ -282,9 +297,44 @@ def leading_dials(centres, known):
     return all(math.dist(found, place) <= spacing * .4 for found, place in zip(centres, known))
 
 
-def read(image, upright=0.0, mirrored=False):
+def read(image, upright=0.0, mirrored=False, layout=None):
     """Decimals of a water meter from its red pointers, or None."""
-    return read_pointers(find_pointers(image), upright, mirrored)
+    return read_pointers(find_pointers(image), upright, mirrored, layout)
+
+
+# A jump of more than this many cubic metres between two checks waits for the next reading.
+SMALL_STEP = .1
+# Largest believable flow of a household water meter in cubic metres per hour.
+MAX_FLOW = 1.0
+
+
+def settle(total, known, now):
+    """Decide whether a new total is taken over: ``(accepted, known)``.
+
+    Small steps forward are taken at once. Anything else - a large jump or a value below the
+    last one - waits: when the next reading continues from it, both are right and the stored
+    total was the wrong one. One misread pointer can therefore neither run ahead nor block the
+    readings after it.
+    """
+    known = dict(known or {})
+    previous = known.get("total")
+    if type(previous) not in (int, float):
+        known.update(total=total, at=now)
+        known.pop("pending", None)
+        return True, known
+    if -1e-9 <= total - previous <= SMALL_STEP:
+        known.update(total=max(total, previous), at=now)
+        known.pop("pending", None)
+        return True, known
+    pending = known.get("pending") if isinstance(known.get("pending"), dict) else None
+    if pending and type(pending.get("total")) in (int, float):
+        hours = max(0.0, now - (pending.get("at") or now)) / 3600
+        if -1e-9 <= total - pending["total"] <= SMALL_STEP + hours * MAX_FLOW:
+            known.update(total=total, at=now)
+            known.pop("pending", None)
+            return True, known
+    known["pending"] = {"total": total, "at": now}
+    return False, known
 
 
 def combine(whole, reading, previous=None):

@@ -1368,6 +1368,10 @@ class Calibration:
     # 0.5.19: a reading entered by hand ({"value": litres, "time": epoch}) and the flow limit;
     # a frame with a hidden digit must show whole cubic metres that fit it.
     known_reading: dict | None = None
+    # 0.7.2: digit row found with the entered reading as a guide (layout, picture time), and
+    # how many digits of that reading each picture showed at best.
+    known_window: tuple | None = None
+    window_evidence: list = field(default_factory=list)
     known_flow: float = 0.0
     glare_mismatch: bool = False
     auto_reflection: bool = False

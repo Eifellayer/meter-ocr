@@ -10,6 +10,8 @@ substitutions:
   friendly_name: Zählerkamera
   board_name: ESP32 mit Kamera
   jpeg_qualitaet: "10"
+  # Bildgröße. Board-Dateien mit genug Bildspeicher setzen die höchste Auflösung des Kamerachips.
+  aufloesung: 800x600
   # Ausrichtung ab Werk. Liegt das Bild gespiegelt oder auf dem Kopf, lässt es sich
   # mit den Schaltern „Bild spiegeln“ und „Bild umdrehen“ ohne neues Flashen korrigieren.
   bild_spiegeln: RESTORE_DEFAULT_ON
@@ -45,8 +47,8 @@ esp32_camera:
   external_clock:
     # Höchster Takt, den ESPHome zulässt; 10 MHz brachte keine stabilere Funkstrecke.
     frequency: 20MHz
-  # Größere Bilder kommen bei manchen Kameras gar nicht erst an.
-  resolution: 800x600
+  # Größere Bilder kommen bei manchen Kameras gar nicht erst an; siehe „aufloesung“ oben.
+  resolution: ${aufloesung}
   jpeg_quality: ${jpeg_qualitaet}
   max_framerate: 2 fps
   # Im Leerlauf fast keine Bilder: jedes Leerlaufbild belegt die Funkstrecke.

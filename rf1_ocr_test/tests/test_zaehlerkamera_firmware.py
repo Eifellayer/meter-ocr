@@ -186,7 +186,8 @@ class ZaehlerkameraFirmwareTest(unittest.TestCase):
                 # Proven on weak Wi-Fi: never turn these back.
                 self.assertEqual(camera["external_clock"]["frequency"], "20MHz")
                 self.assertEqual(camera["idle_framerate"], "0.05 fps")
-                self.assertEqual(camera["resolution"], "800x600")
+                # 1.0.2: the plain ESP32-CAM takes the full resolution of its OV2640 for small digits.
+                self.assertEqual(camera["resolution"], "1600x1200" if board == "esp32-cam" else "800x600")
                 self.assertIn("psram", config)
 
     def test_no_pin_is_used_twice(self):

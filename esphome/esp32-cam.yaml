@@ -7,6 +7,8 @@ substitutions:
   board_name: AI-Thinker ESP32-CAM
   blitz_pin: GPIO4
   jpeg_qualitaet: "12"
+  # Höchste Auflösung des üblichen Kamerachips OV2640: kleine Ziffern werden doppelt so groß.
+  aufloesung: 1600x1200
 
 packages:
   kamera: !include common/kamera.yaml

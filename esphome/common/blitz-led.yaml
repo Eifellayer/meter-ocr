@@ -6,6 +6,9 @@ output:
     pin: ${blitz_pin}
     # Eigener Kanal: die Kamera nutzt LEDC-Kanal 0 für ihren Takt.
     channel: 2
+    # Schneller Takt beim Dimmen: bei langsamem Takt zeigt das Bild Querstreifen
+    # und das Board pfeift hörbar.
+    frequency: 19531Hz
     # Volle Helligkeit löst bei manchen Boards Neustarts aus und macht mehr Spiegelungen.
     max_power: 60%
 

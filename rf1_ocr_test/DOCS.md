@@ -59,7 +59,7 @@ Die Firmware erkennt den Kamerachip selbst (OV2640, OV3660, OV5640) und nimmt Bi
 
 ### ESPHome-Kamera mit Blitz (ESP32-CAM)
 
-Im ESPHome Device Builder ein neues ESP32-Gerät anlegen (WLAN, API und OTA erzeugt der Assistent), dann diesen Teil ergänzen. `max_power: 60%` verhindert Neustarts durch die helle LED und mindert Spiegelungen. In der App als Bildquelle **ESPHome-/Home-Assistant-Kamera** wählen und unter **Licht für die Aufnahme** die Blitz-Entität eintragen: Die App schaltet sie wie AI on the Edge kurz ein (1,5 Sekunden), holt das Bild und schaltet sie wieder aus.
+Im ESPHome Device Builder ein neues ESP32-Gerät anlegen (WLAN, API und OTA erzeugt der Assistent), dann diesen Teil ergänzen. `max_power: 60%` verhindert Neustarts durch die helle LED und mindert Spiegelungen; `frequency: 19531Hz` verhindert Querstreifen im Bild und ein Pfeifen des Boards beim Dimmen. In der App als Bildquelle **ESPHome-/Home-Assistant-Kamera** wählen und unter **Licht für die Aufnahme** die Blitz-Entität eintragen: Die App schaltet sie wie AI on the Edge kurz ein (1,5 Sekunden), holt das Bild und schaltet sie wieder aus.
 
 ```yaml
 esp32:
@@ -89,6 +89,7 @@ output:
   - platform: ledc
     pin: GPIO4
     id: blitz_ausgang
+    frequency: 19531Hz
     max_power: 60%
 
 light:
@@ -199,7 +200,7 @@ The firmware detects the camera chip itself (OV2640, OV3660, OV5640) and takes p
 
 ### ESPHome camera with flash (ESP32-CAM)
 
-Create a new ESP32 device in the ESPHome Device Builder (the wizard creates Wi-Fi, API and OTA settings), then add this part. `max_power: 60%` prevents resets caused by the bright LED and reduces glare. In the app choose **ESPHome / Home Assistant camera** as image source and enter the flash entity under **Light for the picture**: like AI on the Edge, the app switches it on briefly (1.5 seconds), takes the picture and switches it off again.
+Create a new ESP32 device in the ESPHome Device Builder (the wizard creates Wi-Fi, API and OTA settings), then add this part. `max_power: 60%` prevents resets caused by the bright LED and reduces glare; `frequency: 19531Hz` prevents horizontal stripes in the picture and a whining board while dimming. In the app choose **ESPHome / Home Assistant camera** as image source and enter the flash entity under **Light for the picture**: like AI on the Edge, the app switches it on briefly (1.5 seconds), takes the picture and switches it off again.
 
 ```yaml
 esp32:
@@ -229,6 +230,7 @@ output:
   - platform: ledc
     pin: GPIO4
     id: blitz_ausgang
+    frequency: 19531Hz
     max_power: 60%
 
 light:

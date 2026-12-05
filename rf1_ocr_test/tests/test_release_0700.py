@@ -290,3 +290,49 @@ class PointerSensors(TestCase):
         self.assertEqual(run.consumption_words("water"), ("Wasserverbrauch", "water", "mdi:water"))
         self.assertEqual(run.consumption_words("gas"), ("Gasverbrauch", "gas", "mdi:fire"))
         self.assertEqual(run.consumption_words(None)[1], "gas")
+
+
+class FurtherMeterProcesses(TestCase):
+    def test_processes_follow_the_list_of_meters(self):
+        import time
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        registry = root / "zaehler.json"
+        program = root / "zaehler.py"
+        program.write_text("import os, sys, time, pathlib\n"
+                           "pathlib.Path(sys.argv[0]).with_name('lief-' + os.environ['AMR_ZAEHLER']).write_text('x')\n"
+                           "time.sleep(60)\n")
+        with patch.object(meters, "SHARED_ROOT", str(root)):
+            children = meters.Children(program=str(program), path=registry)
+            self.addCleanup(children.stop_all)
+            children.sync()
+            self.assertEqual(children.processes, {}, "one meter needs no further process")
+            meters.add("Wasser", registry)
+            children.sync()
+            self.assertEqual(list(children.processes), [2])
+            process = children.processes[2]
+            for _ in range(50):
+                if (root / "lief-2").exists():
+                    break
+                time.sleep(.1)
+            self.assertTrue((root / "lief-2").exists(), "the process gets the number of its meter")
+            self.assertTrue((root / "zaehler-2").is_dir())
+            children.sync()
+            self.assertIs(children.processes[2], process, "a running process is left alone")
+            process.kill()
+            process.wait()
+            children.sync()
+            self.assertIs(children.processes[2], process, "no restart loop right after the start")
+            children.started[2] -= meters.RESTART_SECONDS
+            children.sync()
+            self.assertIsNot(children.processes[2], process, "an ended process starts again")
+            restarted = children.processes[2]
+            meters.remove(2, registry, root)
+            children.sync()
+            self.assertEqual(children.processes, {})
+            self.assertIsNotNone(restarted.poll(), "the process of a removed meter is stopped")
+            children.stop_all()
+            meters.add("Neu", registry)
+            children.sync()
+            self.assertEqual(children.processes, {}, "nothing starts while the app is ending")

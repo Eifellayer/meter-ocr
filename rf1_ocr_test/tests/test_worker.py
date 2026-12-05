@@ -1016,7 +1016,7 @@ class StateTests(TestCase):
         self.enterContext(patch.object(run, "publish_state"))
         checks = []
 
-        def publish(history, _):
+        def publish(history, _, *kind):
             checks.append(history.get("check_status"))
             if len(checks) == 3:
                 raise StopLoop
@@ -1074,7 +1074,7 @@ class StateTests(TestCase):
         self.enterContext(patch.object(run, "publish_state"))
         published = []
 
-        def publish(history, _):
+        def publish(history, _, *kind):
             published.append(dict(history))
             if len(published) == 1:
                 if on_demand:
@@ -1354,8 +1354,8 @@ class StateTests(TestCase):
         self.enterContext(patch.object(run, "publish_state", collect))
         publish_consumption = run.publish_consumption
 
-        def finish_run(history, token):
-            publish_consumption(history, token)
+        def finish_run(history, token, *kind):
+            publish_consumption(history, token, *kind)
             raise StopLoop
 
         self.enterContext(patch.object(run, "publish_consumption", finish_run))

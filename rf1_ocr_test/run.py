@@ -3406,35 +3406,55 @@ def main():
                                 rect = known_window.fit_row(register_for(layout)[0], start, whole)
                                 if rect is None:
                                     return None
-                                wide = known_window.grown(rect, 1.08, 1.3)
-                                texts = []
-                                # 0.7.13: the two readers taken over from VisionState read the fitted
-                                # row first, when they are built in. They were trained on such
-                                # rollers and read blurred digits the text recognition leaves open.
-                                try:
-                                    fitted_register = register_for(with_row(layout, rect))
-                                    cells = [*fitted_register[2], *fitted_register[3]]
-                                    for read_rollers in (wheel_shadow.read, paddle_shadow.read):
-                                        result = read_rollers(fitted_register[0], cells)
-                                        reading = result.get("reading") if isinstance(result, dict) else None
-                                        if (isinstance(reading, str) and len(reading) == whole
-                                                and all(sign.isdigit() or sign == "?" for sign in reading)):
-                                            texts.append(reading)
-                                except (OSError, ValueError, TypeError, RuntimeError, IndexError) as error:
-                                    print(f"Rollen-Leser in der Einrichtung nicht nutzbar: {type(error).__name__}")
-                                roller_reads = len(texts)
-                                shown, text = known_window.vote(texts, wanted) if texts else (False, "")
-                                for place, profile in ((rect, OCR_PROFILES[0]), (wide, OCR_PROFILES[0]),
-                                                       (rect, OCR_PROFILES[1]), (wide, OCR_PROFILES[1])):
-                                    if shown or time.monotonic() >= ends or stopped():
-                                        break
-                                    texts.append(reader(layout, profile)(place))
-                                    shown, text = known_window.vote(texts, wanted)
-                                debug_log.record(kind="setup_known_window", step="fitted", shown=bool(texts) and shown,
-                                                 reading=text if texts else "", box=list(layout.box),
-                                                 rotation=layout.rotation, row=list(rect), reads=texts,
-                                                 roller_reads=roller_reads)
-                                return (with_row(layout, rect), text) if texts and shown else None
+                                def judged(rect):
+                                    wide = known_window.grown(rect, 1.08, 1.3)
+                                    texts = []
+                                    # 0.7.13: the two readers taken over from VisionState read the
+                                    # fitted row first, when they are built in. They were trained on
+                                    # such rollers and read blurred digits the text recognition
+                                    # leaves open.
+                                    try:
+                                        fitted_register = register_for(with_row(layout, rect))
+                                        cells = [*fitted_register[2], *fitted_register[3]]
+                                        for read_rollers in (wheel_shadow.read, paddle_shadow.read):
+                                            result = read_rollers(fitted_register[0], cells)
+                                            reading = result.get("reading") if isinstance(result, dict) else None
+                                            if (isinstance(reading, str) and len(reading) == whole
+                                                    and all(sign.isdigit() or sign == "?" for sign in reading)):
+                                                texts.append(reading)
+                                    except (OSError, ValueError, TypeError, RuntimeError, IndexError) as error:
+                                        print(f"Rollen-Leser in der Einrichtung nicht nutzbar: {type(error).__name__}")
+                                    roller_reads = len(texts)
+                                    shown, text = known_window.vote(texts, wanted) if texts else (False, "")
+                                    for place, profile in ((rect, OCR_PROFILES[0]), (wide, OCR_PROFILES[0]),
+                                                           (rect, OCR_PROFILES[1]), (wide, OCR_PROFILES[1])):
+                                        if shown or time.monotonic() >= ends or stopped():
+                                            break
+                                        # A row seen one digit beside the counter is moved at once.
+                                        if any(known_window.offset(seen, wanted) for seen in texts):
+                                            break
+                                        texts.append(reader(layout, profile)(place))
+                                        shown, text = known_window.vote(texts, wanted)
+                                    debug_log.record(kind="setup_known_window", step="fitted", shown=bool(texts) and shown,
+                                                     reading=text if texts else "", box=list(layout.box),
+                                                     rotation=layout.rotation, row=list(rect), reads=texts,
+                                                     roller_reads=roller_reads)
+                                    return bool(texts) and shown, text, texts
+
+                                shown, text, texts = judged(rect)
+                                if not shown:
+                                    # 0.7.14: the digits fitted one place beside the counter (a thin 1 at
+                                    # its end is less dark than the edge of its window): the readings
+                                    # then show the entered number moved by one digit. The row is
+                                    # moved by that digit and read again.
+                                    jump = next((known_window.offset(seen, wanted) for seen in texts
+                                                 if known_window.offset(seen, wanted)), 0)
+                                    cell = (rect[2] - rect[0]) / whole
+                                    moved = (round(rect[0] + jump * cell), rect[1], round(rect[2] + jump * cell), rect[3])
+                                    if jump and moved[0] >= 0 and moved[2] <= 1000 and time.monotonic() < ends:
+                                        rect = moved
+                                        shown, text, texts = judged(rect)
+                                return (with_row(layout, rect), text) if shown else None
 
                             if attempt.known_window is not None and attempt.known_window[1] != captured:
                                 earlier = attempt.known_window[0]

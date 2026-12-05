@@ -136,7 +136,7 @@ PULSE_ENTITY = f"sensor.{NAMESPACE}_zaehlerstand_live"
 CONSUMPTION_ENTITY = f"sensor.{NAMESPACE}_verbrauch_gesamt"
 ENERGY_ENTITY = f"sensor.{NAMESPACE}_verbrauch_gesamt_kwh"
 # 0.7.2: setup of a register without decimals - search with the entered reading as a guide.
-KNOWN_WINDOW_SECONDS = 50
+KNOWN_WINDOW_SECONDS = 150
 AUTO_TURN_IMAGES = 3
 AUTO_TURN_DIGITS = 3
 MAX_AUTO_TURNS = 3
@@ -3269,15 +3269,19 @@ def main():
                                 return None
                             ends = time.monotonic() + KNOWN_WINDOW_SECONDS
 
-                            def with_row(layout, rect):
-                                return Layout(layout.box, layout.rotation, layout.width,
+                            def with_row(layout, rect, turn=0):
+                                rotation = layout.rotation + turn
+                                box = layout.box
+                                width = layout.width if not turn else rotated_width(
+                                    box[2] - box[0], box[3] - box[1], rotation)
+                                return Layout(box, rotation, width,
                                               known_window.uniform_boxes(rect, whole), "known_window")
 
                             def reader(layout):
-                                def read_row(rect):
+                                def read_row(rect, turn=0):
                                     if stopped():
                                         return "?" * whole
-                                    trial = with_row(layout, rect)
+                                    trial = with_row(layout, rect, turn)
                                     return read_visible_digits(
                                         *register_for(trial)[:4], options["helle_ziffern"], active_rules["polarity"],
                                         profile=OCR_PROFILES[0], whole_digits=whole, fraction_digits=0,
@@ -3286,6 +3290,15 @@ def main():
                                 return read_row
 
                             evidence = 0
+                            window_reads = []
+
+                            def logged(read_row):
+                                def read_and_note(rect, turn=0):
+                                    text = read_row(rect, turn)
+                                    window_reads.append(f"{turn:+d}° {text}")
+                                    return text
+                                return read_and_note
+
                             if attempt.known_window is not None and attempt.known_window[1] != captured:
                                 earlier = attempt.known_window[0]
                                 text = reader(earlier)(known_window.row_of(earlier.digit_boxes))
@@ -3309,13 +3322,17 @@ def main():
                                         continue
                                     start = (window.box[0] * 1000 // register.width, window.box[1] * 1000 // register.height,
                                              window.box[2] * 1000 // register.width, window.box[3] * 1000 // register.height)
-                                rect, text, best = known_window.search(
-                                    start, wanted, reader(layout), min(ends, time.monotonic() + KNOWN_WINDOW_SECONDS / 2))
+                                reads_before = len(window_reads)
+                                rect, turn, text, best = known_window.search(
+                                    start, wanted, logged(reader(layout)),
+                                    min(ends, time.monotonic() + KNOWN_WINDOW_SECONDS * 2 / 3))
                                 evidence = max(evidence, best)
+                                debug_log.record(kind="setup_known_window", step="found" if rect is not None else "searched",
+                                                 reading=text, box=list(layout.box), rotation=layout.rotation,
+                                                 turn=turn, row=list(rect) if rect is not None else list(start),
+                                                 best=best, reads=window_reads[reads_before:][:12])
                                 if rect is not None:
-                                    attempt.known_window = (with_row(layout, rect), captured)
-                                    debug_log.record(kind="setup_known_window", step="found", reading=text,
-                                                     box=list(layout.box), rotation=layout.rotation, row=list(rect))
+                                    attempt.known_window = (with_row(layout, rect, turn), captured)
                             attempt.window_evidence.append(evidence)
                             return None
 

@@ -15,7 +15,7 @@ def row_reader(true_rect, text):
     true_cell = (true_rect[2] - true_rect[0]) / count
     calls = []
 
-    def read(rect):
+    def read(rect, turn=0):
         calls.append(rect)
         cell = (rect[2] - rect[0]) / count
         if not (rect[1] <= true_rect[1] + 30 and rect[3] >= true_rect[3] - 30):
@@ -53,22 +53,36 @@ class KnownWindow(TestCase):
 
     def test_row_one_digit_off_and_too_wide_is_found(self):
         read, calls = row_reader((227, 416, 844, 588), "00501")
-        rect, text, best = known_window.search((55, 416, 741, 588), self.WANTED, read, deadline=1, clock=lambda: 0)
+        rect, _turn, text, best = known_window.search((55, 416, 741, 588), self.WANTED, read, deadline=1, clock=lambda: 0)
         self.assertIsNotNone(rect)
         self.assertTrue(known_window.accepts(text, self.WANTED))
         self.assertLessEqual(len(calls), 8, "the shifted digits lead straight to the row")
         self.assertGreaterEqual(best, 4)
 
     def test_nothing_is_found_where_no_digits_are(self):
-        rect, text, best = known_window.search((100, 400, 800, 600), self.WANTED, lambda rect: "?????",
-                                               deadline=1, clock=lambda: 0)
+        rect, _turn, text, best = known_window.search((100, 400, 800, 600), self.WANTED, lambda rect, turn: "?????",
+                                                      deadline=1, clock=lambda: 0)
         self.assertEqual((rect, text, best), (None, None, 0))
 
     def test_other_digits_are_not_taken_for_the_reading(self):
         read, _ = row_reader((200, 400, 800, 600), "73914")
-        rect, _, best = known_window.search((200, 400, 800, 600), self.WANTED, read, deadline=1, clock=lambda: 0)
+        rect, _, _, best = known_window.search((200, 400, 800, 600), self.WANTED, read, deadline=1, clock=lambda: 0)
         self.assertIsNone(rect)
         self.assertLess(best, 3)
+
+    def test_thin_last_digit_needs_a_flat_straight_row(self):
+        """0.7.5: the 1 at the end only reads from a flat row turned a little."""
+        calls = []
+
+        def read(rect, turn=0):
+            calls.append((rect, turn))
+            flat = rect[3] - rect[1] <= 240
+            return "?0501" if flat and turn == -4 else "?050?"
+
+        rect, turn, text, _ = known_window.search((100, 330, 900, 620), self.WANTED, read, deadline=1, clock=lambda: 0)
+        self.assertEqual((turn, text), (-4, "?0501"))
+        self.assertLessEqual(rect[3] - rect[1], 240)
+        self.assertLessEqual(len(calls), 6)
 
     def test_search_stops_at_the_deadline(self):
         ticks = iter(range(100))

@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.5 – 05.12.2026
+
+- **Suche mit eingegebenem Stand findet kleine Ziffern.** Auf kleinen Ziffern wird eine schmale 1 am Ende der Reihe nur gelesen, wenn die Reihe knapp um die Ziffern liegt und gerade steht. Die Suche probiert bei einer fast passenden Reihe jetzt flachere, leicht verschobene und um wenige Grad gedrehte Reihen durch. Sie darf pro Bild länger suchen und schreibt ins Protokoll, was sie gelesen hat.
+- *English:* The search with the entered reading finds small digits. On small digits a thin 1 at the end of the row is only read when the row fits closely around the digits and lies straight. For a row that nearly fits, the search now tries flatter, slightly moved rows and rows turned by a few degrees. It may search longer per picture and logs what it read.
+
 ## 0.7.4 – 05.12.2026
 
 - **Ersteinrichtung: Wasserzähler ohne Nachkommastellen vorbelegt.** Wer im Schritt „Zähler beschreiben“ die Zählerart Wasser wählt, bekommt die Nachkommastellen auf 0 gestellt und einen kurzen Hinweis dazu: Bei Zählern mit kleinen Zeigern zählen nur die Ziffernrollen, die Zeiger liest die App zusätzlich. Vorher blieb die Vorgabe mit drei Nachkommastellen stehen, und die Einrichtung suchte eine Ziffernreihe, die es auf solchen Zählern nicht gibt. Die Zahl lässt sich weiterhin ändern, zum Beispiel für Wasserzähler mit acht Rollen.

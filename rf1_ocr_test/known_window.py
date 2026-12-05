@@ -84,26 +84,31 @@ def offset(text, wanted):
     return best[1]
 
 
-def search(start, wanted, read, deadline, *, clock=time.monotonic):
-    """Move and resize the row until the read digits are the entered reading.
+TURNS = (0, -4, 4)
+
+
+def search(start, wanted, read, deadline, *, clock=time.monotonic, turns=TURNS):
+    """Move, resize and turn the row until the read digits are the entered reading.
 
     ``start``: rectangle to begin with. ``wanted``: the digit strings that may stand there (the
-    entered reading and the next number). ``read(rect)`` returns the digits read from equally
-    wide cells across ``rect`` ("?" for an unread digit). Returns ``(rect, text, best)`` with
-    ``rect`` None when nothing fitted; ``best`` is the highest number of matching digits seen.
+    entered reading and the next number). ``read(rect, turn)`` returns the digits read from
+    equally wide cells across ``rect`` with the register turned by ``turn`` degrees more ("?" for
+    an unread digit). Returns ``(rect, turn, text, best)`` with ``rect`` None when nothing
+    fitted; ``best`` is the highest number of matching digits seen.
     """
     count = len(wanted[0])
     seen = {}
 
-    def score(rect):
+    def score(rect, turn=0):
         rect = tuple(int(round(value)) for value in rect)
-        if rect not in seen:
+        key = (rect, turn)
+        if key not in seen:
             if not valid(rect, count) or clock() >= deadline:
                 return None
-            text = read(rect)
+            text = read(rect, turn)
             matches, wrong = best_agreement(text, wanted)
-            seen[rect] = (matches * 2 - wrong * 3, matches, text)
-        return seen[rect]
+            seen[key] = (matches * 2 - wrong * 3, matches, text)
+        return seen[key]
 
     def moved(rect, shift=0.0, widen=1.0, lift=0.0, heighten=1.0):
         left, top, right, bottom = rect
@@ -113,6 +118,9 @@ def search(start, wanted, read, deadline, *, clock=time.monotonic):
         half_width, half_height = (right - left) * widen / 2, height * heighten / 2
         return (max(0, centre_x - half_width), max(0, centre_y - half_height),
                 min(FULL, centre_x + half_width), min(FULL, centre_y + half_height))
+
+    def done(rect, turn, text):
+        return tuple(int(round(part)) for part in rect), turn, text
 
     best_seen = 0
     # First the row as found. Digits that are the entered reading, only one or two places off,
@@ -127,6 +135,30 @@ def search(start, wanted, read, deadline, *, clock=time.monotonic):
     steps = ({"widen": .9}, {"widen": 1.1}, {"shift": -.25}, {"shift": .25}, {"lift": -.15}, {"lift": .15},
              {"heighten": 1.25}, {"heighten": .8})
 
+    def tighten(rect):
+        """A row that is nearly right: lower, higher and flatter rows, each a little turned.
+
+        0.7.5: on small digits a thin 1 at the end of the row only reads from a row that fits
+        its height closely and lies straight. No single step shows the way there, so the few
+        likely rows are simply tried.
+        """
+        nonlocal best_seen
+        for heighten in (.8, 1.0, .65):
+            for lift in (0.0, .12, -.12):
+                for turn in turns:
+                    if heighten == 1.0 and not lift and not turn:
+                        continue
+                    trial = moved(rect, lift=lift, heighten=heighten)
+                    result = score(trial, turn)
+                    if result is None:
+                        continue
+                    best_seen = max(best_seen, result[1])
+                    if accepts(result[2], wanted):
+                        return done(trial, turn, result[2])
+                if clock() >= deadline:
+                    return None
+        return None
+
     def refine(value, rect):
         """Fine steps around a row, one change at a time, keeping what helps."""
         nonlocal best_seen
@@ -139,7 +171,7 @@ def search(start, wanted, read, deadline, *, clock=time.monotonic):
                     continue
                 best_seen = max(best_seen, result[1])
                 if accepts(result[2], wanted):
-                    return tuple(int(round(part)) for part in trial), result[2]
+                    return done(trial, 0, result[2])
                 if result[0] > value:
                     value, rect, improved = result[0], trial, True
             if not improved or clock() >= deadline:
@@ -155,10 +187,10 @@ def search(start, wanted, read, deadline, *, clock=time.monotonic):
             continue
         best_seen = max(best_seen, result[1])
         if accepts(result[2], wanted):
-            return tuple(int(round(value)) for value in rect), result[2], best_seen
+            return (*done(rect, 0, result[2]), best_seen)
         if result[1] >= count - 2 and result[0] == result[1] * 2:
             # Nearly there (no digit contradicts): adjust this row before trying others.
-            found = refine(result[0], rect)
+            found = tighten(rect) or refine(result[0], rect)
             if found is not None:
                 return (*found, best_seen)
         seeds.append((result[0], rect))
@@ -169,7 +201,7 @@ def search(start, wanted, read, deadline, *, clock=time.monotonic):
         found = refine(value, rect)
         if found is not None:
             return (*found, best_seen)
-    return None, None, best_seen
+    return None, 0, None, best_seen
 
 
 def wanted_readings(known, digits, flow_lph, now):

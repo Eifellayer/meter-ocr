@@ -1090,6 +1090,9 @@ EN_UI = {
     "Kamerabild des Zählers": "Camera picture of the meter",
     "Das Kamerabild erscheint hier, sobald die Bildquelle gewählt ist.": "The camera picture appears here once the image source is chosen.",
     "Kamerabild neu laden": "Reload camera picture",
+    "<strong>Zeiger (Schattenmodus)</strong> So sieht die App die kleinen Zeiger bei der letzten Prüfung: grün der erkannte Zeiger, daneben die abgelesene Ziffer. Die Zeiger laufen nur mit und ändern den Zählerstand nicht.":
+        "<strong>Pointer dials (shadow mode)</strong> This is how the app saw the small pointer dials at the last check: the pointer found in green, the digit read beside it. The dials only run along and do not change the meter reading.",
+    "Kleine Zeiger des Zählers mit eingezeichneter Erkennung": "Small pointer dials of the meter with the detection drawn in",
     "Fallback-Zählerstand (optional)": "Fallback meter reading (optional)",
     "Stand abgelesen am": "Reading recorded at",
     "ⓘ Wie wird der Fallback verwendet?": "ⓘ How is the fallback used?",

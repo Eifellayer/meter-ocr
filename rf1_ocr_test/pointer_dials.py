@@ -136,6 +136,9 @@ def surroundings(small, rows, points):
     return (total / count) / sum(light_colour(small)) if count else 0.0
 
 
+LIT_SHARE = .4
+
+
 def find_pointers(image):
     """The red pointers of the picture with their positions in picture pixels."""
     width, height = image.size
@@ -150,11 +153,17 @@ def find_pointers(image):
     for points in areas[:12]:
         shape = pointer(points)
         # A pointer is a drop on the lit dial face, not a red reflection at the dark rim.
-        if (1.15 <= shape["elongation"] <= 4.5 and shape["asymmetry"] >= 1.08
-                and surroundings(small, rows, points) >= .08):
+        lit = surroundings(small, rows, points)
+        if 1.15 <= shape["elongation"] <= 4.5 and shape["asymmetry"] >= 1.08 and lit >= .08:
+            shape["lit"] = lit
             shapes.append(shape)
     if not shapes:
         return []
+    # 0.7.14: in a bright picture the dark surroundings of the meter are reddish too and gave
+    # large red areas that pushed the real pointers out. Pointers stand on the lit face: areas
+    # in clearly darker surroundings than the best lit one are not pointers.
+    brightest = max(shape["lit"] for shape in shapes)
+    shapes = [shape for shape in shapes if shape["lit"] >= brightest * LIT_SHARE]
     # Pointers of one meter have the same size and are the largest red things on the dial.
     reference = shapes[min(1, len(shapes) - 1)]["area"]
     shapes = [shape for shape in shapes if reference * .3 <= shape["area"] <= reference * 2.5]
@@ -354,3 +363,46 @@ def combine(whole, reading, previous=None):
               and total + 1 >= previous - 1e-9):
             total += 1  # the dial has passed 0, the roller still shows the old number
     return round(total, len(reading["digits"]))
+
+
+def picture(image, shapes, result=None, size=480):
+    """The dials cut from the picture with every pointer found drawn in, as a JPEG (0.7.14).
+
+    Shown in the overview so that it can be seen what the app takes for the pointers. ``result``
+    of ``read_pointers`` adds the digit read from each dial.
+    """
+    import io
+    from PIL import ImageDraw
+
+    if not shapes:
+        return None
+    xs = [shape["centre"][0] for shape in shapes]
+    ys = [shape["centre"][1] for shape in shapes]
+    spread = max(max(xs) - min(xs), max(ys) - min(ys), 60)
+    margin = spread * .35
+    box = (max(0, int(min(xs) - margin)), max(0, int(min(ys) - margin)),
+           min(image.width, int(max(xs) + margin)), min(image.height, int(max(ys) + margin)))
+    cut = image.crop(box).convert("RGB")
+    scale = size / max(cut.size)
+    cut = cut.resize((max(1, round(cut.width * scale)), max(1, round(cut.height * scale))))
+    draw = ImageDraw.Draw(cut)
+    digits = {}
+    if result:
+        for place, (centre, digit) in enumerate(zip(result["centres"], result["digits"])):
+            digits[tuple(centre)] = (place, digit)
+    reach = spread * scale * .13
+    for shape in shapes:
+        x, y = (shape["centre"][0] - box[0]) * scale, (shape["centre"][1] - box[1]) * scale
+        angle = math.radians(shape["angle"])
+        tip = (x + reach * math.sin(angle), y - reach * math.cos(angle))
+        draw.ellipse((x - reach, y - reach, x + reach, y + reach), outline=(60, 220, 120), width=2)
+        draw.line((x, y, *tip), fill=(60, 220, 120), width=3)
+        known = digits.get(tuple(round(part) for part in shape["centre"]))
+        if known is not None:
+            label = f"{known[1]}"
+            draw.rectangle((x + reach * .7, y - reach - 16, x + reach * .7 + 16, y - reach + 2), fill=(0, 0, 0))
+            draw.text((x + reach * .7 + 4, y - reach - 14), label, fill=(255, 255, 255))
+    with io.BytesIO() as buffer:
+        cut.save(buffer, "JPEG", quality=85)
+        return buffer.getvalue()
+

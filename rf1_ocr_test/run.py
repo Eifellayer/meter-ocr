@@ -121,6 +121,7 @@ TEST_IMAGE = Path(f"{DATA_ROOT}/ocr-testvorschau.jpg")
 AUTOMATIC_PREVIEW = Path(f"{DATA_ROOT}/ocr-automatikvorschau.jpg")
 TEST_SOURCE_IMAGE = Path(f"{DATA_ROOT}/ocr-testbild.jpg")
 HISTORY = Path(f"{DATA_ROOT}/kontrollmessung.json")
+POINTER_PICTURE = HISTORY.with_name("zeiger.jpg")
 # Written by the Supervisor for the whole app; every meter reads the same file.
 OPTIONS = Path(f"{SHARED_ROOT}/options.json")
 EFFECTIVE_OPTIONS = Path(f"{DATA_ROOT}/rf1-settings.json")
@@ -2076,6 +2077,13 @@ def pointer_reading(history, picture, rules, reading, token, image_time, *, rota
                      digits="".join(str(digit) for digit in result["digits"]) if result else None,
                      values=result["values"] if result else None, mismatch=result["mismatch"] if result else None,
                      angles=[round(shape["angle"]) for shape in shapes], fixed=fixed_key)
+    # 0.7.14: what the app takes for the pointers is drawn into a picture for the overview.
+    try:
+        drawn = pointer_dials.picture(image, shapes, result)
+        if drawn:
+            atomic_write(POINTER_PICTURE, drawn, 0o600)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"Zeigerbild konnte nicht gespeichert werden: {type(error).__name__}")
     if result is None:
         return ""
     count = len(result["digits"])
@@ -3406,35 +3414,55 @@ def main():
                                 rect = known_window.fit_row(register_for(layout)[0], start, whole)
                                 if rect is None:
                                     return None
-                                wide = known_window.grown(rect, 1.08, 1.3)
-                                texts = []
-                                # 0.7.13: the two readers taken over from VisionState read the fitted
-                                # row first, when they are built in. They were trained on such
-                                # rollers and read blurred digits the text recognition leaves open.
-                                try:
-                                    fitted_register = register_for(with_row(layout, rect))
-                                    cells = [*fitted_register[2], *fitted_register[3]]
-                                    for read_rollers in (wheel_shadow.read, paddle_shadow.read):
-                                        result = read_rollers(fitted_register[0], cells)
-                                        reading = result.get("reading") if isinstance(result, dict) else None
-                                        if (isinstance(reading, str) and len(reading) == whole
-                                                and all(sign.isdigit() or sign == "?" for sign in reading)):
-                                            texts.append(reading)
-                                except (OSError, ValueError, TypeError, RuntimeError, IndexError) as error:
-                                    print(f"Rollen-Leser in der Einrichtung nicht nutzbar: {type(error).__name__}")
-                                roller_reads = len(texts)
-                                shown, text = known_window.vote(texts, wanted) if texts else (False, "")
-                                for place, profile in ((rect, OCR_PROFILES[0]), (wide, OCR_PROFILES[0]),
-                                                       (rect, OCR_PROFILES[1]), (wide, OCR_PROFILES[1])):
-                                    if shown or time.monotonic() >= ends or stopped():
-                                        break
-                                    texts.append(reader(layout, profile)(place))
-                                    shown, text = known_window.vote(texts, wanted)
-                                debug_log.record(kind="setup_known_window", step="fitted", shown=bool(texts) and shown,
-                                                 reading=text if texts else "", box=list(layout.box),
-                                                 rotation=layout.rotation, row=list(rect), reads=texts,
-                                                 roller_reads=roller_reads)
-                                return (with_row(layout, rect), text) if texts and shown else None
+                                def judged(rect):
+                                    wide = known_window.grown(rect, 1.08, 1.3)
+                                    texts = []
+                                    # 0.7.13: the two readers taken over from VisionState read the
+                                    # fitted row first, when they are built in. They were trained on
+                                    # such rollers and read blurred digits the text recognition
+                                    # leaves open.
+                                    try:
+                                        fitted_register = register_for(with_row(layout, rect))
+                                        cells = [*fitted_register[2], *fitted_register[3]]
+                                        for read_rollers in (wheel_shadow.read, paddle_shadow.read):
+                                            result = read_rollers(fitted_register[0], cells)
+                                            reading = result.get("reading") if isinstance(result, dict) else None
+                                            if (isinstance(reading, str) and len(reading) == whole
+                                                    and all(sign.isdigit() or sign == "?" for sign in reading)):
+                                                texts.append(reading)
+                                    except (OSError, ValueError, TypeError, RuntimeError, IndexError) as error:
+                                        print(f"Rollen-Leser in der Einrichtung nicht nutzbar: {type(error).__name__}")
+                                    roller_reads = len(texts)
+                                    shown, text = known_window.vote(texts, wanted) if texts else (False, "")
+                                    for place, profile in ((rect, OCR_PROFILES[0]), (wide, OCR_PROFILES[0]),
+                                                           (rect, OCR_PROFILES[1]), (wide, OCR_PROFILES[1])):
+                                        if shown or time.monotonic() >= ends or stopped():
+                                            break
+                                        # A row seen one digit beside the counter is moved at once.
+                                        if any(known_window.offset(seen, wanted) for seen in texts):
+                                            break
+                                        texts.append(reader(layout, profile)(place))
+                                        shown, text = known_window.vote(texts, wanted)
+                                    debug_log.record(kind="setup_known_window", step="fitted", shown=bool(texts) and shown,
+                                                     reading=text if texts else "", box=list(layout.box),
+                                                     rotation=layout.rotation, row=list(rect), reads=texts,
+                                                     roller_reads=roller_reads)
+                                    return bool(texts) and shown, text, texts
+
+                                shown, text, texts = judged(rect)
+                                if not shown:
+                                    # 0.7.14: the digits fitted one place beside the counter (a thin 1 at
+                                    # its end is less dark than the edge of its window): the readings
+                                    # then show the entered number moved by one digit. The row is
+                                    # moved by that digit and read again.
+                                    jump = next((known_window.offset(seen, wanted) for seen in texts
+                                                 if known_window.offset(seen, wanted)), 0)
+                                    cell = (rect[2] - rect[0]) / whole
+                                    moved = (round(rect[0] + jump * cell), rect[1], round(rect[2] + jump * cell), rect[3])
+                                    if jump and moved[0] >= 0 and moved[2] <= 1000 and time.monotonic() < ends:
+                                        rect = moved
+                                        shown, text, texts = judged(rect)
+                                return (with_row(layout, rect), text) if shown else None
 
                             if attempt.known_window is not None and attempt.known_window[1] != captured:
                                 earlier = attempt.known_window[0]
@@ -4451,11 +4479,49 @@ def main():
                             previous_counter if isinstance(previous_counter, dict)
                             and previous_counter.get("source") == source_key else None, time.time())
 
+                        def roller_readers(layout):
+                            """0.7.14: the reading of the roller reader, checked by the line reader, or None.
+
+                            For counters with rollers and pointer dials set up with their own digit
+                            frames. The roller reader gives every digit; it counts when the line
+                            reader read at least all digits but one and contradicts none of them.
+                            """
+                            if (manual or not custom_boxes or fraction_digits
+                                    or active_rules.get("meter_display") != "mixed"):
+                                return None
+                            try:
+                                cells = [*layout[2], *layout[3]]
+                                rollers = wheel_shadow.read(layout[0], cells).get("reading")
+                                line = paddle_shadow.read(layout[0], cells).get("reading")
+                            except (OSError, ValueError, TypeError, RuntimeError, IndexError, AttributeError):
+                                return None
+                            if not (isinstance(rollers, str) and rollers.isdigit() and len(rollers) == integer_digits
+                                    and isinstance(line, str) and len(line) == integer_digits):
+                                return None
+                            read_by_line = sum(1 for sign in line if sign.isdigit())
+                            if read_by_line < integer_digits - 1 or any(
+                                    sign.isdigit() and sign != digit for sign, digit in zip(line, rollers)):
+                                return None
+                            return rollers
+
                         def read_layout(layout, profile):
                             if digital_display and read_state["source"] == "lcd":
                                 # Seven segments are read from their fields, not by text recognition.
                                 return lcd.read_strip(layout[0], [*layout[2], *layout[3]], integer_digits,
                                                       bool(options["helle_ziffern"]))
+                            by_rollers = roller_readers(layout)
+                            if by_rollers is not None:
+                                # The text recognition used so far reads along in shadow mode: its
+                                # reading is only written to the log beside the one that counts.
+                                try:
+                                    shadow = read_visible_digits(
+                                        *layout[:4], options["helle_ziffern"], active_rules["polarity"], profile=profile,
+                                        whole_digits=integer_digits, fraction_digits=fraction_digits, prefer_boxes=True)
+                                except (OSError, ValueError) as error:
+                                    shadow = type(error).__name__
+                                debug_log.record(kind="reader_choice", reading=by_rollers, text_recognition=shadow,
+                                                 same=shadow == by_rollers)
+                                return by_rollers
                             return read_visible_digits(
                                 *layout[:4], options["helle_ziffern"],
                                 manual_options["polarity"] if manual else active_rules["polarity"],

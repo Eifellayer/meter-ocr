@@ -617,6 +617,8 @@ EN_UI = {
     "Setzt die AI-Meter-Reader-Einstellungen und Prüfhistorie auf Standardwerte zurück und entfernt gespeicherte Testbilder. Die Home-Assistant-App-Konfiguration und vorhandenen Entitäten bleiben erhalten.":
         "Resets AI Meter Reader settings and check history to defaults and removes saved test images. Home Assistant app configuration and existing entities are kept.",
     "Auf Werkseinstellungen zurücksetzen": "Restore factory settings",
+    "Das Zurücksetzen betrifft nur diesen Zähler. Weitere Zähler bleiben unverändert.":
+        "The reset only affects this meter. Other meters stay unchanged.",
     "Werkseinstellungen wiederherstellen?": "Restore factory settings?",
     "Gespeicherte Bildquelle, OCR- und Benachrichtigungseinstellungen, Prüfhistorie und Testbilder werden zurückgesetzt. Home-Assistant-App-Konfiguration und Entitätsnamen bleiben erhalten.":
         "Saved image source, OCR and notification settings, check history, and test images will be reset. Home Assistant app configuration and entity IDs will be kept.",

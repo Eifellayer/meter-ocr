@@ -57,6 +57,16 @@ def usable_known_good_geometry(saved, scopes, digits):
     return None
 
 
+def picture_orientation(rules):
+    """Quarter turn and mirroring of the picture, empty for a picture used as it comes.
+
+    0.7.3: a frame belongs to the picture as it was turned when the frame was found.
+    """
+    turn = (rules.get("image_rotation") or 0) % 360
+    mirrored = rules.get("image_mirrored") is True
+    return [turn, mirrored] if turn or mirrored else []
+
+
 def calibration_source_id(source):
     return hashlib.sha256(json.dumps(without_light(source), sort_keys=True).encode()).hexdigest()
 
@@ -186,11 +196,12 @@ class SetupStore:
         # Source mode, reference sensor, light, polarity or display style do not, and a
         # changed setting there must not throw away a frame that read for hours (20.11.).
         camera = source.get("camera") or str(source.get("url") or "").rstrip("/")
-        return calibration_source_id(["known-good", camera, rules["integer_digits"], rules["fraction_digits"]])
+        return calibration_source_id(["known-good", camera, rules["integer_digits"], rules["fraction_digits"],
+                                      *picture_orientation(rules)])
 
     def legacy_known_good_scope(self, rules, source):
         format_keys = ("integer_digits", "fraction_digits", "meter_display", "polarity")
-        return calibration_source_id([source, [rules[key] for key in format_keys]])
+        return calibration_source_id([source, [rules[key] for key in format_keys], *picture_orientation(rules)])
 
     def geometry_layout(self, geometry, rules):
         box = crop_coordinates(geometry["crop"], geometry["width"], geometry["rotation"])
@@ -223,7 +234,8 @@ class SetupStore:
         rules, source = configuration
         relevant = ("integer_digits", "fraction_digits", "decimals", "polarity", "meter_display")
         # The app version belongs to the scope: frames found by an older version are not reused.
-        key = [without_light(source), [rules[name] for name in relevant], region, simplified, intensive, app_build()]
+        key = [without_light(source), [rules[name] for name in relevant], region, simplified, intensive, app_build(),
+               *picture_orientation(rules)]
         return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()
 
     def load_calibration_candidates(self, scope, rules):

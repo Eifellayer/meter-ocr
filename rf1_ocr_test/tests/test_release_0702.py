@@ -81,7 +81,8 @@ class KnownWindow(TestCase):
         self.assertEqual(known_window.wanted_readings(known, 5, 6000, 1000), ("00501", "00502"))
         later = known_window.wanted_readings(known, 5, 6000, 1000 + 3600)
         self.assertEqual((later[0], later[-1], len(later)), ("00501", "00508", 8))
-        self.assertEqual(known_window.wanted_readings(known, 5, 6000, 1000 + 5 * 3600), (),
+        self.assertEqual(len(known_window.wanted_readings(known, 5, 6000, 1000 + 5 * 3600)), 32)
+        self.assertEqual(known_window.wanted_readings(known, 5, 6000, 1000 + 40 * 3600), (),
                          "an old entry no longer says which digits stand there")
         self.assertEqual(known_window.wanted_readings(None, 5, 6000, 0), ())
         self.assertEqual(known_window.wanted_readings({"value": 99_999_000, "time": 0}, 5, 0, 0), ("99999",))

@@ -186,7 +186,9 @@ class ZaehlerkameraFirmwareTest(unittest.TestCase):
                 # Proven on weak Wi-Fi: never turn these back.
                 self.assertEqual(camera["external_clock"]["frequency"], "20MHz")
                 self.assertEqual(camera["idle_framerate"], "0.05 fps")
-                self.assertEqual(camera["resolution"], "800x600")
+                # 1.0.2: the largest size for every board; the camera driver limits it to what the
+                # built-in chip delivers, so small digits get the full resolution everywhere.
+                self.assertEqual(camera["resolution"], "2560x1920")
                 self.assertIn("psram", config)
 
     def test_no_pin_is_used_twice(self):

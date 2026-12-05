@@ -45,8 +45,10 @@ esp32_camera:
   external_clock:
     # Höchster Takt, den ESPHome zulässt; 10 MHz brachte keine stabilere Funkstrecke.
     frequency: 20MHz
-  # Größere Bilder kommen bei manchen Kameras gar nicht erst an.
-  resolution: 800x600
+  # Größte Bildgröße, die ESPHome kennt. Der Kameratreiber begrenzt sie beim Start von selbst
+  # auf das, was der eingebaute Chip liefert (OV2640: 1600x1200, OV3660: 2048x1536,
+  # OV5640: 2560x1920). So nutzt jedes Board die volle Auflösung, ohne eigene Einstellung.
+  resolution: 2560x1920
   jpeg_quality: ${jpeg_qualitaet}
   max_framerate: 2 fps
   # Im Leerlauf fast keine Bilder: jedes Leerlaufbild belegt die Funkstrecke.

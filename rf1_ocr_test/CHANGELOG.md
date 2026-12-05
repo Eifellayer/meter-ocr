@@ -2,6 +2,13 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.6 – 05.12.2026
+
+- **Große Kamerabilder: suchen im Arbeitsmaß, lesen aus dem vollen Bild.** Liefert die Kamera Bilder mit mehr als 800 Pixeln Kantenlänge (Zählerkamera-Firmware ab 1.0.2), arbeiten Suche, Rahmen und alle gespeicherten Koordinaten weiter auf einem Bild mit höchstens 800 Pixeln. Nur die Ziffern werden aus dem vollen Kamerabild geschnitten und damit größer gelesen. Gespeicherte Rahmen bleiben nach einem Firmware-Update gültig, und die Suche wird durch die größeren Bilder nicht langsamer.
+- **Automatische Vierteldrehung zurückhaltender.** Die Selbsteinrichtung dreht das Bild nur noch selbst, solange sie gar nichts findet, das wie ein Zählwerk aussieht. Ein gefundenes, aber schlecht gelesenes Zählwerk ist kein Grund mehr zu drehen.
+- **Suche mit eingegebenem Stand greift früher.** Schon zwei passende Ziffern ohne Widerspruch starten die Feinsuche nach der passenden Reihe.
+- *English:* Large camera pictures: search on the working size, read from the full picture. When the camera delivers pictures with more than 800 pixels per side (meter camera firmware 1.0.2 and later), the search, the frames and all stored coordinates keep working on a picture of at most 800 pixels. Only the digits are cut from the full camera picture and so read larger. Stored frames stay valid after a firmware update, and larger pictures do not slow the search down. The automatic quarter turn is more careful: the setup only turns the picture itself while it finds nothing that looks like a counter. The search with the entered reading starts earlier: two matching digits without a contradiction start the close search for the fitting row.
+
 ## 0.7.5 – 05.12.2026
 
 - **Suche mit eingegebenem Stand findet kleine Ziffern.** Auf kleinen Ziffern wird eine schmale 1 am Ende der Reihe nur gelesen, wenn die Reihe knapp um die Ziffern liegt und gerade steht. Die Suche probiert bei einer fast passenden Reihe jetzt flachere, leicht verschobene und um wenige Grad gedrehte Reihen durch. Sie darf pro Bild länger suchen und schreibt ins Protokoll, was sie gelesen hat.

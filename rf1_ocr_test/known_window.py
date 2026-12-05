@@ -188,7 +188,7 @@ def search(start, wanted, read, deadline, *, clock=time.monotonic, turns=TURNS):
         best_seen = max(best_seen, result[1])
         if accepts(result[2], wanted):
             return (*done(rect, 0, result[2]), best_seen)
-        if result[1] >= count - 2 and result[0] == result[1] * 2:
+        if result[1] >= max(2, count - 3) and result[0] == result[1] * 2:
             # Nearly there (no digit contradicts): adjust this row before trying others.
             found = tighten(rect) or refine(result[0], rect)
             if found is not None:

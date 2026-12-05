@@ -691,6 +691,9 @@ white-space:pre-line;line-height:1.24em;text-align:center;animation:roll 2.2s li
 .setup-stepper li[data-state="current"]::before{{background:var(--accent);color:var(--accent-ink);border-color:transparent}}
 .setup-stepper li[data-state="done"]::before{{content:"✓";color:var(--accent);border-color:var(--accent)}}
 .setup-lead{{grid-column:1/-1;margin:0;font-size:1.02rem;line-height:1.45;color:var(--ink)}}
+.pointer-figure{{margin:1rem 0;display:grid;gap:.5rem}}
+.pointer-figure img{{max-width:min(100%,24rem);height:auto;border-radius:.6rem}}
+.pointer-figure figcaption{{font-size:.9rem;line-height:1.4}}
 .setup-question{{grid-column:1/-1;display:grid;gap:.6rem;padding:.2rem 0 .6rem}}
 .setup-question h3{{margin:0;font-size:1.12rem}}
 .choice-row{{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.6rem}}
@@ -1147,6 +1150,10 @@ body{{max-width:100rem}}
 <table><thead><tr><th>Versuch</th><th>Erkannter Stand</th></tr></thead><tbody></tbody></table>
 </details>
 <p class="settings-note frames-note" id="frames-note-overview">{frames_note}</p>
+<figure class="pointer-figure" id="pointer-figure" hidden>
+<figcaption><strong>Zeiger (Schattenmodus)</strong> So sieht die App die kleinen Zeiger bei der letzten Prüfung: grün der erkannte Zeiger, daneben die abgelesene Ziffer. Die Zeiger laufen nur mit und ändern den Zählerstand nicht.</figcaption>
+<img id="pointer-picture" alt="Kleine Zeiger des Zählers mit eingezeichneter Erkennung">
+</figure>
 <section class="consumption-panel" aria-labelledby="consumption-title">
 <h2 id="consumption-title">Verbrauch</h2>
 <dl class="consumption-summary">
@@ -2695,6 +2702,14 @@ setupForm.querySelector('[name="fraction_digits"]').addEventListener('change', e
   if (Number(precision.value) > maximum) precision.value = String(maximum);
   precision.dispatchEvent(new Event('change'));
 }});
+// 0.7.14: the picture of the pointer dials appears once the app has one.
+(() => {{
+  const figure = document.querySelector('#pointer-figure');
+  if (!figure) return;
+  const picture = figure.querySelector('img');
+  picture.addEventListener('load', () => {{ figure.hidden = false; }});
+  picture.src = 'zeiger.jpg?v=' + Date.now();
+}})();
 // 0.7.9: the meter is described with three questions and large buttons; the camera picture is
 // shown beside the digit count. 0.7.4: a water meter, and every counter with pointer dials,
 // usually shows whole cubic metres on its rollers.
@@ -5911,6 +5926,7 @@ def start_panel(
     if test_source_image is not None:
         images["/testbild.jpg"] = test_source_image
     images["/zaehlwerk.jpg"] = history_path.with_name("ocr-zaehlwerk.jpg")
+    images["/zeiger.jpg"] = history_path.with_name("zeiger.jpg")
     manual_settings_path = history_path.with_name("manual-test-settings.json")
     csrf_token = token_urlsafe(32)
     request_lock = Lock()

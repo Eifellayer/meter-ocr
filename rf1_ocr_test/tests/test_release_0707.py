@@ -50,5 +50,5 @@ class Directions(TestCase):
     def test_setup_tries_the_places_first(self):
         source = (Path(__file__).resolve().parents[1] / "run.py").read_text(encoding="utf-8")
         self.assertIn("register_scan.places(frame, whole, stopped)", source)
-        self.assertIn("for layout in [*attempt.window_scan, *(layout for layout, _score in ranked[:3])]:", source)
+        self.assertIn("for layout in [*attempt.window_scan,", source)
         self.assertIn("register_scan.py", (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf-8"))

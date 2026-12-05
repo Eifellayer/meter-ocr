@@ -3436,7 +3436,8 @@ def main():
                                                  places=[[list(place.box), place.rotation] for place in attempt.window_scan])
                             ranked = sorted((item for item in attempt.shortlist.items() if len(item[1]) == 3),
                                             key=lambda item: item[1][0], reverse=True)
-                            for layout in [*attempt.window_scan, *(layout for layout, _score in ranked[:3])]:
+                            for layout in [*attempt.window_scan,
+                                           *(known_window.roomy(layout, frame.size) for layout, _score in ranked[:3])]:
                                 if attempt.known_window is not None or time.monotonic() >= ends or stopped():
                                     break
                                 start = known_window.row_of(layout.digit_boxes)
@@ -3572,7 +3573,11 @@ def main():
                         else:
                             report_calibration("search")
                             attempt.presort_shadow = shadow_log.enabled(active_rules, "presort") and not attempt.automatic
-                            candidate = attempt.examine(
+                            # 0.7.11: while a row that showed the entered reading waits for its
+                            # second picture, the long roller search is left out: the picture goes
+                            # straight to the confirmation, so more pictures fit into the setup.
+                            candidate = None if (attempt.known_window is not None
+                                                 and attempt.remember_image(frame, captured)) else attempt.examine(
                                 frame, overlay, sample, captured,
                                 {**active_rules, "learned_flow_lph": learned_flow_limit(
                                     history, active_rules["max_flow_lph"])},

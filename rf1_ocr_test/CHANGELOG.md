@@ -2,6 +2,12 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.11 – 05.12.2026
+
+- **Selbsteinrichtung gibt gefundenen Rahmen Platz.** Die Rahmen der Rollensuche enden oft genau an der ersten oder letzten Ziffer. Diese Ziffer ist dann angeschnitten oder steht am äußersten Rand und wird nicht gelesen, egal wie die Reihe verschoben wird. Für die Suche mit eingegebenem Stand bekommt jeder Rahmen jetzt ringsum Platz.
+- **Zweites Bild ohne lange Suche.** Wartet eine Reihe, die den eingegebenen Stand gezeigt hat, auf ihre Bestätigung, geht das nächste Bild direkt in die Bestätigung. Die lange Rollensuche entfällt für dieses Bild, sodass mehr Bilder in die Einrichtungszeit passen.
+- *English:* The setup gives the frames it found some room. The frames of the roller search often end right at the first or last digit. That digit is then cut or stands at the very edge and is not read, however the row is moved. For the search with the entered reading every frame now gets room on all sides. Second picture without the long search: while a row that showed the entered reading waits for its confirmation, the next picture goes straight to the confirmation. The long roller search is left out for that picture, so more pictures fit into the setup time.
+
 ## 0.7.10 – 05.12.2026
 
 - **Selbsteinrichtung liest eine auf dem Kopf gefundene Ziffernreihe auch andersherum.** Die Suche fand das Zählwerk manchmal um eine halbe Drehung verkehrt. Weil eine 0 auch kopfüber wie eine 0 aussieht, zeigte so eine Reihe scheinbar einen Teil des eingegebenen Stands, und die Einrichtung suchte dort vergeblich weiter. Jetzt liest sie jeden Kandidaten einmal in beiden Richtungen und sucht mit der Richtung weiter, die mehr vom eingegebenen Stand zeigt.

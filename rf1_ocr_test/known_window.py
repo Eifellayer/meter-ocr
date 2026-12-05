@@ -8,6 +8,7 @@ entered reading. Every digit must really be read; nothing is filled in from the 
 """
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import replace
 
@@ -74,6 +75,51 @@ def trace(text, wanted):
     """How much of the entered reading a text shows: matching digits count, contradicting ones against."""
     matches, wrong = best_agreement(text, wanted)
     return matches * 2 - wrong * 3
+
+
+ROOM = .25  # of the shorter side of a frame, added on every side
+
+
+def turned_size(width, height, rotation):
+    """Size of a cut of ``width`` x ``height`` after turning it by ``rotation`` degrees."""
+    angle = math.radians(rotation)
+    return (abs(width * math.cos(angle)) + abs(height * math.sin(angle)),
+            abs(width * math.sin(angle)) + abs(height * math.cos(angle)))
+
+
+def roomy(layout, picture_size, room=ROOM):
+    """The same digit cells in a frame with room around it.
+
+    0.7.11: the frames of the roller search often end right at the first or last digit. Such a
+    digit is cut or stands at the very edge and is not read, however the row is moved.
+    """
+    if not layout.digit_boxes:
+        return layout
+    left, top, right, bottom = layout.box
+    margin = round(room * min(right - left, bottom - top))
+    box = (max(0, left - margin), max(0, top - margin),
+           min(picture_size[0], right + margin), min(picture_size[1], bottom + margin))
+    if box == tuple(layout.box):
+        return layout
+    old = turned_size(right - left, bottom - top, layout.rotation)
+    new = turned_size(box[2] - box[0], box[3] - box[1], layout.rotation)
+    # Turning keeps the middle of a cut in the middle; a frame grown unevenly at the edge of
+    # the picture moves its middle, which is carried along the turned axes.
+    shift_x = ((left + right) - (box[0] + box[2])) / 2
+    shift_y = ((top + bottom) - (box[1] + box[3])) / 2
+    angle = math.radians(layout.rotation)
+    move_x = shift_x * math.cos(angle) - shift_y * math.sin(angle)
+    move_y = shift_x * math.sin(angle) + shift_y * math.cos(angle)
+    offset_x = (new[0] - old[0]) / 2 + move_x
+    offset_y = (new[1] - old[1]) / 2 + move_y
+
+    def place(cell):
+        return (max(0, round((offset_x + cell[0] / FULL * old[0]) * FULL / new[0])),
+                max(0, round((offset_y + cell[1] / FULL * old[1]) * FULL / new[1])),
+                min(FULL, round((offset_x + cell[2] / FULL * old[0]) * FULL / new[0])),
+                min(FULL, round((offset_y + cell[3] / FULL * old[1]) * FULL / new[1])))
+
+    return replace(layout, box=box, width=max(1, round(new[0])), digit_boxes=tuple(place(cell) for cell in layout.digit_boxes))
 
 
 def upside_down(layout):

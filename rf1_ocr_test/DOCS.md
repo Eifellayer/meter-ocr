@@ -4,7 +4,7 @@
 
 ## Deutsch
 
-**Version 0.6.8 vom 04.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
+**Version 0.7.0 vom 05.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
 
 ### Einrichtung
 
@@ -104,6 +104,14 @@ light:
       - light.turn_off: blitz
 ```
 
+### Mehrere Zähler
+
+Unter dem Seitenkopf steht eine Zeile mit einem Knopf je Zähler. **Zähler verwalten** legt einen weiteren Zähler an (bis zu vier), benennt ihn um oder entfernt ihn wieder. Jeder Zähler hat seine eigene Kamera, eigene Einstellungen, eigene Statistik und eigene Sensoren; ein neuer Zähler beginnt mit dem Einrichtungsassistenten. Die Sensoren des ersten Zählers heißen wie bisher (`sensor.rf1_…`), die weiterer Zähler tragen die Nummer im Namen (`sensor.rf1_z2_…`). Wird ein Zähler entfernt, bleiben seine Daten in einem umbenannten Ordner erhalten; seine Sensoren liefern dann keine neuen Werte mehr.
+
+### Wasserzähler mit Zeigern
+
+Viele Wasserzähler zeigen ganze Kubikmeter auf Rollen und die Nachkommastellen auf kleinen Zifferblättern mit rotem Zeiger (x0,1 bis x0,0001). Richte den Zähler mit der Zählerart **Wasser** und so vielen Nachkommastellen ein, wie die Rollen zeigen (oft keine). Nach jeder erfolgreichen Prüfung sucht die App die roten Zeiger im Bild und meldet zusätzlich `sensor.rf1_zeiger_nachkomma` (Nachkommastellen aus den Zeigern) und `sensor.rf1_zaehlerstand_genau` (Zählerstand einschließlich dieser Stellen). Die Reihenfolge der Zifferblätter muss nicht eingestellt werden: Jedes Zifferblatt wiederholt das nächstfeinere, daran erkennt die App die Reihenfolge und gleicht kleine Messfehler aus. Werden nicht alle Zeiger gefunden oder liegt das Ergebnis unter dem letzten Stand, bleibt der genaue Stand unverändert. Die Zeiger müssen im Bild liegen und beleuchtet sein. Die Funktion ist neu und bisher an wenigen Bildern erprobt.
+
 ### Digitale Zähler (LCD, z. B. Stromzähler)
 
 Für Zähler mit Digitalanzeige (7-Segment-Ziffern) unter *Einrichtung* die **Anzeigeart „digital“** wählen. Die App sucht dann das Ziffernfeld der Anzeige selbst, gleicht schräg stehende Ziffern aus und liest jede Ziffer aus ihren Segmenten – ohne Texterkennung. Das gilt für den Test mit eigenem Foto und für die automatischen Prüfungen. Spiegelungen auf der Anzeige verdecken Segmente; unklare Ziffern erscheinen als „?“. Die Selbsteinrichtung ist für Digitalanzeigen noch nicht angepasst. Seit 0.6.0 braucht die Digitalanzeige keine Selbsteinrichtung mit Rahmensuche mehr: Nach dem Umstellen der Anzeigeart laufen die Prüfungen sofort, und „Selbsteinrichtung starten“ sucht die Ziffernzeile einfach neu. Ist ein Segment halb verdeckt oder überstrahlt, bleibt die Stelle offen („?“), statt eine falsche Ziffer zu melden.
@@ -145,7 +153,7 @@ Nach einem App-Update oder Neustart lädt die geöffnete Weboberfläche selbst n
 
 ## English
 
-**Version 0.6.8 (4 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
+**Version 0.7.0 (5 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
 
 ### Setup
 
@@ -244,6 +252,14 @@ light:
       - delay: 30s
       - light.turn_off: blitz
 ```
+
+### Several meters
+
+A row with one button per meter sits under the page header. **Manage meters** adds a further meter (up to four), renames or removes it. Every meter has its own camera, settings, statistics and sensors; a new meter starts with the setup assistant. The sensors of the first meter keep their names (`sensor.rf1_…`), those of further meters carry the number (`sensor.rf1_z2_…`). When a meter is removed, its data is kept in a renamed folder; its sensors then stop delivering new values.
+
+### Water meters with pointer dials
+
+Many water meters show whole cubic metres on rollers and the decimals on small dials with a red pointer (x0.1 to x0.0001). Set the meter up with the meter kind **Water** and as many decimals as the rollers show (often none). After every successful check the app looks for the red pointers in the picture and also reports `sensor.rf1_zeiger_nachkomma` (decimals from the pointers) and `sensor.rf1_zaehlerstand_genau` (reading including them). The order of the dials need not be set: every dial repeats the next finer one, which tells the app the order and evens out small measuring errors. When not all pointers are found or the result is below the last reading, the precise reading is left as it was. The pointers must be in the picture and lit. The feature is new and tried on few pictures so far.
 
 ### Digital meters (LCD, e.g. electricity meters)
 

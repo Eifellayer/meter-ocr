@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 from PIL import Image, ImageDraw, ImageOps
 from websocket import WebSocketException
 
-from app_channel import APP_NAME, CHECK_ENTITY, LABEL_SUFFIX, NAMESPACE
+from app_channel import APP_NAME, CHECK_ENTITY, DATA_ROOT, LABEL_SUFFIX, NAMESPACE, PANEL_ADDRESS, SHARED_ROOT, SLOT
 
 from checks import (
     DEFAULT_INTERVAL_MINUTES, FRESH_SAMPLE_AGE, RETRY_INTERVAL, REVIEW_AFTER, OCR_PROFILES,
@@ -79,6 +79,8 @@ import paddle_shadow
 import lcd
 import glyph_match
 import kit_camera
+import meters
+import pointer_dials
 from layout import (MANUAL_ROW_UNCLEAR, PARTLY_UNCLEAR, RAW_ROW_UNCLEAR, digit_row_tilt, fine_rotation as valid_fine_rotation, crop_coordinates, find_digit_row,
                     digit_box_settings, find_raw_digit_row, normalize_digit_boxes, glyph_clipped, glare_slots, roll_center, rotated_width, scale_digit_boxes, turn_crop)
 import digit_library
@@ -113,17 +115,18 @@ GOOD_IMAGE = Path(f"/media/{NAMESPACE}/letzter_treffer.jpg")
 # serial number or meter plate ends up in the picture.
 DIGIT_FIELD_IMAGE = Path(f"/media/{NAMESPACE}/zaehlerfeld.jpg")
 DIGIT_FIELD_MARGIN = .2
-TEST_IMAGE = Path("/data/ocr-testvorschau.jpg")
-AUTOMATIC_PREVIEW = Path("/data/ocr-automatikvorschau.jpg")
-TEST_SOURCE_IMAGE = Path("/data/ocr-testbild.jpg")
-HISTORY = Path("/data/kontrollmessung.json")
-OPTIONS = Path("/data/options.json")
-EFFECTIVE_OPTIONS = Path("/data/rf1-settings.json")
-AUTO_RULES = Path("/data/auto-pruefregeln.json")
-AUTO_PAUSED = Path("/data/automatic-paused.json")
-LANGUAGE_MODES = Path("/data/rf1-language.json")
-NOTIFICATIONS = Path("/data/benachrichtigungen.json")
-SOURCE_SETTINGS = Path("/data/bildquelle.json")
+TEST_IMAGE = Path(f"{DATA_ROOT}/ocr-testvorschau.jpg")
+AUTOMATIC_PREVIEW = Path(f"{DATA_ROOT}/ocr-automatikvorschau.jpg")
+TEST_SOURCE_IMAGE = Path(f"{DATA_ROOT}/ocr-testbild.jpg")
+HISTORY = Path(f"{DATA_ROOT}/kontrollmessung.json")
+# Written by the Supervisor for the whole app; every meter reads the same file.
+OPTIONS = Path(f"{SHARED_ROOT}/options.json")
+EFFECTIVE_OPTIONS = Path(f"{DATA_ROOT}/rf1-settings.json")
+AUTO_RULES = Path(f"{DATA_ROOT}/auto-pruefregeln.json")
+AUTO_PAUSED = Path(f"{DATA_ROOT}/automatic-paused.json")
+LANGUAGE_MODES = Path(f"{DATA_ROOT}/rf1-language.json")
+NOTIFICATIONS = Path(f"{DATA_ROOT}/benachrichtigungen.json")
+SOURCE_SETTINGS = Path(f"{DATA_ROOT}/bildquelle.json")
 ENTITY = f"sensor.{NAMESPACE}_kontrollbild"
 CORE_URL = f"http://supervisor/core/api/states/{ENTITY}"
 OCR_ENTITY = f"sensor.{NAMESPACE}_ocr_zaehlerstand"
@@ -131,6 +134,9 @@ OCR_ENTITY = f"sensor.{NAMESPACE}_ocr_zaehlerstand"
 PULSE_ENTITY = f"sensor.{NAMESPACE}_zaehlerstand_live"
 CONSUMPTION_ENTITY = f"sensor.{NAMESPACE}_verbrauch_gesamt"
 ENERGY_ENTITY = f"sensor.{NAMESPACE}_verbrauch_gesamt_kwh"
+# 0.7.0: water meters - decimals from the red pointer dials and the reading including them.
+POINTER_ENTITY = f"sensor.{NAMESPACE}_zeiger_nachkomma"
+PRECISE_ENTITY = f"sensor.{NAMESPACE}_zaehlerstand_genau"
 MAX_IMAGE_PIXELS = 4_000_000
 LIVE_CAPTURE_WINDOW_SECONDS = 20
 LIVE_CAPTURE_MAX_ATTEMPTS = 10
@@ -1953,6 +1959,61 @@ def publish_standalone(history, camera, token, kind="gas"):
     publish_state(f"http://supervisor/core/api/states/{OCR_ENTITY}", payload, token)
 
 
+def pointer_reading(history, picture, rules, reading, token, image_time, *, rotation_adjustment=0, publish=None):
+    """Water meter: read the red pointer dials and publish the reading with decimals (0.7.0).
+
+    ``reading`` is the text read from the rollers. The rollers stay the reading of the app; the
+    pointers add the decimals in two sensors of their own. Returns a short remark for the check
+    detail, "" when the meter has no readable pointers.
+    """
+    if rules.get("meter_kind") != "water":
+        return ""
+    publish = publish or publish_state
+    try:
+        with Image.open(io.BytesIO(picture)) as opened:
+            if opened.width * opened.height > MAX_IMAGE_PIXELS:
+                return ""
+            image = opened.convert("RGB")
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return ""
+    upright = (rules.get("rotation") or 0) + (rules.get("rotation_fine") or 0) + (rotation_adjustment or 0)
+    shapes = pointer_dials.find_pointers(image)
+    result = pointer_dials.read_pointers(shapes, upright)
+    whole_text = str(reading or "").split(".")[0].split(",")[0]
+    whole = int(whole_text) if whole_text.isdigit() else None
+    known = history.get("pointer_reading") if isinstance(history.get("pointer_reading"), dict) else {}
+    debug_log.record(kind="pointer_dials", found=len(shapes), upright=round(upright, 1), whole=whole,
+                     digits="".join(str(digit) for digit in result["digits"]) if result else None,
+                     values=result["values"] if result else None, mismatch=result["mismatch"] if result else None,
+                     angles=[round(shape["angle"]) for shape in shapes])
+    if result is None:
+        return ""
+    count = len(result["digits"])
+    # The number of dials found once is kept: with a pointer missing the places would shift.
+    if count < (known.get("dials") or 0):
+        return "Zeiger: nicht alle Zeiger erkannt, Nachkommastellen diesmal ausgelassen."
+    fraction_text = f"{result['fraction']:.{count}f}"
+    attributes = {"dials": count, "digits": "".join(str(digit) for digit in result["digits"]),
+                  "pointer_values": result["values"], "mismatch": result["mismatch"], "last_image": image_time}
+    publish(f"http://supervisor/core/api/states/{POINTER_ENTITY}", {
+        "state": fraction_text,
+        "attributes": {"friendly_name": "Meter OCR Zeiger Nachkommastellen" + LABEL_SUFFIX,
+                       "unit_of_measurement": "m³", "icon": "mdi:gauge", **attributes}}, token)
+    previous = known.get("total") if type(known.get("total")) in (int, float) else None
+    total = pointer_dials.combine(whole, result, previous)
+    if total is None:
+        return f"Zeiger: ,{fraction_text[2:]} (Rollen nicht sicher gelesen)."
+    if previous is not None and total < previous - 1e-9:
+        return f"Zeiger: {total:.{count}f} m³ liegt unter dem letzten Stand und wurde nicht übernommen."
+    history["pointer_reading"] = {"total": total, "dials": count, "time": image_time}
+    publish(f"http://supervisor/core/api/states/{PRECISE_ENTITY}", {
+        "state": f"{total:.{count}f}",
+        "attributes": {"friendly_name": "Meter OCR Zählerstand genau (mit Zeigern)" + LABEL_SUFFIX,
+                       "unit_of_measurement": "m³", "device_class": "water", "state_class": "total_increasing",
+                       **attributes}}, token)
+    return f"Mit Zeigern: {total:.{count}f} m³."
+
+
 def pulse_check(history, latest, token, image_time, *, fetch=None, settings_path=None, kind="gas"):
     """Check a confirmed reading against the optional pulse counter and set its anchor (0.5.62).
 
@@ -2050,6 +2111,12 @@ def publish_energy(history, token, rules):
             }, token)
 
 
+def consumption_words(kind):
+    """Name, device class and icon of the consumption sensors for the kind of meter (0.7.0)."""
+    return {"water": ("Wasserverbrauch", "water", "mdi:water"),
+            "electricity": ("Stromverbrauch", "energy", "mdi:flash")}.get(kind, ("Gasverbrauch", "gas", "mdi:fire"))
+
+
 PERIOD_ENTITIES = {
     # period: (entity suffix, German label, English label)
     "day": ("heute", "heute", "today"),
@@ -2071,11 +2138,13 @@ def period_sensor_payloads(values, rules, zone):
         if since is not None:
             # The app did not run for the whole period yet: counted only since then.
             common["gezaehlt_seit"] = datetime.fromtimestamp(since, zone).isoformat()
+        word, device_class, icon = consumption_words(rules.get("meter_kind"))
         payloads[f"sensor.{NAMESPACE}_verbrauch_{suffix}"] = {
             "state": format_cubic_metres(value["litres"]) if value["litres"] else "0",
-            "attributes": {"friendly_name": f"Meter OCR Gasverbrauch {label}" + LABEL_SUFFIX,
-                           "unit_of_measurement": "m³", "device_class": "gas", "state_class": "total",
-                           "icon": "mdi:fire", **common},
+            "attributes": {"friendly_name": f"Meter OCR {word} {label}" + LABEL_SUFFIX,
+                           "unit_of_measurement": METER_KINDS.get(rules.get("meter_kind"), METER_KINDS["gas"])[0],
+                           "device_class": device_class, "state_class": "total",
+                           "icon": icon, **common},
         }
         if value.get("kwh") is not None:
             payloads[f"sensor.{NAMESPACE}_verbrauch_{suffix}_kwh"] = {
@@ -2124,15 +2193,16 @@ def publish_periods(history, token, rules, now, zone):
     return changed
 
 
-def publish_consumption(history, token):
+def publish_consumption(history, token, kind="gas"):
     consumption = history.get("consumption")
     if consumption is not None:
+        word, device_class, _icon = consumption_words(kind)
         payload = {
             "state": format_cubic_metres(consumption["total_litres"]),
             "attributes": {
-                "friendly_name": "Meter OCR Gasverbrauch gesamt" + LABEL_SUFFIX,
-                "unit_of_measurement": "m³",
-                "device_class": "gas",
+                "friendly_name": f"Meter OCR {word} gesamt" + LABEL_SUFFIX,
+                "unit_of_measurement": METER_KINDS.get(kind, METER_KINDS["gas"])[0],
+                "device_class": device_class,
                 "state_class": "total_increasing",
             },
         }
@@ -2235,6 +2305,10 @@ def automatic_inputs_ready(rules, source, history, *, legacy_crop=False):
     )
 
 
+# 0.7.0: called when the app ends, e.g. to stop the processes of further meters.
+_shutdown_hooks = []
+
+
 def install_shutdown_handler():
     """End cleanly when the Supervisor stops the app (0.5.47).
 
@@ -2249,6 +2323,8 @@ def install_shutdown_handler():
             pool = _digit_pool
         if pool is not None:
             pool.shutdown(wait=False, cancel_futures=True)
+        for stop_children in _shutdown_hooks:
+            stop_children()
         raise SystemExit(0)
 
     try:
@@ -2263,7 +2339,12 @@ def install_shutdown_handler():
 
 def main():
     install_shutdown_handler()
+    Path(DATA_ROOT).mkdir(parents=True, exist_ok=True)
     raw_options = json.loads(OPTIONS.read_text(encoding="utf-8"))
+    if SLOT != 1:
+        # A further meter shares only the time zone; the old camera fields of the app
+        # configuration belong to the first meter.
+        raw_options = {key: value for key, value in raw_options.items() if key == "zeitzone"}
     # The Supervisor remains the source of truth for values edited in its UI.
     # It regenerates options.json. Record a versioned, normalized copy separately.
     snapshot = json.loads(EFFECTIVE_OPTIONS.read_text(encoding="utf-8")) if EFFECTIVE_OPTIONS.exists() else {}
@@ -3371,7 +3452,12 @@ def main():
         get_calibration_image=calibration_image, has_calibration_backup=lambda: read_geometry_backup() is not None,
         statistics_zone=zone,
         can_start_automatic=automatic_check_available, start_automatic_check=start_automatic_now,
+        meter_changed=(lambda: further_meters.sync()) if SLOT == 1 else None,
     )
+    if SLOT == 1:
+        further_meters = meters.Children()
+        _shutdown_hooks.append(further_meters.stop_all)
+        further_meters.watch()
     reminder = Reminder(token)
     pending_image = None
     startup = True
@@ -3635,7 +3721,7 @@ def main():
                         publish_standalone(history, standalone_source, token, get_auto_rules().get("meter_kind", "gas"))
                         published_standalone = standalone
                     publish_pulse_reading(history, token, kind=get_auto_rules().get("meter_kind", "gas"))
-                    publish_consumption(history, token)
+                    publish_consumption(history, token, get_auto_rules().get("meter_kind", "gas"))
                     publish_energy(history, token, get_auto_rules())
                     if publish_periods(history, token, get_auto_rules(), time.time(), zone):
                         atomic_write(HISTORY, json.dumps(history).encode("utf-8"), 0o600)
@@ -5048,6 +5134,16 @@ def main():
                         if pulse_note:
                             updated["check_detail"] = " ".join(
                                 part for part in (updated.get("check_detail"), pulse_note) if part)
+                    if outcome in SUCCESSFUL_CHECKS and active_rules.get("meter_kind") == "water":
+                        try:
+                            pointer_note = pointer_reading(updated, picture, active_rules, ocr, token, image_time,
+                                                           rotation_adjustment=rotation_adjustment)
+                        except Exception as error:  # the new reader must never stop a check
+                            pointer_note = ""
+                            print(f"Zeiger konnten nicht gelesen werden: {type(error).__name__}")
+                        if pointer_note:
+                            updated["check_detail"] = " ".join(
+                                part for part in (updated.get("check_detail"), pointer_note) if part)
                     data = {**sample, "crop_source": source, "ocr_attempts": ocr_attempts}
                     updated["ocr_rotation_adjustment"] = rotation_adjustment
                     if (not optimization_paused and not stationary_partial and not local_enabled
@@ -5477,7 +5573,7 @@ def main():
                 publish_standalone(history, standalone_source, token, get_auto_rules().get("meter_kind", "gas"))
                 published_standalone = standalone
             publish_pulse_reading(history, token, kind=get_auto_rules().get("meter_kind", "gas"))
-            publish_consumption(history, token)
+            publish_consumption(history, token, get_auto_rules().get("meter_kind", "gas"))
             publish_energy(history, token, get_auto_rules())
             if publish_periods(history, token, get_auto_rules(), time.time(), zone):
                 atomic_write(HISTORY, json.dumps(history).encode("utf-8"), 0o600)

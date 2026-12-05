@@ -20,7 +20,9 @@ import math
 import re
 from pathlib import Path
 
-PULSE_SETTINGS = Path("/data/impulszaehler.json")
+from app_channel import DATA_ROOT
+
+PULSE_SETTINGS = Path(f"{DATA_ROOT}/impulszaehler.json")
 ENTITY = re.compile(r"sensor\.[a-z0-9_]+")
 # Cubic metres per pulse (gas, water) or kWh per pulse (electricity: 1000 to 10000 imp/kWh).
 PULSE_VALUES = (0.0001, 0.0002, 0.0005, 0.001, 0.002, 0.01, 0.1, 1.0)

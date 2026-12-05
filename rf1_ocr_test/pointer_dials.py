@@ -1,0 +1,296 @@
+"""Read the small red pointer dials of a water meter (0.7.0).
+
+Many water meters show whole cubic metres on rollers and the decimals on three or four small
+dials with a red pointer each (x0.1, x0.01, ...). This module finds the red pointers in the
+camera picture, measures where each one points and puts the dials into their order.
+
+Nothing has to be set up for the order: every dial repeats the next finer one - when the
+x0.01 dial shows 7.3, the x0.1 dial stands three tenths of the way to its next number. The
+order and turning direction that fit this rule best are taken, and the same rule corrects
+small errors of a single pointer.
+"""
+from __future__ import annotations
+
+import math
+
+from PIL import Image
+
+WORK_WIDTH = 640
+MIN_DIALS, MAX_DIALS = 2, 5
+# How well the dials must repeat each other (mean distance in dial numbers, 0 to 5).
+MAX_MISMATCH = 2.0
+
+
+def light_colour(image):
+    """Colour of the lit dial face: per channel the median of the brighter half of the picture.
+
+    The light of the camera is rarely white; red is judged against this colour.
+    """
+    small = image.convert("RGB").resize((64, 48), Image.Resampling.BILINEAR)
+    data = small.tobytes()
+    pixels = [(data[i], data[i + 1], data[i + 2]) for i in range(0, len(data), 3)]
+    pixels.sort(key=sum)
+    bright = pixels[len(pixels) // 2:]
+    middle = len(bright) // 2
+    return tuple(max(8, sorted(pixel[channel] for pixel in bright)[middle]) for channel in range(3))
+
+
+def red_mask(image):
+    """Pixels that are clearly red against the light of the picture, as rows of 0/1."""
+    width, height = image.size
+    rgb = image.convert("RGB")
+    light_r, light_g, light_b = light_colour(rgb)
+    data = rgb.tobytes()
+    rows = []
+    for y in range(height):
+        base = y * width * 3
+        row = bytearray(width)
+        for x in range(width):
+            r, g, b = data[base + x * 3], data[base + x * 3 + 1], data[base + x * 3 + 2]
+            if r < 14:
+                continue
+            red, green, blue = r / light_r, g / light_g, b / light_b
+            if red >= green * 1.45 and red >= blue * 1.2 and red - green >= .06:
+                row[x] = 1
+        rows.append(row)
+    return rows
+
+
+def components(rows):
+    """Connected red areas as lists of (x, y)."""
+    height = len(rows)
+    width = len(rows[0]) if rows else 0
+    seen = [bytearray(width) for _ in range(height)]
+    found = []
+    for y in range(height):
+        row = rows[y]
+        for x in range(width):
+            if not row[x] or seen[y][x]:
+                continue
+            seen[y][x] = 1
+            stack, points = [(x, y)], []
+            while stack:
+                cx, cy = stack.pop()
+                points.append((cx, cy))
+                for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1),
+                               (cx - 1, cy - 1), (cx + 1, cy - 1), (cx - 1, cy + 1), (cx + 1, cy + 1)):
+                    if 0 <= nx < width and 0 <= ny < height and rows[ny][nx] and not seen[ny][nx]:
+                        seen[ny][nx] = 1
+                        stack.append((nx, ny))
+            found.append(points)
+    return found
+
+
+def pointer(points):
+    """Where one red pointer sits and points: dict with centre, angle (clockwise from up) and shape values.
+
+    A pointer is a drop: a round hub on the axis of the dial and a tip towards the number.
+    """
+    count = len(points)
+    mean_x = sum(x for x, _ in points) / count
+    mean_y = sum(y for _, y in points) / count
+    sxx = sum((x - mean_x) ** 2 for x, _ in points) / count
+    syy = sum((y - mean_y) ** 2 for _, y in points) / count
+    sxy = sum((x - mean_x) * (y - mean_y) for x, y in points) / count
+    theta = .5 * math.atan2(2 * sxy, sxx - syy)
+    ax, ay = math.cos(theta), math.sin(theta)
+    spread = math.sqrt(max(0.0, (sxx - syy) ** 2 + 4 * sxy * sxy))
+    major, minor = (sxx + syy + spread) / 2, max(1e-6, (sxx + syy - spread) / 2)
+    along = [(x - mean_x) * ax + (y - mean_y) * ay for x, y in points]
+    low, high = min(along), max(along)
+    # The hub is the heavy end: the centre of mass lies nearer to it than to the tip.
+    if high > -low:
+        tip_sign, tip_reach, hub_reach = 1, high, -low
+    else:
+        tip_sign, tip_reach, hub_reach = -1, -low, high
+    dx, dy = ax * tip_sign, ay * tip_sign
+    hub = [(x, y) for (x, y), t in zip(points, along) if t * tip_sign <= 0]
+    hub_x = sum(x for x, _ in hub) / len(hub)
+    hub_y = sum(y for _, y in hub) / len(hub)
+    return {
+        "centre": (hub_x, hub_y), "area": count,
+        "angle": math.degrees(math.atan2(dx, -dy)) % 360,
+        "elongation": math.sqrt(major / minor),
+        "asymmetry": tip_reach / max(1e-6, hub_reach),
+    }
+
+
+def surroundings(small, rows, points):
+    """Brightness around a red area, as a share of the light of the picture (0 to about 1)."""
+    width, height = small.size
+    xs, ys = [x for x, _ in points], [y for _, y in points]
+    grow = max(4, (max(xs) - min(xs) + max(ys) - min(ys)) // 4)
+    left, right = max(0, min(xs) - grow), min(width - 1, max(xs) + grow)
+    top, bottom = max(0, min(ys) - grow), min(height - 1, max(ys) + grow)
+    data = small.tobytes()
+    total = count = 0
+    for y in range(top, bottom + 1):
+        row = rows[y]
+        for x in range(left, right + 1):
+            if not row[x]:
+                index = (y * width + x) * 3
+                total += data[index] + data[index + 1] + data[index + 2]
+                count += 1
+    return (total / count) / sum(light_colour(small)) if count else 0.0
+
+
+def find_pointers(image):
+    """The red pointers of the picture with their positions in picture pixels."""
+    width, height = image.size
+    scale = min(1.0, WORK_WIDTH / width)
+    small = image.convert("RGB")
+    if scale != 1.0:
+        small = small.resize((max(1, round(width * scale)), max(1, round(height * scale))), Image.Resampling.BILINEAR)
+    rows = red_mask(small)
+    areas = [points for points in components(rows) if len(points) >= 30]
+    areas.sort(key=len, reverse=True)
+    shapes = []
+    for points in areas[:12]:
+        shape = pointer(points)
+        # A pointer is a drop on the lit dial face, not a red reflection at the dark rim.
+        if (1.15 <= shape["elongation"] <= 4.5 and shape["asymmetry"] >= 1.08
+                and surroundings(small, rows, points) >= .3):
+            shapes.append(shape)
+    if not shapes:
+        return []
+    # Pointers of one meter have the same size and are the largest red things on the dial.
+    reference = shapes[min(1, len(shapes) - 1)]["area"]
+    shapes = [shape for shape in shapes if reference * .3 <= shape["area"] <= reference * 2.5]
+    for shape in shapes:
+        shape["centre"] = (shape["centre"][0] / scale, shape["centre"][1] / scale)
+        shape["area"] = shape["area"] / (scale * scale)
+    return shapes[:MAX_DIALS]
+
+
+def circle_centre(points):
+    """Centre of the circle through the dial centres (least squares), or None for a straight row."""
+    count = len(points)
+    if count < 3:
+        return None
+    mean_x = sum(x for x, _ in points) / count
+    mean_y = sum(y for _, y in points) / count
+    suu = suv = svv = suuu = svvv = suvv = svuu = 0.0
+    for x, y in points:
+        u, v = x - mean_x, y - mean_y
+        suu += u * u
+        suv += u * v
+        svv += v * v
+        suuu += u * u * u
+        svvv += v * v * v
+        suvv += u * v * v
+        svuu += v * u * u
+    determinant = suu * svv - suv * suv
+    if abs(determinant) < 1e-6:
+        return None
+    right_u, right_v = (suuu + suvv) / 2, (svvv + svuu) / 2
+    centre_u = (right_u * svv - right_v * suv) / determinant
+    centre_v = (right_v * suu - right_u * suv) / determinant
+    radius = math.sqrt(centre_u ** 2 + centre_v ** 2 + (suu + svv) / count)
+    extent = max(math.dist(a, b) for a in points for b in points)
+    if radius > extent * 4:
+        return None
+    return mean_x + centre_u, mean_y + centre_v
+
+
+def arc_order(shapes):
+    """The pointers in their order along the arc (or row) they sit on."""
+    centres = [shape["centre"] for shape in shapes]
+    middle = circle_centre(centres)
+    if middle is None:
+        # A straight row: order along its longest direction.
+        first = max(centres, key=lambda point: max(math.dist(point, other) for other in centres))
+        return sorted(shapes, key=lambda shape: math.dist(shape["centre"], first))
+    angles = sorted(((math.degrees(math.atan2(shape["centre"][1] - middle[1], shape["centre"][0] - middle[0])) % 360, index)
+                     for index, shape in enumerate(shapes)))
+    gaps = [((angles[(position + 1) % len(angles)][0] - angles[position][0]) % 360, position)
+            for position in range(len(angles))]
+    start = (max(gaps)[1] + 1) % len(angles)
+    return [shapes[angles[(start + step) % len(angles)][1]] for step in range(len(angles))]
+
+
+def circular_distance(first, second, size=10.0):
+    distance = abs(first - second) % size
+    return min(distance, size - distance)
+
+
+def dial_values(angles, upright, directions):
+    return [((direction * (angle + upright)) % 360) / 36 for angle, direction in zip(angles, directions)]
+
+
+def mismatch(values):
+    """How badly each dial repeats the next finer one (0 = perfectly)."""
+    if len(values) < 2:
+        return 0.0
+    return sum(circular_distance((coarse % 1) * 10, fine) for coarse, fine in zip(values, values[1:])) / (len(values) - 1)
+
+
+def digits_of(values):
+    """Digits from the coarsest to the finest dial; the finer dial decides between two numbers."""
+    digits = []
+    for index, value in enumerate(values):
+        if index + 1 < len(values):
+            digits.append(int(math.floor(value - values[index + 1] / 10 + .5)) % 10)
+        else:
+            digits.append(int(math.floor(value)) % 10)
+    return digits
+
+
+def read_pointers(shapes, upright=0.0, mirrored=False):
+    """Decimals from the pointers.
+
+    ``upright`` is the clockwise turn in degrees that makes the numbers of the meter stand
+    upright (the turn the app already uses for the digit row). Returns None when no reading
+    fits, else a dict with ``digits`` (coarsest first), ``fraction`` (e.g. 0.1292), ``mismatch``
+    and the single ``values``.
+    """
+    if not MIN_DIALS <= len(shapes) <= MAX_DIALS:
+        return None
+    ordered = arc_order(shapes)
+    best = None
+    for reverse_penalty, sequence in ((0, ordered), (.5, ordered[::-1])):
+        angles = [(-shape["angle"]) % 360 if mirrored else shape["angle"] for shape in sequence]
+        count = len(sequence)
+        for directions in ([1] * count, [1 if step % 2 == 0 else -1 for step in range(count)],
+                           [-1 if step % 2 == 0 else 1 for step in range(count)]):
+            values = dial_values(angles, upright, directions)
+            score = mismatch(values)
+            # The usual build: the coarsest dial next to the end of the rollers, all turning
+            # clockwise. Another order or direction must fit clearly better to be taken.
+            score += reverse_penalty + (0 if directions == [1] * count else .5)
+            if best is None or score < best[0]:
+                best = (score, values, sequence, directions)
+    score, values, sequence, directions = best
+    if score > MAX_MISMATCH:
+        return None
+    digits = digits_of(values)
+    fraction = sum(digit / 10 ** (place + 1) for place, digit in enumerate(digits))
+    return {
+        "digits": digits, "fraction": round(fraction, len(digits)), "mismatch": round(score, 2),
+        "values": [round(value, 2) for value in values],
+        "centres": [tuple(round(part) for part in shape["centre"]) for shape in sequence],
+        "clockwise": directions == [1] * len(sequence),
+    }
+
+
+def read(image, upright=0.0, mirrored=False):
+    """Decimals of a water meter from its red pointers, or None."""
+    return read_pointers(find_pointers(image), upright, mirrored)
+
+
+def combine(whole, reading, previous=None):
+    """Whole cubic metres from the rollers plus the decimals from the pointers.
+
+    While the first dial passes 9 the last roller is already turning and may be read one too
+    high or too low; a known earlier total decides then.
+    """
+    if reading is None or whole is None:
+        return None
+    fraction = reading["fraction"]
+    total = whole + fraction
+    if previous is not None:
+        if fraction >= .8 and total - previous > .9 and total - 1 >= previous - 1e-9:
+            total -= 1  # the roller already shows the next number, the dial has not passed 0 yet
+        elif (fraction <= .2 and previous % 1 >= .8 and total < previous - 1e-9
+              and total + 1 >= previous - 1e-9):
+            total += 1  # the dial has passed 0, the roller still shows the old number
+    return round(total, len(reading["digits"]))

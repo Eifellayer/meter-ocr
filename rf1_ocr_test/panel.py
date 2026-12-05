@@ -21,7 +21,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from PIL import Image
 
-from app_channel import APP_NAME, NAMESPACE
+from app_channel import APP_NAME, NAMESPACE, PANEL_ADDRESS, SLOT
+import meters
 import bug_report
 import status_view
 import system_monitor
@@ -5776,7 +5777,7 @@ def start_panel(
     history_path, current_image, good_image, requested, default_decimals, default_attempts,
     get_auto_rules, save_auto_rules, default_crop, default_width, test_image,
     load_language_modes, save_language_modes, get_delivery, save_delivery, get_source, save_source,
-    wake_worker=None, *, address=("0.0.0.0", 8099), test_source_image=None, automatic_preview=None,
+    wake_worker=None, *, address=PANEL_ADDRESS, meter_changed=None, test_source_image=None, automatic_preview=None,
     request_factory_reset=None, get_reset_status=None, skip_setup=None, get_activity=None, get_background_work=None,
     get_auto_paused=None, save_auto_paused=None, discover_sources=None, get_camera_health=None,
     camera_alignment=None,
@@ -6113,6 +6114,9 @@ def start_panel(
         def authorized(self):
             if self.client_address[0] == SUPERVISOR_ADDRESS:
                 return True
+            # 0.7.0: a further meter listens on this machine only and is reached through the first one.
+            if SLOT != 1 and self.client_address[0] == "127.0.0.1":
+                return True
             self.send_error(403)
             return False
 
@@ -6128,6 +6132,8 @@ def start_panel(
             self.end_headers()
 
         def reply(self, content, media_type, status=200):
+            if status == 200 and media_type.startswith("text/html"):
+                content = meters.with_bar(content, csrf_token)
             self.send_response(status)
             self.send_header("Content-Type", media_type)
             self.send_header("Content-Length", str(len(content)))
@@ -6139,6 +6145,10 @@ def start_panel(
 
         def do_GET(self):
             if not self.authorized():
+                return
+            other_meter = meters.proxy_target(self.path) if SLOT == 1 else None
+            if other_meter:
+                meters.proxy(self, *other_meter, "GET")
                 return
             url = urlsplit(self.path)
             path = url.path
@@ -6675,12 +6685,16 @@ def start_panel(
         def do_POST(self):
             if not self.authorized():
                 return
+            other_meter = meters.proxy_target(self.path) if SLOT == 1 else None
+            if other_meter:
+                meters.proxy(self, *other_meter, "POST")
+                return
             path = urlsplit(self.path).path
             if path not in ("/pruefen", "/automatik", "/ausschnitt-uebernehmen", "/sprache",
                             "/benachrichtigungen", "/bildquelle", "/einrichtung", "/einrichtungsbild",
                             "/einrichtung-ueberspringen", "/werkreset", "/automatik-pause",
                             "/spiegelungs-hinweis-ausblenden", "/bildqualitaet-hinweis-ausblenden", "/ergaenzte-ziffer-bestaetigen", "/selbsteinrichtung", "/fallback", "/ziffernrahmen", "/zaehler-demo", "/automatik-jetzt", "/vergleichsgenauigkeit",
-                            "/zaehlerkamera-hinzufuegen", "/zaehlerkamera-zusatz", "/kamera-ausrichten"):
+                            "/zaehlerkamera-hinzufuegen", "/zaehlerkamera-zusatz", "/kamera-ausrichten", "/zaehler-verwalten"):
                 self.send_error(404)
                 return
             fallback = browser_locale(self.headers.get("Accept-Language", ""))
@@ -6763,6 +6777,35 @@ def start_panel(
             supplied = form.get("csrf", [])
             if len(supplied) != 1 or not compare_digest(supplied[0].encode(), csrf_token.encode()):
                 problem(403)
+                return
+            if path == "/zaehler-verwalten":
+                # 0.7.0: add, rename or remove a meter; only the first meter manages the list.
+                action = form.get("action", [""])[0]
+                name = form.get("name", [""])[0]
+                try:
+                    slot = int(form.get("slot", ["0"])[0])
+                except ValueError:
+                    slot = 0
+                if SLOT != 1 or action not in ("add", "rename", "remove"):
+                    problem(400)
+                    return
+                target = ""
+                if action == "add":
+                    new_slot = meters.add(name)
+                    if new_slot is None:
+                        problem(400, "Mehr Zähler kann die App nicht verwalten.", "The app cannot manage more meters.")
+                        return
+                    target = f"z{new_slot}/"
+                elif action == "rename":
+                    if not meters.rename(slot, name):
+                        problem(400)
+                        return
+                elif not meters.remove(slot):
+                    problem(400)
+                    return
+                if meter_changed is not None:
+                    meter_changed()
+                self.redirect(target)
                 return
             if path == "/kamera-ausrichten":
                 # 0.6.5: live picture with the light kept on while the camera is being hung up.

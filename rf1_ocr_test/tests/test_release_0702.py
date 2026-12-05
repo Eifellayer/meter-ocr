@@ -102,5 +102,7 @@ class SetupWiring(TestCase):
         self.assertIn('control_calibration("turn-right", 0, trigger="auto")', source)
         self.assertIn("whole_range=None, parallel=True)", source, "the search reads without help from the entered value")
         self.assertIn('if trigger != "auto":', source, "a turn by the user ends the automatic turns")
+        self.assertIn('attempt.window_evidence.append(sum(character.isdigit() for character in shown))', source,
+                      "without an entered reading the digits read are the trace")
         dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf-8")
         self.assertIn("known_window.py", dockerfile)

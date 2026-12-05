@@ -1069,8 +1069,10 @@ EN_UI = {
     "Ziffern vor dem Komma": "Digits before the decimal point",
     "Nachkommastellen auf dem Zähler": "Decimal places shown on the meter",
     "Verglichen wird bis": "Compare through",
-    "Die Vergleichsgenauigkeit darf kleiner sein als die angezeigte Stellenzahl. Kleine Zeiger werden nicht automatisch gelesen; bei Rollen und Zeigern bitte nur die Ziffernrollen einstellen.":
-        "You can compare fewer places than the meter shows. Small pointer dials are not read automatically; for a meter with rollers and dials, configure only the roller digits.",
+    "Die Vergleichsgenauigkeit darf kleiner sein als die angezeigte Stellenzahl. Bei Rollen und Zeigern bitte nur die Ziffernrollen einstellen; die kleinen Zeiger eines Wasserzählers liest die App zusätzlich.":
+        "You can compare fewer places than the meter shows. For a meter with rollers and dials, configure only the roller digits; the app reads the small pointer dials of a water meter in addition.",
+    "Wasserzähler: Zähle nur die Ziffernrollen. Hat der Zähler darunter kleine Zeiger, sind es meist 5 Ziffern vor dem Komma und keine danach; die Zeiger liest die App zusätzlich. Die Nachkommastellen sind deshalb auf 0 vorbelegt.":
+        "Water meter: count only the roller digits. If the meter has small pointer dials below them, it usually shows 5 digits before the decimal point and none after it; the app reads the dials in addition. The decimal places are therefore preset to 0.",
     "Fallback-Zählerstand (optional)": "Fallback meter reading (optional)",
     "Stand abgelesen am": "Reading recorded at",
     "ⓘ Wie wird der Fallback verwendet?": "ⓘ How is the fallback used?",

@@ -2,6 +2,12 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.4 – 05.12.2026
+
+- **Ersteinrichtung: Wasserzähler ohne Nachkommastellen vorbelegt.** Wer im Schritt „Zähler beschreiben“ die Zählerart Wasser wählt, bekommt die Nachkommastellen auf 0 gestellt und einen kurzen Hinweis dazu: Bei Zählern mit kleinen Zeigern zählen nur die Ziffernrollen, die Zeiger liest die App zusätzlich. Vorher blieb die Vorgabe mit drei Nachkommastellen stehen, und die Einrichtung suchte eine Ziffernreihe, die es auf solchen Zählern nicht gibt. Die Zahl lässt sich weiterhin ändern, zum Beispiel für Wasserzähler mit acht Rollen.
+- **Automatische Vierteldrehung auch ohne eingegebenen Zählerstand.** Bei Zählwerken ohne Nachkommastellen dreht die Selbsteinrichtung das Bild jetzt auch dann selbst um 90°, wenn kein Zählerstand eingegeben wurde und sie in drei Bildern weniger als drei Ziffern lesen konnte.
+- *English:* First setup: water meters are preset without decimal places. Choosing the meter kind water in the step "Describe the meter" sets the decimal places to 0 and shows a short note: on meters with small pointer dials only the roller digits count, the app reads the dials in addition. Before, the default of three decimal places stayed, and the setup searched for a digit row such meters do not have. The number can still be changed, for example for water meters with eight rollers. Automatic quarter turn without an entered reading: for registers without decimals the setup now also turns the picture by 90° itself when no reading was entered and it read fewer than three digits in three pictures.
+
 ## 0.7.3 – 05.12.2026
 
 - **Selbsteinrichtung: gemerkte Rahmen gelten nur für die Bilddrehung, in der sie gefunden wurden.** Nach einer Vierteldrehung oder Spiegelung des Bildes konnte ein Neustart der Einrichtung einen früher gemerkten Rahmen wieder als Startpunkt nehmen, obwohl er im gedrehten Bild an der falschen Stelle liegt. Die Einrichtung hing dann an diesem Rahmen fest. Rahmen aus ungedrehten Bildern bleiben gültig.

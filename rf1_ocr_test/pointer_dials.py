@@ -136,7 +136,9 @@ def surroundings(small, rows, points):
     return (total / count) / sum(light_colour(small)) if count else 0.0
 
 
-LIT_SHARE = .4
+SIZE_SPREAD = 1.7
+MAX_ELONGATION = 2.6
+NEIGHBOUR_REACH = 7.0
 
 
 def find_pointers(image):
@@ -154,19 +156,33 @@ def find_pointers(image):
         shape = pointer(points)
         # A pointer is a drop on the lit dial face, not a red reflection at the dark rim.
         lit = surroundings(small, rows, points)
-        if 1.15 <= shape["elongation"] <= 4.5 and shape["asymmetry"] >= 1.08 and lit >= .08:
+        # 0.7.15: a pointer is at most about twice as long as wide; longer red areas are
+        # reflections at the rim.
+        if 1.15 <= shape["elongation"] <= MAX_ELONGATION and shape["asymmetry"] >= 1.08 and lit >= .08:
             shape["lit"] = lit
             shapes.append(shape)
     if not shapes:
         return []
-    # 0.7.14: in a bright picture the dark surroundings of the meter are reddish too and gave
-    # large red areas that pushed the real pointers out. Pointers stand on the lit face: areas
-    # in clearly darker surroundings than the best lit one are not pointers.
-    brightest = max(shape["lit"] for shape in shapes)
-    shapes = [shape for shape in shapes if shape["lit"] >= brightest * LIT_SHARE]
-    # Pointers of one meter have the same size and are the largest red things on the dial.
-    reference = shapes[min(1, len(shapes) - 1)]["area"]
-    shapes = [shape for shape in shapes if reference * .3 <= shape["area"] <= reference * 2.5]
+    # 0.7.15: the pointers of one meter are equally large. Among the red areas shaped like a
+    # pointer, the largest group of about the same size is the pointers; with equal groups the
+    # one standing in the best light. Reddish shadows around the meter are much larger, and they
+    # no longer push out a pointer standing in the dark part of the face.
+    # The dials also stand close together: within a group of equal size only areas count that
+    # have a neighbour a few pointer lengths away.
+    best = []
+    for base in shapes:
+        same = [shape for shape in shapes if base["area"] / SIZE_SPREAD <= shape["area"] <= base["area"] * SIZE_SPREAD]
+        reach = NEIGHBOUR_REACH * math.sqrt(base["area"])
+        group, waiting = [base], [base]
+        while waiting:
+            current = waiting.pop()
+            for shape in same:
+                if shape not in group and math.dist(shape["centre"], current["centre"]) <= reach:
+                    group.append(shape)
+                    waiting.append(shape)
+        if (len(group), sum(shape["lit"] for shape in group)) > (len(best), sum(shape["lit"] for shape in best)):
+            best = group
+    shapes = sorted(best, key=lambda shape: shape["area"], reverse=True)
     for shape in shapes:
         shape["centre"] = (shape["centre"][0] / scale, shape["centre"][1] / scale)
         shape["area"] = shape["area"] / (scale * scale)
@@ -388,8 +404,8 @@ def picture(image, shapes, result=None, size=480):
     draw = ImageDraw.Draw(cut)
     digits = {}
     if result:
-        for place, (centre, digit) in enumerate(zip(result["centres"], result["digits"])):
-            digits[tuple(centre)] = (place, digit)
+        for place, (centre, value) in enumerate(zip(result["centres"], result["values"])):
+            digits[tuple(centre)] = (place, value)
     reach = spread * scale * .13
     for shape in shapes:
         x, y = (shape["centre"][0] - box[0]) * scale, (shape["centre"][1] - box[1]) * scale
@@ -399,8 +415,10 @@ def picture(image, shapes, result=None, size=480):
         draw.line((x, y, *tip), fill=(60, 220, 120), width=3)
         known = digits.get(tuple(round(part) for part in shape["centre"]))
         if known is not None:
-            label = f"{known[1]}"
-            draw.rectangle((x + reach * .7, y - reach - 16, x + reach * .7 + 16, y - reach + 2), fill=(0, 0, 0))
+            # 0.7.15: where the pointer stands, with one decimal ("3,9" is just before the 4).
+            # Cut off, not rounded: 3.96 is shown as 3,9 - the pointer has not reached the 4 yet.
+            label = f"{math.floor(known[1] * 10) / 10:.1f}".replace(".", ",")
+            draw.rectangle((x + reach * .7, y - reach - 16, x + reach * .7 + 30, y - reach + 2), fill=(0, 0, 0))
             draw.text((x + reach * .7 + 4, y - reach - 14), label, fill=(255, 255, 255))
     with io.BytesIO() as buffer:
         cut.save(buffer, "JPEG", quality=85)

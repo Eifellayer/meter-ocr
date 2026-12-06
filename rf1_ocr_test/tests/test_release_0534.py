@@ -115,6 +115,8 @@ class TurnInRunningSetupTests(unittest.TestCase):
                     self.target, self.args = target, args
 
                 def start(self):
+                    if self.target is run.keep_states:
+                        return  # 0.7.16: the watcher of the sensors runs for ever, it is not started here
                     self.target(*self.args)
                     raise Done
 

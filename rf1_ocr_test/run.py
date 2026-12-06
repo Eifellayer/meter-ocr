@@ -922,6 +922,11 @@ def select_register(frame, overlay, manual_crop, manual_width, rotation=0, whole
             crop, width, boxes = layout
             return crop_register(frame, crop), width, boxes[:whole_digits], boxes[whole_digits:], "raw_auto"
     register = turn_crop(crop_register(frame, manual_crop), rotation)
+    # 0.7.18: a width that reaches over the turned frame by a rounding step (a register without
+    # decimals fills the whole frame; a slightly different turn makes the frame a pixel
+    # narrower) is the full width, not an error.
+    if register.width < manual_width <= register.width + max(2, round(register.width * .02)):
+        manual_width = register.width
     if not 0 < manual_width <= register.width:
         raise ValueError("vorkomma_breite liegt außerhalb des Ausschnitts")
     detail = detail_picture(frame)

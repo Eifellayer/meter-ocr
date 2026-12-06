@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.18 – 06.12.2026
+
+- **Gedrehter Rahmen ohne Nachkommastellen: Prüfung brach mit „Ausschnitt ungültig“ ab.** Bei einem Zählwerk ohne Nachkommastellen reicht die Breite der Vorkommastellen über den ganzen Rahmen. Wurde ein schräg liegender Rahmen um einen Bruchteil anders gedreht, war er einen Pixel schmaler als diese Breite, und jede Prüfung endete ohne Ablesung. Eine Breite, die nur um einen Rundungsschritt übersteht, gilt jetzt als volle Rahmenbreite.
+- *English:* Turned frame without decimals: the check stopped with "crop invalid". For a register without decimals the width of the whole digits spans the entire frame. When a tilted frame was turned by a fraction differently, it was one pixel narrower than that width and every check ended without a reading. A width that only overhangs by a rounding step now counts as the full frame width.
+
 ## 0.7.17 – 06.12.2026
 
 - **Kleine Zeiger: jede Messuhr wird für sich gelesen.** Bisher suchte die App die roten Zeiger im ganzen Bild nach einem einzigen Maß für „rot“. Ein Zeiger im Schatten, einer in der Spiegelung des Lichts und rötliche Flächen neben dem Zähler ließen sich so nicht sauber trennen: Mal fehlte ein Zeiger, mal kam eine falsche Fläche dazu, und die Nachkommastellen verrutschten. Jetzt gilt: Die Messuhren eines Zählers stehen in einer Reihe oder auf einem gleichmäßigen Bogen, gleich weit auseinander. Die App sucht diese Reihe, schaut an ihren Enden nach, ob dort noch eine Messuhr steht, und liest dann jede Messuhr einzeln – gegen die Helligkeit und Farbe ihres eigenen Zifferblatts. Rote Flächen neben der Reihe zählen nicht.

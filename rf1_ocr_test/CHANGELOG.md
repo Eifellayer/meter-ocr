@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.16 – 06.12.2026
+
+- **Sensoren sind nach einem Neustart von Home Assistant sofort wieder da.** Home Assistant vergisst beim Neustart die Werte, die die App schreibt. Bisher kamen sie erst mit der nächsten Ablesung zurück; schlug der Bildabruf während des Neustarts fehl, zeigten Dashboards bis zu einer Stunde „keine Ablesung“. Die App merkt sich jetzt die zuletzt geschriebenen Werte, prüft jede Minute, ob Home Assistant sie noch kennt, und schreibt sie sonst sofort neu. Werte, die die App seit mehr als sechs Stunden nicht mehr geschrieben hat, kommen nicht zurück.
+- *English:* Sensors are back right after a restart of Home Assistant. Home Assistant forgets the values the app writes when it restarts. So far they only came back with the next reading; when the picture fetch failed during the restart, dashboards showed "no reading" for up to an hour. The app now keeps the values it wrote last, checks every minute whether Home Assistant still knows them and otherwise writes them again at once. Values the app has not written for more than six hours do not come back.
+
 ## 0.7.15 – 06.12.2026
 
 - **Kleine Zeiger: alle vier werden gefunden, falsche fallen weg.** Die Zeiger eines Zählers sind gleich groß und stehen nah beieinander. Danach wählt die App sie jetzt aus, nicht mehr nach der Helligkeit ihrer Umgebung. Ein Zeiger im dunklen Teil der Zählerfläche zählt damit mit, und eine rote Fläche weit weg von den Zifferblättern (etwa am Aufkleber oder am Bildrand) nicht mehr. Lange rote Spiegelungen am Rand gelten nicht als Zeiger.

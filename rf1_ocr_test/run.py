@@ -2338,6 +2338,14 @@ CORE_BACKOFF_STEPS = (30, 60, 120, 300)
 _published_states = {}
 _core_backoff = {"failures": 0, "until": 0.0}
 _published_lock = Lock()
+# 0.7.16: Home Assistant forgets states written over its REST API when it restarts. Until the
+# next reading of the meter (after failed picture fetches during the restart that can take an
+# hour) the dashboards showed "no reading". The last written body of every state is kept here,
+# also after a failed write, and written again once Home Assistant has lost it.
+_last_bodies = {}
+STATE_WATCH_SECONDS = 60
+# Only states written within this time come back; a state the app no longer writes stays gone.
+STATE_RESTORE_MAX_AGE = 6 * 60 * 60
 
 
 def core_backoff_active(now=None):
@@ -2374,9 +2382,64 @@ def publish_state(url, payload, token):
         raise
     with _published_lock:
         _published_states[url] = (body, now)
+        _last_bodies[url] = (body, now)
         _core_backoff.update(failures=0, until=0.0)
     system_monitor.count_state_write("sent")
     return True
+
+
+def restore_lost_states(token, now=None):
+    """0.7.16: write the recent states again when Home Assistant has lost them (restart).
+
+    One recent state is checked; when Home Assistant answers 404 for it, all recent states are
+    written again. Returns how many were written.
+    """
+    now = time.monotonic() if now is None else now
+    if core_backoff_active(now):
+        return 0
+    with _published_lock:
+        recent = [(url, body) for url, (body, stamp) in _last_bodies.items()
+                  if now - stamp < STATE_RESTORE_MAX_AGE]
+    if not recent:
+        return 0
+    try:
+        get_bytes(recent[0][0], token, timeout=5)
+        return 0
+    except HTTPError as error:
+        if error.code != 404:
+            return 0
+    except (OSError, ValueError):
+        return 0
+    restored = 0
+    for url, body in recent:
+        request = Request(
+            url, data=body, method="POST",
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        )
+        try:
+            with open_core(request, timeout=10) as response:
+                if response.status not in (200, 201):
+                    break
+        except OSError:
+            break
+        restored += 1
+        with _published_lock:
+            _published_states[url] = (body, time.monotonic())
+        system_monitor.count_state_write("sent")
+    if restored:
+        print(f"Home Assistant hatte die Sensoren verloren (Neustart) – {restored} wieder gesetzt")
+    return restored
+
+
+def keep_states(token, stop=None):
+    """Background check every minute, see restore_lost_states."""
+    while not (stop and stop.wait(STATE_WATCH_SECONDS)):
+        if stop is None:
+            time.sleep(STATE_WATCH_SECONDS)
+        try:
+            restore_lost_states(token)
+        except Exception as error:  # noqa: BLE001 - the check must never end the app
+            print(f"Sensoren konnten nicht wiederhergestellt werden: {type(error).__name__}")
 
 
 def check_reminder(reminder, history, now, review_after=REVIEW_AFTER):
@@ -2479,6 +2542,8 @@ def main():
     if len(crop) != 4:
         raise ValueError("ausschnitt erwartet links, oben, rechts, unten")
     token = os.environ["SUPERVISOR_TOKEN"]
+    # 0.7.16: sensors lost in a restart of Home Assistant come back within a minute.
+    Thread(target=keep_states, args=(token,), daemon=True, name="state-keeper").start()
     history = json.loads(HISTORY.read_text(encoding="utf-8")) if HISTORY.exists() else {}
     source_selected = configured or bool(history.get("last_epoch"))
     camera = (options.get("kamera_entitaet") or "").strip()

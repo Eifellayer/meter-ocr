@@ -2,6 +2,12 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.15 – 06.12.2026
+
+- **Kleine Zeiger: alle vier werden gefunden, falsche fallen weg.** Die Zeiger eines Zählers sind gleich groß und stehen nah beieinander. Danach wählt die App sie jetzt aus, nicht mehr nach der Helligkeit ihrer Umgebung. Ein Zeiger im dunklen Teil der Zählerfläche zählt damit mit, und eine rote Fläche weit weg von den Zifferblättern (etwa am Aufkleber oder am Bildrand) nicht mehr. Lange rote Spiegelungen am Rand gelten nicht als Zeiger.
+- **Zeigerbild zeigt die Stellung genauer.** Neben jedem Zeiger steht seine Stellung mit einer Nachkommastelle, und der Text erklärt, warum ein Zeiger kurz vor einer Zahl noch die Zahl davor zählt.
+- *English:* Small pointer dials: all four are found, false ones are dropped. The pointers of one meter are equally large and stand close together. The app now picks them by that instead of by the light around them. A pointer in the dark part of the meter face counts, and a red area far from the dials (on the label or at the edge of the picture) no longer does. Long red reflections at the rim are not taken for pointers. The pointer picture shows the position more exactly: each pointer has its position with one decimal beside it, and the text explains why a pointer just before a number still counts as the number before it.
+
 ## 0.7.14 – 06.12.2026
 
 - **Zähler mit Rollen und kleinen Zeigern: Rollen-Leser entscheidet.** Bei Zählwerken mit eigenen Ziffernrahmen und der Anzeigeart „Rollen und kleine Zeiger“ zählt in der laufenden Prüfung jetzt die Lesung des Rollen-Lesers, wenn der Zeilen-Leser sie stützt (höchstens eine Ziffer offen, kein Widerspruch). Die bisherige Texterkennung liest im Schattenmodus mit; ihr Ergebnis steht nur im Protokoll. Stützt der Zeilen-Leser die Lesung nicht oder sind die Leser nicht eingebaut, liest die Texterkennung wie bisher. Für alle anderen Zähler ändert sich nichts.

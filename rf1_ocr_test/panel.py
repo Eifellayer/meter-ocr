@@ -1151,7 +1151,7 @@ body{{max-width:100rem}}
 </details>
 <p class="settings-note frames-note" id="frames-note-overview">{frames_note}</p>
 <figure class="pointer-figure" id="pointer-figure" hidden>
-<figcaption><strong>Zeiger (Schattenmodus)</strong> So sieht die App die kleinen Zeiger bei der letzten Prüfung: grün der erkannte Zeiger, daneben die abgelesene Ziffer. Die Zeiger laufen nur mit und ändern den Zählerstand nicht.</figcaption>
+<figcaption><strong>Zeiger (Schattenmodus)</strong> So sieht die App die kleinen Zeiger bei der letzten Prüfung: grün der erkannte Zeiger, daneben seine Stellung mit einer Nachkommastelle. Steht ein Zeiger kurz vor einer Zahl (zum Beispiel 3,9), zählt noch die Zahl davor, bis der nächstfeinere Zeiger seine Runde beendet hat. Die Zeiger laufen nur mit und ändern den Zählerstand nicht.</figcaption>
 <img id="pointer-picture" alt="Kleine Zeiger des Zählers mit eingezeichneter Erkennung">
 </figure>
 <section class="consumption-panel" aria-labelledby="consumption-title">

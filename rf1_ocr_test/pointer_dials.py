@@ -35,8 +35,11 @@ def light_colour(image):
     return tuple(max(8, sorted(pixel[channel] for pixel in bright)[middle]) for channel in range(3))
 
 
-def red_mask(image):
-    """Pixels that are clearly red against the light of the picture, as rows of 0/1."""
+def red_mask(image, strict=1.0):
+    """Pixels that are clearly red against the light of the picture, as rows of 0/1.
+
+    ``strict`` scales how much red must stand out (1 = the usual measure).
+    """
     width, height = image.size
     light_r, light_g, light_b = light_colour(image)
     # A light blur keeps single noisy pixels of dark areas out of the mask.
@@ -52,7 +55,7 @@ def red_mask(image):
             if r < 9 or r - g < 4:
                 continue
             red, green, blue = r / light_r, g / light_g, b / light_b
-            if red >= green * 1.45 and red >= blue * 1.2:
+            if red >= green * (1 + .45 * strict) and red >= blue * (1 + .2 * strict):
                 row[x] = 1
         rows.append(row)
     return rows
@@ -140,35 +143,66 @@ SIZE_SPREAD = 1.7
 MAX_ELONGATION = 2.6
 NEIGHBOUR_REACH = 7.0
 
+# 0.7.17: the dials of one meter stand in a row or on an arc, equally far apart. Each dial is
+# then read on its own, against the light and colour of its own face.
+LOCAL_WIDTH = 800
+MAX_CANDIDATES = 40
+# Distance between two dials in pointer sizes (square root of the red area).
+MIN_SPACING, MAX_SPACING = 2.0, 7.0
+SPACING_SPREAD = .25
+MAX_TURN, TURN_SPREAD = 75.0, 35.0
+CHAIN_SIZES = 2.5
+# Radius of one dial as a share of the distance to the next dial.
+PLACE_RADIUS = .43
+# How clearly the pointer must be redder than its dial face (logarithm of red to green).
+MIN_CONTRAST = .18
+MIN_SHARE, MAX_SHARE = .02, .34
+# The hub of the pointer sits on the axis of its dial (distance in dial radii).
+MAX_OFFSET = .4
+# The measures of red tried in the search: the usual one, a looser one for pale pointers in
+# the reflection of the light and a stricter one for a reddish picture.
+SEARCH_LEVELS = (1.0, .55, 1.6)
+# Radius of a dial in pointer sizes (square root of the red area), before the distance to
+# the next dial is known.
+OWN_RADIUS = 1.6
+# Bends of the row tried when only two dials are known.
+PAIR_TURNS = (0.0, 45.0, -45.0, 25.0, -25.0, 65.0, -65.0)
 
-def find_pointers(image):
-    """The red pointers of the picture with their positions in picture pixels."""
+
+def candidates(image, levels=(1.0,)):
+    """Red areas of the whole picture that are shaped like a pointer: ``(shapes, scale)``.
+
+    ``levels`` are the measures of red tried one after the other; an area found at an earlier
+    level is not taken again.
+    """
     width, height = image.size
     scale = min(1.0, WORK_WIDTH / width)
     small = image.convert("RGB")
     if scale != 1.0:
         small = small.resize((max(1, round(width * scale)), max(1, round(height * scale))), Image.Resampling.BILINEAR)
-    rows = red_mask(small)
-    areas = [points for points in components(rows) if len(points) >= 30]
-    areas.sort(key=len, reverse=True)
     shapes = []
-    for points in areas[:12]:
-        shape = pointer(points)
-        # A pointer is a drop on the lit dial face, not a red reflection at the dark rim.
-        lit = surroundings(small, rows, points)
-        # 0.7.15: a pointer is at most about twice as long as wide; longer red areas are
-        # reflections at the rim.
-        if 1.15 <= shape["elongation"] <= MAX_ELONGATION and shape["asymmetry"] >= 1.08 and lit >= .08:
+    for level in levels:
+        rows = red_mask(small, level)
+        areas = [points for points in components(rows) if len(points) >= 30]
+        areas.sort(key=len, reverse=True)
+        for points in areas[:MAX_CANDIDATES]:
+            shape = pointer(points)
+            # A pointer is a drop on the lit dial face, not a red reflection at the dark rim.
+            lit = surroundings(small, rows, points)
+            # 0.7.15: a pointer is at most about twice as long as wide; longer red areas are
+            # reflections at the rim.
+            if not (1.15 <= shape["elongation"] <= MAX_ELONGATION and shape["asymmetry"] >= 1.08 and lit >= .08):
+                continue
+            near = .5 * math.sqrt(shape["area"])
+            if any(math.dist(shape["centre"], other["centre"]) <= near for other in shapes):
+                continue
             shape["lit"] = lit
             shapes.append(shape)
-    if not shapes:
-        return []
-    # 0.7.15: the pointers of one meter are equally large. Among the red areas shaped like a
-    # pointer, the largest group of about the same size is the pointers; with equal groups the
-    # one standing in the best light. Reddish shadows around the meter are much larger, and they
-    # no longer push out a pointer standing in the dark part of the face.
-    # The dials also stand close together: within a group of equal size only areas count that
-    # have a neighbour a few pointer lengths away.
+    return shapes, scale
+
+
+def same_size_group(shapes):
+    """0.7.15: the largest group of red areas of about the same size standing close together."""
     best = []
     for base in shapes:
         same = [shape for shape in shapes if base["area"] / SIZE_SPREAD <= shape["area"] <= base["area"] * SIZE_SPREAD]
@@ -182,11 +216,338 @@ def find_pointers(image):
                     waiting.append(shape)
         if (len(group), sum(shape["lit"] for shape in group)) > (len(best), sum(shape["lit"] for shape in best)):
             best = group
-    shapes = sorted(best, key=lambda shape: shape["area"], reverse=True)
+    return sorted(best, key=lambda shape: shape["area"], reverse=True)
+
+
+def turn_between(first, second, third):
+    """Signed change of direction in degrees on the way first -> second -> third."""
+    one = math.atan2(second[1] - first[1], second[0] - first[0])
+    two = math.atan2(third[1] - second[1], third[0] - second[0])
+    return (math.degrees(two - one) + 180) % 360 - 180
+
+
+MAX_CHAINS = 6
+
+
+def dial_chains(shapes):
+    """Rows of red areas standing equally far apart on a line or an even arc, the best first.
+
+    Each row is a list of shapes in their order along the row; rows of fewer than three are
+    left out, and of rows made of the same areas only the most even one is kept.
+    """
+    found = {}
+    count = len(shapes)
+    centres = [shape["centre"] for shape in shapes]
+    sizes = [math.sqrt(shape["area"]) for shape in shapes]
+    spread = math.sqrt(CHAIN_SIZES)
+
+    def grow(chain, spacing, turn, flaw):
+        if len(chain) >= 3:
+            key = frozenset(chain)
+            score = (len(chain), -flaw / (len(chain) - 2))
+            if key not in found or score > found[key][0]:
+                found[key] = (score, list(chain))
+        if len(chain) >= MAX_DIALS:
+            return
+        last, before = chain[-1], chain[-2]
+        for index in range(count):
+            if index in chain:
+                continue
+            distance = math.dist(centres[last], centres[index])
+            if abs(distance - spacing) > SPACING_SPREAD * spacing:
+                continue
+            if not sizes[chain[0]] / spread <= sizes[index] <= sizes[chain[0]] * spread:
+                continue
+            bend = turn_between(centres[before], centres[last], centres[index])
+            if abs(bend) > MAX_TURN or (turn is not None and abs(bend - turn) > TURN_SPREAD):
+                continue
+            step = abs(distance - spacing) / spacing + (abs(bend - turn) / 90 if turn is not None else 0)
+            grow(chain + [index], spacing, bend if turn is None else turn, flaw + step)
+
+    for first in range(count):
+        for second in range(count):
+            if first == second:
+                continue
+            spacing = math.dist(centres[first], centres[second])
+            if not MIN_SPACING * sizes[first] <= spacing <= MAX_SPACING * sizes[first]:
+                continue
+            if not sizes[first] / spread <= sizes[second] <= sizes[first] * spread:
+                continue
+            grow([first, second], spacing, None, 0.0)
+    ranked = sorted(found.values(), key=lambda entry: entry[0], reverse=True)
+    # A row that is only a part of a longer row adds nothing.
+    kept = []
+    for _, chain in ranked:
+        if any(set(chain) < set(other) for other in kept):
+            continue
+        kept.append(chain)
+        if len(kept) >= MAX_CHAINS:
+            break
+    return [[shapes[index] for index in chain] for chain in kept]
+
+
+def otsu(values, bins=64):
+    """The threshold that parts ``values`` best into two groups."""
+    low, high = min(values), max(values)
+    if high - low < 1e-6:
+        return high
+    counts = [0] * bins
+    for value in values:
+        counts[min(bins - 1, int((value - low) / (high - low) * bins))] += 1
+    total = len(values)
+    everything = sum(index * amount for index, amount in enumerate(counts))
+    below = weight = 0
+    best = (-1.0, 0)
+    for index, amount in enumerate(counts):
+        weight += amount
+        if not weight or weight == total:
+            continue
+        below += index * amount
+        spread = weight * (total - weight) * (below / weight - (everything - below) / (total - weight)) ** 2
+        if spread > best[0]:
+            best = (spread, index)
+    return low + (best[1] + 1) / bins * (high - low)
+
+
+def redness(image, centre, radius, blur):
+    """How red every pixel of one dial is against green: ``({(x, y): value}, left, top)``."""
+    reach = max(4, int(round(radius)))
+    left, top = int(round(centre[0])) - reach, int(round(centre[1])) - reach
+    crop = image.crop((left, top, left + 2 * reach + 1, top + 2 * reach + 1)).filter(ImageFilter.GaussianBlur(blur))
+    data = crop.tobytes()
+    side = 2 * reach + 1
+    values = {}
+    for y in range(side):
+        for x in range(side):
+            if (x - reach) ** 2 + (y - reach) ** 2 > reach * reach:
+                continue
+            if not (0 <= left + x < image.width and 0 <= top + y < image.height):
+                continue
+            index = (y * side + x) * 3
+            values[(x, y)] = math.log((data[index] + 8) / (data[index + 1] + 8))
+    return values, left, top
+
+
+def red_part(values, threshold):
+    """The largest connected area redder than ``threshold``: ``(points, all red pixels)``."""
+    if not values:
+        return [], 0
+    side = max(max(x, y) for x, y in values) + 1
+    rows = [bytearray(side) for _ in range(side)]
+    amount = 0
+    for (x, y), value in values.items():
+        if value > threshold:
+            rows[y][x] = 1
+            amount += 1
+    found = components(rows)
+    if not found:
+        return [], amount
+    # The pointer sits on the axis of the dial: the area with the most red around the middle.
+    middle = (side - 1) / 2
+    near = (side * .28) ** 2
+
+    def central(points):
+        return sum(1 for x, y in points if (x - middle) ** 2 + (y - middle) ** 2 <= near), len(points)
+
+    return max(found, key=central), amount
+
+
+def read_place(image, centre, radius, size=None, settle=True):
+    """The pointer of the dial at ``centre`` (pixels of ``image``), or None.
+
+    The dial is parted into pointer and face by its own colours, so a dial in the shadow or in
+    the reflection of the light is read like one in good light. ``size`` is the area of the
+    pointers of the other dials: a pointer that does not stand out cleanly is cut to that size.
+    """
+    values, left, top = redness(image, centre, radius, 1.5)
+    if len(values) < 60:
+        return None
+    points, amount = red_part(values, otsu(list(values.values())))
+    clean = len(points) >= .9 * amount
+    if size and (not clean or not .8 * size <= len(points) <= 1.2 * size):
+        # All pointers of a meter are equally large: take the reddest connected area of that size.
+        values, left, top = redness(image, centre, radius, 2.5)
+        ordered = sorted(values.values())
+        low, high = ordered[0], ordered[-1]
+        for _ in range(12):
+            middle = (low + high) / 2
+            if len(red_part(values, middle)[0]) > size:
+                low = middle
+            else:
+                high = middle
+        points, amount = red_part(values, (low + high) / 2)
+        clean = True
+    if len(points) < 20:
+        return None
+    inside = set(points)
+    red = sum(values[point] for point in points) / len(points)
+    rest = [value for point, value in values.items() if point not in inside]
+    contrast = red - (sum(rest) / len(rest) if rest else 0.0)
+    shape = pointer(points)
+    share = len(points) / len(values)
+    hub = (shape["centre"][0] + left, shape["centre"][1] + top)
+    if (contrast < MIN_CONTRAST or not MIN_SHARE <= share <= MAX_SHARE
+            or not 1.15 <= shape["elongation"] <= MAX_ELONGATION or shape["asymmetry"] < 1.08
+            or math.dist(hub, centre) > radius * MAX_OFFSET):
+        return None
+    shape.update(centre=hub, contrast=contrast, clean=clean, place=(float(centre[0]), float(centre[1])))
+    if settle and math.dist(hub, centre) > 2:
+        # Looked at again with the hub in the middle: the same part of the dial every time.
+        again = read_place(image, hub, radius, size, settle=False)
+        if again is not None:
+            again["place"] = shape["place"]
+            return again
+    return shape
+
+
+def read_places(image, centres, radius):
+    """Read the dials at ``centres``; one entry per place, None where no pointer shows."""
+    first = [read_place(image, centre, radius) for centre in centres]
+    sizes = sorted(shape["area"] for shape in first if shape and shape["clean"])
+    if not sizes:
+        return first
+    size = sizes[len(sizes) // 2]
+    return [shape if shape and shape["clean"] and .8 * size <= shape["area"] <= 1.2 * size
+            else read_place(image, centre, radius, size) for shape, centre in zip(first, centres)]
+
+
+def next_place(chain, turn=None):
+    """Where the next dial after the last of ``chain`` (centres) would stand.
+
+    ``turn`` is the bend of the row in degrees when the row itself does not show it yet.
+    """
+    spacings = [math.dist(a, b) for a, b in zip(chain, chain[1:])]
+    spacing = sorted(spacings)[len(spacings) // 2]
+    turns = [turn_between(a, b, c) for a, b, c in zip(chain, chain[1:], chain[2:])]
+    turn = math.radians(sum(turns) / len(turns) if turns else (turn or 0.0))
+    heading = math.atan2(chain[-1][1] - chain[-2][1], chain[-1][0] - chain[-2][0]) + turn
+    return chain[-1][0] + spacing * math.cos(heading), chain[-1][1] + spacing * math.sin(heading)
+
+
+def find_pointers(image, places=None):
+    """The red pointers of the picture with their positions in picture pixels.
+
+    ``places`` are the dials found earlier (``{"centres": [...], "radius": r}`` in pixels of this
+    picture): they are read where they stand. Without them, or when nothing shows there any
+    more, the picture is searched.
+    """
+    width, height = image.size
+    local_scale = min(1.0, LOCAL_WIDTH / width)
+    local = image.convert("RGB")
+    if local_scale != 1.0:
+        local = local.resize((max(1, round(width * local_scale)), max(1, round(height * local_scale))),
+                             Image.Resampling.BILINEAR)
+
+    def finished(shapes, radius):
+        result = []
+        for shape in shapes:
+            shape = dict(shape)
+            shape["centre"] = (shape["centre"][0] / local_scale, shape["centre"][1] / local_scale)
+            shape["place"] = (shape["place"][0] / local_scale, shape["place"][1] / local_scale)
+            shape["area"] = shape["area"] / (local_scale * local_scale)
+            shape["radius"] = radius / local_scale
+            result.append(shape)
+        return result[:MAX_DIALS]
+
+    if isinstance(places, dict) and places.get("centres") and places.get("radius"):
+        try:
+            centres = [(float(x) * local_scale, float(y) * local_scale) for x, y in places["centres"]]
+            radius = float(places["radius"]) * local_scale
+        except (TypeError, ValueError):
+            centres, radius = [], 0.0
+        if centres and radius >= 4:
+            read = read_places(local, centres, radius)
+            shown = [shape for shape in read if shape]
+            # The camera has not moved while most of the dials still show a pointer.
+            if len(shown) >= max(2, len(centres) - 1):
+                return [dict(shape, stored=True) for shape in finished(shown, radius)]
+    shapes, scale = candidates(image, SEARCH_LEVELS)
+    if not shapes:
+        return []
+    to_local = local_scale / scale
+    # Every red area is looked at on its own first: is it a pointer on a dial face?
+    confirmed = []
     for shape in shapes:
-        shape["centre"] = (shape["centre"][0] / scale, shape["centre"][1] / scale)
-        shape["area"] = shape["area"] / (scale * scale)
-    return shapes[:MAX_DIALS]
+        centre = (shape["centre"][0] * to_local, shape["centre"][1] * to_local)
+        own = read_place(local, centre, OWN_RADIUS * math.sqrt(shape["area"]) * to_local)
+        if own is not None and not any(
+                math.dist(own["centre"], other["centre"]) <= .5 * math.sqrt(own["area"]) for other in confirmed):
+            confirmed.append(own)
+    if len(confirmed) < MIN_DIALS:
+        return []
+
+    def reread(row):
+        """The dials of a row read again with the radius that fits their distance."""
+        centres = [shape["centre"] for shape in row]
+        spacings = sorted(math.dist(a, b) for a, b in zip(centres, centres[1:]))
+        radius = PLACE_RADIUS * spacings[len(spacings) // 2]
+        kept = [shape for shape in read_places(local, centres, radius) if shape]
+        if len(kept) < 2:
+            return None
+        sizes = sorted(shape["area"] for shape in kept)
+        size = sizes[len(sizes) // 2]
+        # The pointers of one meter are equally large.
+        kept = [shape for shape in kept if .6 * size <= shape["area"] <= 1.5 * size]
+        return (kept, radius, size) if len(kept) >= 2 else None
+
+    def extended(kept, radius, size, turns=(None,)):
+        """Dials at the ends of the row that the search missed: look where they would stand."""
+        contrasts = sorted(shape["contrast"] for shape in kept)
+        # A dial in the shadow stands out less, but not many times less than the others.
+        weakest = .35 * contrasts[len(contrasts) // 2]
+        for _ in range(2):
+            while len(kept) < MAX_DIALS:
+                more = None
+                for turn in turns:
+                    place = next_place([shape["centre"] for shape in kept], turn)
+                    if not (radius <= place[0] < local.width - radius and radius <= place[1] < local.height - radius):
+                        continue
+                    more = read_place(local, place, radius, size)
+                    if more is not None and .6 * size <= more["area"] <= 1.5 * size and more["contrast"] >= weakest \
+                            and not any(math.dist(more["centre"], shape["centre"]) <= radius for shape in kept):
+                        break
+                    more = None
+                if more is None:
+                    break
+                kept.append(more)
+                if len(kept) >= 3:
+                    turns = (None,)
+            kept.reverse()
+        return kept
+
+    best = None
+    for chain in dial_chains(confirmed):
+        row = reread(chain)
+        if row is None or len(row[0]) < 3:
+            continue
+        score = (len(row[0]), sum(shape["contrast"] for shape in row[0]) / len(row[0]))
+        if best is None or score > best[0]:
+            best = (score, row)
+    if best is not None:
+        kept, radius, size = best[1]
+        return finished(extended(kept, radius, size), radius)
+    # No three in a row: two pointers standing as far apart as two dials do, and whatever
+    # shows where the row would go on.
+    pairs = []
+    for index, first in enumerate(confirmed):
+        for second in confirmed[index + 1:]:
+            spacing = math.dist(first["centre"], second["centre"])
+            size = math.sqrt((first["area"] + second["area"]) / 2)
+            if (MIN_SPACING * size <= spacing <= MAX_SPACING * size
+                    and max(first["area"], second["area"]) <= CHAIN_SIZES * min(first["area"], second["area"])):
+                pairs.append((first["contrast"] + second["contrast"], [first, second]))
+    pairs.sort(key=lambda entry: entry[0], reverse=True)
+    for _, pair in pairs[:4]:
+        row = reread(pair)
+        if row is None:
+            continue
+        kept = extended(row[0], row[1], row[2], PAIR_TURNS)
+        score = (len(kept), sum(shape["contrast"] for shape in kept) / len(kept))
+        if best is None or score > best[0]:
+            best = (score, (kept, row[1]))
+    if best is None:
+        return []
+    return finished(best[1][0], best[1][1])
 
 
 def circle_centre(points):
@@ -252,14 +613,21 @@ def mismatch(values):
 
 
 def digits_of(values):
-    """Digits from the coarsest to the finest dial; the finer dial decides between two numbers."""
-    digits = []
-    for index, value in enumerate(values):
-        if index + 1 < len(values):
-            digits.append(int(math.floor(value - values[index + 1] / 10 + .5)) % 10)
-        else:
-            digits.append(int(math.floor(value)) % 10)
-    return digits
+    """Digits from the coarsest to the finest dial; the finer dial decides between two numbers.
+
+    0.7.17: worked out from the finest dial upwards, so that a dial corrected by its finer
+    neighbour corrects the next coarser one in turn (a pointer just before the 0 no longer
+    pulls the dial before it one number down).
+    """
+    if not values:
+        return []
+    digits = [int(math.floor(values[-1])) % 10]
+    fine = values[-1] % 10
+    for value in reversed(values[:-1]):
+        digit = int(math.floor(value - fine / 10 + .5)) % 10
+        digits.append(digit)
+        fine = digit + fine / 10
+    return digits[::-1]
 
 
 TURNS = ("clockwise", "alternating", "alternating_back")
@@ -381,11 +749,12 @@ def combine(whole, reading, previous=None):
     return round(total, len(reading["digits"]))
 
 
-def picture(image, shapes, result=None, size=480):
+def picture(image, shapes, result=None, size=480, whole=None):
     """The dials cut from the picture with every pointer found drawn in, as a JPEG (0.7.14).
 
     Shown in the overview so that it can be seen what the app takes for the pointers. ``result``
-    of ``read_pointers`` adds the digit read from each dial.
+    of ``read_pointers`` adds the position read from each dial, ``whole`` the cubic metres of the
+    rollers for the reading written above the dials.
     """
     import io
     from PIL import ImageDraw
@@ -406,8 +775,9 @@ def picture(image, shapes, result=None, size=480):
     if result:
         for place, (centre, value) in enumerate(zip(result["centres"], result["values"])):
             digits[tuple(centre)] = (place, value)
-    reach = spread * scale * .13
     for shape in shapes:
+        # 0.7.17: the circle is the dial as the app sees it, the line the pointer in it.
+        reach = (shape.get("radius") or spread * .13) * scale
         x, y = (shape["centre"][0] - box[0]) * scale, (shape["centre"][1] - box[1]) * scale
         angle = math.radians(shape["angle"])
         tip = (x + reach * math.sin(angle), y - reach * math.cos(angle))
@@ -417,10 +787,16 @@ def picture(image, shapes, result=None, size=480):
         if known is not None:
             # 0.7.15: where the pointer stands, with one decimal ("3,9" is just before the 4).
             # Cut off, not rounded: 3.96 is shown as 3,9 - the pointer has not reached the 4 yet.
-            label = f"{math.floor(known[1] * 10) / 10:.1f}".replace(".", ",")
-            draw.rectangle((x + reach * .7, y - reach - 16, x + reach * .7 + 30, y - reach + 2), fill=(0, 0, 0))
-            draw.text((x + reach * .7 + 4, y - reach - 14), label, fill=(255, 255, 255))
+            label = f"{known[0] + 1}: {math.floor(known[1] * 10) / 10:.1f}".replace(".", ",")
+            left, top = x + reach * .72, y - reach * .72 - 16
+            draw.rectangle((left, top, left + 44, top + 18), fill=(0, 0, 0))
+            draw.text((left + 4, top + 3), label, fill=(255, 255, 255))
+    if result:
+        # The reading the pointers give, the way it is read off the meter.
+        text = "".join(str(digit) for digit in result["digits"])
+        text = f"{whole},{text} m3" if whole is not None else f",{text}"
+        draw.rectangle((0, 0, 14 + 7 * len(text), 22), fill=(0, 0, 0))
+        draw.text((6, 5), text, fill=(120, 255, 170))
     with io.BytesIO() as buffer:
         cut.save(buffer, "JPEG", quality=85)
         return buffer.getvalue()
-

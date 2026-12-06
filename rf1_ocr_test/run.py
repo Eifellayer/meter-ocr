@@ -122,6 +122,9 @@ AUTOMATIC_PREVIEW = Path(f"{DATA_ROOT}/ocr-automatikvorschau.jpg")
 TEST_SOURCE_IMAGE = Path(f"{DATA_ROOT}/ocr-testbild.jpg")
 HISTORY = Path(f"{DATA_ROOT}/kontrollmessung.json")
 POINTER_PICTURE = HISTORY.with_name("zeiger.jpg")
+# Counts up when the search for the pointer dials changes so much that stored dial places
+# of the earlier search must not be used any more.
+POINTER_SEARCH = 2
 # Written by the Supervisor for the whole app; every meter reads the same file.
 OPTIONS = Path(f"{SHARED_ROOT}/options.json")
 EFFECTIVE_OPTIONS = Path(f"{DATA_ROOT}/rf1-settings.json")
@@ -2069,17 +2072,27 @@ def pointer_reading(history, picture, rules, reading, token, image_time, *, rota
     if fixed_key:
         reverse, _, turn = fixed_key.partition(":")
         fixed = {"reversed": reverse == "1", "turn": turn}
-    shapes = pointer_dials.find_pointers(image)
+    # 0.7.17: readings of the earlier search are not carried on - they could hold a red
+    # reflection as a dial. The turning direction learnt stays.
+    if known and known.get("search") != POINTER_SEARCH:
+        known = {"layout_votes": votes} if votes else {}
+    # The dials found once are read where they stand, each against its own light.
+    places = known.get("places") if isinstance(known.get("places"), dict) else None
+    if places and places.get("size") != [image.width, image.height]:
+        places = None
+    shapes = pointer_dials.find_pointers(image, places)
     result = pointer_dials.read_pointers(shapes, upright, layout=fixed)
     whole_text = str(reading or "").split(".")[0].split(",")[0]
     whole = int(whole_text) if whole_text.isdigit() else None
     debug_log.record(kind="pointer_dials", found=len(shapes), upright=round(upright, 1), whole=whole,
                      digits="".join(str(digit) for digit in result["digits"]) if result else None,
                      values=result["values"] if result else None, mismatch=result["mismatch"] if result else None,
-                     angles=[round(shape["angle"]) for shape in shapes], fixed=fixed_key)
+                     angles=[round(shape["angle"]) for shape in shapes], fixed=fixed_key,
+                     places=len(places["centres"]) if places else 0,
+                     contrast=[round(shape["contrast"], 2) for shape in shapes if "contrast" in shape])
     # 0.7.14: what the app takes for the pointers is drawn into a picture for the overview.
     try:
-        drawn = pointer_dials.picture(image, shapes, result)
+        drawn = pointer_dials.picture(image, shapes, result, whole=whole)
         if drawn:
             atomic_write(POINTER_PICTURE, drawn, 0o600)
     except (OSError, ValueError, KeyError, TypeError) as error:
@@ -2117,6 +2130,11 @@ def pointer_reading(history, picture, rules, reading, token, image_time, *, rota
         key = f"{int(result['layout']['reversed'])}:{result['layout']['turn']}"
         settled["layout_votes"] = {**votes, key: min(9, votes.get(key, 0) + 1)} if accepted else votes
         settled.update(dials=count, centres=[list(centre) for centre in result["centres"]])
+        radius = next((shape.get("radius") for shape in shapes if shape.get("radius")), None)
+        if radius and not any(shape.get("stored") for shape in shapes):
+            settled["places"] = {"centres": [list(centre) for centre in result["centres"]],
+                                 "radius": round(radius, 1), "size": [image.width, image.height]}
+    settled["search"] = POINTER_SEARCH
     settled["time"] = image_time
     history["pointer_reading"] = settled
     if not accepted:

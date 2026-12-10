@@ -2054,9 +2054,19 @@ def reading_with_pointers(history, value, captured, kind):
     if type(shown) not in (int, float) or abs(shown - rollers) > 1.2:
         shown = None
     known = history.get("pointer_reading") if total is not None else {}
-    accepted = known.get("accepted_time")
-    fresh = (total is not None and type(accepted) in (int, float)
-             and (type(captured) not in (int, float) or accepted >= captured - 1)
+
+    def moment(value):
+        """Image times are kept as seconds or as ISO text, depending on the source."""
+        if type(value) in (int, float):
+            return float(value)
+        try:
+            return datetime.fromisoformat(str(value)).timestamp()
+        except (TypeError, ValueError):
+            return None
+
+    accepted, taken = moment(known.get("accepted_time")), moment(captured)
+    fresh = (total is not None and accepted is not None
+             and (taken is None or accepted >= taken - 1)
              and abs(total - rollers) <= 1.2)
     if fresh:
         best = max(total, shown or 0)

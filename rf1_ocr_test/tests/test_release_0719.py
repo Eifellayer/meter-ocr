@@ -109,6 +109,14 @@ class SensorsWithPointers(TestCase):
         self.assertEqual(sent[run.OCR_ENTITY]["state"], "502.0000")
         self.assertEqual(sent[run.CONSUMPTION_ENTITY]["state"], "0.442")
 
+    def test_image_times_as_text_are_compared_too(self):
+        history = self.history(accepted="2026-12-10T06:31:21+01:00")
+        history["standalone_reading"]["image_time"] = "2026-12-10T06:30:00+01:00"
+        self.assertEqual(self.published(history)[run.OCR_ENTITY]["state"], "501.5580")
+        # The rollers were read again later and moved on; the older pointer reading does not hold them back.
+        history["standalone_reading"].update(reading="00502", image_time="2026-12-10T09:00:00+01:00")
+        self.assertEqual(self.published(history)[run.OCR_ENTITY]["state"], "502.0000")
+
     def test_gas_meter_is_untouched(self):
         history = self.history()
         sent = self.published(history, "gas")

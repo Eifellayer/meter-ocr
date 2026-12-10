@@ -51,11 +51,11 @@ class Pointers(TestCase):
         self.assertGreater(green, 200, "the pointers found are drawn in")
         self.assertIsNone(pointer_dials.picture(image, []))
 
-    def test_overview_shows_the_pointers_in_shadow_mode(self):
+    def test_overview_shows_the_pointers(self):
         self.assertIn('<figure class="pointer-figure" id="pointer-figure" hidden>', PANEL)
         self.assertIn('images["/zeiger.jpg"] = history_path.with_name("zeiger.jpg")', PANEL)
         self.assertIn("picture.src = 'zeiger.jpg?v=' + Date.now();", PANEL)
-        self.assertTrue(any("Zeiger (Schattenmodus)" in key and key in PANEL for key in i18n.EN_UI))
+        self.assertTrue(any("<strong>Kleine Zeiger</strong>" in key and key in PANEL for key in i18n.EN_UI))
         self.assertIn("atomic_write(POINTER_PICTURE, drawn, 0o600)", RUN)
 
 

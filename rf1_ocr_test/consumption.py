@@ -31,6 +31,70 @@ def format_cubic_metres(litres):
     return f"{whole}.{fraction:03d}".rstrip("0").rstrip(".") if fraction else str(whole)
 
 
+# 0.7.19: water meters with pointer dials count to the litre. The rollers stay the booked
+# reading; the pointers only add what has run since the rollers last moved.
+PRECISE_EARLY_LITRES = 200   # a roller may show the next number this far before the dials pass 0
+PRECISE_SPAN_LITRES = 1199   # the pointers of one roller step, with the same tolerance at the top
+
+
+def precise_total(counter, pointer_litres, state):
+    """Consumption to the litre from the roller total and the pointer dials: ``(litres, state)``.
+
+    ``counter`` is the roller bookkeeping (``total_litres``, ``anchor_litres``), ``pointer_litres``
+    the reading including the pointers in litres (None when there is none) and ``state`` what
+    this function returned last time. The result starts at the roller total, so no sensor jumps
+    when the pointers join, and it never falls. A pointer reading that does not belong to the
+    booked roller reading is left out; once the rollers have clearly moved on without the
+    pointers, the result follows the rollers. ``(None, None)`` means: count with the rollers.
+    """
+    if not isinstance(counter, dict):
+        return None, None
+    total, anchor = counter.get("total_litres"), counter.get("anchor_litres")
+    if type(total) is not int or type(anchor) is not int:
+        return None, None
+    extra = pointer_litres - anchor if type(pointer_litres) is int else None
+    if extra is not None and not -PRECISE_EARLY_LITRES <= extra <= PRECISE_SPAN_LITRES:
+        extra = None
+    known = state if isinstance(state, dict) else {}
+    base, previous = known.get("base"), known.get("total_litres")
+    floor = total - base if type(base) is int else None
+    if (type(previous) is not int or floor is None
+            or not floor - PRECISE_SPAN_LITRES <= previous <= floor + PRECISE_SPAN_LITRES + PRECISE_EARLY_LITRES):
+        # First reading with pointers, or the roller total was set anew: start from the rollers.
+        if extra is None:
+            return None, None
+        return total, {"base": extra, "total_litres": total}
+    result = previous if extra is None else max(previous, floor + extra)
+    if result < floor - PRECISE_EARLY_LITRES:
+        result = floor
+    return result, {**known, "base": base, "total_litres": result}
+
+
+def period_costs(state, total_litres, now, zone, rules):
+    """``period_values`` with the prices that belong to the kind of meter (0.7.19)."""
+    rules = rules if isinstance(rules, dict) else {}
+    if rules.get("meter_kind") == "water":
+        per_m3, yearly = water_prices(rules)
+        return period_values(state, total_litres, now, zone, base_price=yearly, volume_price=per_m3)
+    factor = kwh_factor(valid_energy_factor(rules.get("gas_state_factor"), STATE_FACTOR_RANGE),
+                        valid_energy_factor(rules.get("calorific_value"), CALORIFIC_RANGE),
+                        valid_energy_factor(rules.get("kwh_conversion_factor"), CONVERSION_RANGE))
+    return period_values(state, total_litres, now, zone, factor,
+                         valid_price(rules.get("gas_work_price"), WORK_PRICE_RANGE),
+                         valid_price(rules.get("gas_base_price"), BASE_PRICE_RANGE))
+
+
+def counted_litres(history):
+    """The consumption total the sensors and periods use: to the litre where it is kept."""
+    counter = history.get("consumption") if isinstance(history, dict) else None
+    if not isinstance(counter, dict):
+        return None
+    precise = history.get("precise_consumption")
+    if isinstance(precise, dict) and type(precise.get("total_litres")) is int:
+        return precise["total_litres"]
+    return counter.get("total_litres")
+
+
 def parse_flow_limit(text):
     match = re.fullmatch(r"([0-9]{1,6})(?:[.,]([0-9]{1,3}))?", text.strip())
     if not match:
@@ -358,6 +422,8 @@ def consumption_statistics(series, source, now, zone):
 PERIODS = ("day", "month", "year")
 WORK_PRICE_RANGE = (0.0, 100.0)     # ct/kWh
 BASE_PRICE_RANGE = (0.0, 2000.0)    # €/year
+WATER_PRICE_RANGE = (0.0, 100.0)    # €/m³ (0.7.19: fresh water and waste water)
+WATER_PRICE_KEYS = ("water_fresh_price", "water_waste_price", "water_fresh_base", "water_waste_base")
 
 
 def parse_price(text, limits):
@@ -438,11 +504,27 @@ def update_periods(state, total_litres, now, zone, samples=()):
     return new, changed
 
 
-def period_values(state, total_litres, now, zone, kwh_per_m3=None, work_price=None, base_price=None):
+def water_prices(rules):
+    """Price per cubic metre and yearly fees of a water meter: ``(per_m3, yearly)`` or ``(None, None)``.
+
+    Fresh water and waste water are billed by the same meter, so their prices add up. Without a
+    price per cubic metre there are no costs (the fees alone are not a consumption cost).
+    """
+    rules = rules if isinstance(rules, dict) else {}
+    fresh, waste = (valid_price(rules.get(key), WATER_PRICE_RANGE) for key in WATER_PRICE_KEYS[:2])
+    if fresh is None and waste is None:
+        return None, None
+    yearly = sum(valid_price(rules.get(key), BASE_PRICE_RANGE) or 0 for key in WATER_PRICE_KEYS[2:])
+    return round((fresh or 0) + (waste or 0), 4), round(yearly, 4)
+
+
+def period_values(state, total_litres, now, zone, kwh_per_m3=None, work_price=None, base_price=None,
+                  volume_price=None):
     """Consumption (litres, kWh) and costs (EUR) of the current day, month and year.
 
     Costs follow the usual bill: kWh × working price (ct/kWh) plus the yearly base price
-    spread over the days of the period so far (today included).
+    spread over the days of the period so far (today included). With ``volume_price`` (€/m³,
+    water) the cubic metres are billed instead of the kWh.
     """
     if not isinstance(state, dict) or type(total_litres) is not int:
         return {}
@@ -457,7 +539,10 @@ def period_values(state, total_litres, now, zone, kwh_per_m3=None, work_price=No
         litres = max(0, total_litres - entry["start"])
         kwh = round(litres / 1000 * kwh_per_m3, 2) if kwh_per_m3 is not None else None
         cost = None
-        if kwh is not None and work_price is not None:
+        if volume_price is not None:
+            base = (base_price or 0) / days_in_year * elapsed_days[period]
+            cost = round(litres / 1000 * volume_price + base, 2)
+        elif kwh is not None and work_price is not None:
             base = (base_price or 0) / days_in_year * elapsed_days[period]
             cost = round(kwh * work_price / 100 + base, 2)
         values[period] = {"litres": litres, "kwh": kwh, "cost": cost,

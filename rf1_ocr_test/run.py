@@ -56,7 +56,7 @@ from calibration import (Calibration, Layout, CAPTURE_INTERVAL, PERFECT_CONFIRMA
 from consumption import (DEFAULT_FLOW_LPH, LOWER_READING, LOWER_PENDING, LOWER_RECOVERED, MAX_FLOW_LPH,
                          CALORIFIC_RANGE, CONVERSION_RANGE, STATE_FACTOR_RANGE, ImplausibleReading, energy_kwh, plausible_lower_drop, track_lower_series,
                          valid_energy_factor, BASE_PRICE_RANGE, WORK_PRICE_RANGE, kwh_factor, period_values,
-                         update_periods, valid_price,
+                         update_periods, valid_price, counted_litres, precise_total, period_costs,
                          accumulate_consumption, fallback_detail, format_cubic_metres, record_consumption_sample)
 from checks import (without_light, turning_tail_unclear, meter_running, unclear_trailing_decimals, last_two_compared_unclear, setup_tilt, initial_skew_state, FRAME_OFF_NOTICE, FRAME_OFF_STREAK, FRAME_OFF_WAIT_NOTICE, MOVING_DIGIT_NOTICE,
                     REDUCED_PRECISION_NOTICE, REDUCED_PRECISION2_NOTICE, MOVING_DIGITS_NOTICE, only_last_compared_unclear)
@@ -2012,9 +2012,68 @@ def next_standalone(history, latest, lower_recovered=False):
     return keep_finer_reading(history.get("standalone_reading"), latest)
 
 
+def pointer_total(history):
+    """The reading including the pointer dials as the pointer check last took it over, or None."""
+    known = history.get("pointer_reading")
+    if not isinstance(known, dict) or known.get("search") != POINTER_SEARCH:
+        return None
+    total = known.get("total")
+    return total if type(total) in (int, float) and total >= 0 else None
+
+
+def update_precise_consumption(history, kind):
+    """0.7.19: keep the consumption to the litre for water meters with pointer dials.
+
+    Changes ``history["precise_consumption"]`` only; the roller bookkeeping is not touched.
+    """
+    known = history.get("precise_consumption")
+    state = None
+    if kind == "water":
+        total = pointer_total(history)
+        litres = None if total is None else int(total * 1000 + 1e-6)
+        _result, state = precise_total(history.get("consumption"), litres, known)
+    if state is None:
+        history.pop("precise_consumption", None)
+    else:
+        history["precise_consumption"] = state
+
+
+def reading_with_pointers(history, value, captured, kind):
+    """0.7.19: the reading of a water meter with pointer dials is shown including the pointers.
+
+    ``value`` is the reading of the rollers as shown so far. The pointers are added when their
+    last reading was taken over at or after that roller reading and fits to it. What was shown
+    never steps back; when the rollers have moved on without the pointers, the rollers count.
+    """
+    total = pointer_total(history) if kind == "water" else None
+    try:
+        rollers = float(value)
+    except (TypeError, ValueError):
+        return value
+    shown = history.get("reading_with_pointers")
+    if type(shown) not in (int, float) or abs(shown - rollers) > 1.2:
+        shown = None
+    known = history.get("pointer_reading") if total is not None else {}
+    accepted = known.get("accepted_time")
+    fresh = (total is not None and type(accepted) in (int, float)
+             and (type(captured) not in (int, float) or accepted >= captured - 1)
+             and abs(total - rollers) <= 1.2)
+    if fresh:
+        best = max(total, shown or 0)
+    elif shown is not None:
+        best = max(shown, rollers)
+    else:
+        history.pop("reading_with_pointers", None)
+        return value
+    history["reading_with_pointers"] = best
+    dials = known.get("dials") if total is not None else None
+    places = dials if type(dials) is int and 1 <= dials <= 4 else 3
+    return f"{best:.{places}f}"
+
+
 def publish_standalone(history, camera, token, kind="gas"):
     last = history.get("standalone_reading")
-    value = "unavailable"
+    value = shown_rollers = "unavailable"
     captured = None
     is_fallback = False
     if last and last["camera"] == camera:
@@ -2022,6 +2081,8 @@ def publish_standalone(history, camera, token, kind="gas"):
         value = last["reading"][:digits + (last["decimals"] + 1 if last["decimals"] else 0)]
         captured = last["image_time"]
         is_fallback = history.get("check_status") != "ocr_only"
+        shown_rollers = value
+        value = reading_with_pointers(history, value, captured, kind)
     else:
         # No reading yet after a new setup or reset: keep showing the last booked value
         # instead of "unavailable" (dashboards and statistics would show a gap).
@@ -2046,6 +2107,8 @@ def publish_standalone(history, camera, token, kind="gas"):
                        "device_class": METER_KINDS.get(kind, METER_KINDS["gas"])[1], "source_camera": camera, "last_successful_image": captured,
                        "is_fallback": is_fallback},
     }
+    if value != shown_rollers:
+        payload["attributes"]["rollers"] = shown_rollers
     publish_state(f"http://supervisor/core/api/states/{OCR_ENTITY}", payload, token)
 
 
@@ -2145,6 +2208,7 @@ def pointer_reading(history, picture, rules, reading, token, image_time, *, rota
     if not accepted:
         return (f"Zeiger: {total:.{count}f} m³ weicht deutlich vom letzten Stand ab und wartet auf die "
                 "Bestätigung durch die nächste Prüfung.")
+    settled["accepted_time"] = image_time
     shown = settled["total"]
     # Shown with the places of the stored total when this reading added nothing to it.
     places = count if abs(shown - total) < 1e-9 or full else max(count, known.get("dials") or 0)
@@ -2227,7 +2291,8 @@ def factory_reset_history(history, keep_statistics=False):
         return {}
     # 0.5.29: the learned flow belongs to the meter, not to the setup: it stays as well.
     retained = {key: deepcopy(history[key]) for key in ("consumption", "consumption_statistics",
-                                                       "consumption_periods", "flow_peaks", "flow_peak_samples")
+                                                       "consumption_periods", "flow_peaks", "flow_peak_samples",
+                                                       "precise_consumption")
                 if key in history}
     retained["statistics_preserved_after_reset"] = True
     return retained
@@ -2295,7 +2360,17 @@ def period_sensor_payloads(values, rules, zone):
                                "unit_of_measurement": "kWh", "device_class": "energy", "state_class": "total",
                                **common},
             }
-        if value.get("cost") is not None:
+        if value.get("cost") is not None and rules.get("meter_kind") == "water":
+            payloads[f"sensor.{NAMESPACE}_wasserkosten_{suffix}"] = {
+                "state": f"{value['cost']:.2f}",
+                "attributes": {"friendly_name": f"Meter OCR Wasserkosten {label}" + LABEL_SUFFIX,
+                               "unit_of_measurement": "EUR", "device_class": "monetary", "state_class": "total",
+                               "frischwasser_eur_m3": rules.get("water_fresh_price"),
+                               "abwasser_eur_m3": rules.get("water_waste_price"),
+                               "grundgebuehr_frischwasser_eur_jahr": rules.get("water_fresh_base"),
+                               "grundgebuehr_abwasser_eur_jahr": rules.get("water_waste_base"), **common},
+            }
+        elif value.get("cost") is not None:
             payloads[f"sensor.{NAMESPACE}_gaskosten_{suffix}"] = {
                 "state": f"{value['cost']:.2f}",
                 "attributes": {"friendly_name": f"Meter OCR Gaskosten {label}" + LABEL_SUFFIX,
@@ -2311,19 +2386,14 @@ def gas_period_values(history, rules, now, zone):
     consumption = history.get("consumption")
     if not isinstance(consumption, dict) or type(consumption.get("total_litres")) is not int:
         return {}, False
-    total = consumption["total_litres"]
+    update_precise_consumption(history, rules.get("meter_kind") if isinstance(rules, dict) else None)
+    total = counted_litres(history)
     statistics = history.get("consumption_statistics")
     samples = statistics.get("samples", []) if isinstance(statistics, dict) else []
     state, changed = update_periods(history.get("consumption_periods"), total, now, zone, samples)
     if changed:
         history["consumption_periods"] = state
-    rules = rules if isinstance(rules, dict) else {}
-    factor = kwh_factor(valid_energy_factor(rules.get("gas_state_factor"), STATE_FACTOR_RANGE),
-                        valid_energy_factor(rules.get("calorific_value"), CALORIFIC_RANGE),
-                        valid_energy_factor(rules.get("kwh_conversion_factor"), CONVERSION_RANGE))
-    values = period_values(state, total, now, zone, factor,
-                           valid_price(rules.get("gas_work_price"), WORK_PRICE_RANGE),
-                           valid_price(rules.get("gas_base_price"), BASE_PRICE_RANGE))
+    values = period_costs(state, total, now, zone, rules)
     return values, changed
 
 
@@ -2339,8 +2409,9 @@ def publish_consumption(history, token, kind="gas"):
     consumption = history.get("consumption")
     if consumption is not None:
         word, device_class, _icon = consumption_words(kind)
+        update_precise_consumption(history, kind)
         payload = {
-            "state": format_cubic_metres(consumption["total_litres"]),
+            "state": format_cubic_metres(counted_litres(history)),
             "attributes": {
                 "friendly_name": f"Meter OCR {word} gesamt" + LABEL_SUFFIX,
                 "unit_of_measurement": METER_KINDS.get(kind, METER_KINDS["gas"])[0],

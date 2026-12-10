@@ -149,6 +149,8 @@ AUTO_TURN_DIGITS = 3
 MAX_AUTO_TURNS = 3
 # 0.7.0: water meters - decimals from the red pointer dials and the reading including them.
 POINTER_ENTITY = f"sensor.{NAMESPACE}_zeiger_nachkomma"
+# Cubic metres the reading with pointers may be read lower without the shown value following.
+POINTER_HOLD = 0.01
 PRECISE_ENTITY = f"sensor.{NAMESPACE}_zaehlerstand_genau"
 MAX_IMAGE_PIXELS = 4_000_000
 LIVE_CAPTURE_WINDOW_SECONDS = 20
@@ -2196,6 +2198,9 @@ def pointer_reading(history, picture, rules, reading, token, image_time, *, rota
     total = pointer_dials.combine(whole, result, previous)
     if total is None:
         return f"Zeiger: ,{fraction_text[2:]} (Rollen nicht sicher gelesen)."
+    if previous is not None and full and 0 < previous - total <= POINTER_HOLD:
+        # 0.7.20: read a trace lower with the water standing still - the stand stays.
+        total = previous
     now = time.time()
     compared = dict(known)
     if previous is not None and not full:
@@ -2220,6 +2225,14 @@ def pointer_reading(history, picture, rules, reading, token, image_time, *, rota
                 "Bestätigung durch die nächste Prüfung.")
     settled["accepted_time"] = image_time
     shown = settled["total"]
+    # 0.7.20: with the water standing still the finest pointer is read a little lower now and
+    # then; the published reading sank by fractions of a litre and Home Assistant reported a
+    # falling meter. Such small steps back are neither stored (above) nor shown. A larger step
+    # back is a corrected misread and is shown.
+    published = known.get("published")
+    if type(published) in (int, float) and 0 < published - shown <= POINTER_HOLD:
+        shown = published
+    settled["published"] = shown
     # Shown with the places of the stored total when this reading added nothing to it.
     places = count if abs(shown - total) < 1e-9 or full else max(count, known.get("dials") or 0)
     publish(f"http://supervisor/core/api/states/{PRECISE_ENTITY}", {

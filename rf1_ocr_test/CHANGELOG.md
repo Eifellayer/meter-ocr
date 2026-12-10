@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.20 – 10.12.2026
+
+- **Stand mit Zeigern sinkt nicht mehr um Bruchteile eines Liters.** Steht das Wasser, liest die App den feinsten Zeiger gelegentlich eine Spur niedriger als zuvor. Der genaue Zählerstand fiel dadurch immer wieder um 0,1 bis 0,2 Liter, und Home Assistant meldete einen Zähler, der rückwärts läuft. Solche kleinen Schritte zurück übernimmt die App jetzt nicht mehr; der Stand bleibt stehen, bis wieder Wasser fließt. Ein größerer Schritt zurück gilt weiter als berichtigter Lesefehler und wird nach einer Bestätigung übernommen.
+- *English:* The reading with pointers no longer sinks by fractions of a litre. With the water standing still the app sometimes reads the finest pointer a trace lower than before. The exact reading therefore fell by 0.1 to 0.2 litres again and again, and Home Assistant reported a meter running backwards. The app no longer takes over such small steps back; the reading stays until water runs again. A larger step back still counts as a corrected misread and is taken over once confirmed.
+
 ## 0.7.19 – 10.12.2026
 
 - **Wasserzähler mit kleinen Zeigern zählen auf den Liter genau.** Bisher liefen die Zeiger nur nebenher: Der Zählerstand kam allein von den Rollen, und der Verbrauch stieg in Sprüngen von einem ganzen Kubikmeter. Jetzt zeigt der Zählerstand die Rollen zusammen mit den Zeigern, und der Verbrauch – gesamt, heute, diesen Monat, dieses Jahr – steigt litergenau. Geprüft und gebucht wird weiter über die Rollen. Findet die App die Zeiger einmal nicht, bleibt der letzte genaue Wert stehen; er fällt nie zurück. Der Verbrauch setzt beim bisherigen Wert fort, beim Update springt nichts. Gaszähler sind unverändert.

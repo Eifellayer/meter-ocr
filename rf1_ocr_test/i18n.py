@@ -76,7 +76,21 @@ EN_UI = {
         "Afterwards the app checks normally again. If only the last roller is unclear, it does not pause.",
     "Verbrauch auch in kWh (optional)": "Consumption in kWh too (optional)",
     "Verbrauch auch in kWh": "Consumption in kWh too",
-    "<summary>Gaspreis und Kosten</summary>": "<summary>Gas price and costs</summary>",
+    "<summary>Preise und Kosten</summary>": "<summary>Prices and costs</summary>",
+    "Grundgebühr Frischwasser (€/Jahr)": "Fresh water standing charge (€/year)",
+    "Grundgebühr Abwasser (€/Jahr)": "Waste water standing charge (€/year)",
+    "Frischwasser (€/m³)": "Fresh water (€/m³)",
+    "Abwasser (€/m³)": "Waste water (€/m³)",
+    "z. B. 2,10": "e.g. 2.10", "z. B. 2,90": "e.g. 2.90",
+    'placeholder="z. B. 60"': 'placeholder="e.g. 60"', 'placeholder="z. B. 90"': 'placeholder="e.g. 90"',
+    "Mit deinen Preisen rechnet die App aus, was dein Wasser heute, in diesem Monat und in diesem Jahr kostet. Die Werte stehen auf der Wasserabrechnung oder in der Gebührensatzung deiner Gemeinde. Du kannst sie auch leer lassen und später eintragen.":
+        "With your prices the app works out what your water costs today, this month and this year. The values are on your water bill or in the charges of your municipality. You can also leave them empty and enter them later.",
+    "Frischwasser und Abwasser werden über denselben Zähler abgerechnet, die App zählt beide Preise zusammen. Wer kein Abwasser zahlt, lässt das Feld leer. Die Grundgebühren verteilt die App gleichmäßig über das Jahr.":
+        "Fresh water and waste water are billed by the same meter, so the app adds both prices. If you do not pay for waste water, leave the field empty. The app spreads the standing charges evenly over the year.",
+    "Die Werte stehen auf der Wasserabrechnung oder in der Gebührensatzung deiner Gemeinde. Die App zählt Frischwasser und Abwasser zusammen und rechnet daraus die Wasserkosten für heute, diesen Monat und dieses Jahr aus (":
+        "The values are on your water bill or in the charges of your municipality. The app adds fresh water and waste water and works out the water costs for today, this month and this year (",
+    " und weitere). Die Grundgebühren verteilt sie gleichmäßig über das Jahr. Ohne einen Preis je Kubikmeter gibt es keine Kosten.":
+        " and more). It spreads the standing charges evenly over the year. Without a price per cubic metre there are no costs.",
     "Zustandszahl": "Gas state factor (Z)",
     "Brennwert (kWh/m³)": "Calorific value (kWh/m³)",
     "z. B. 0,9636": "e.g. 0.9636",
@@ -986,7 +1000,7 @@ EN_UI = {
     "2. Zähler beschreiben": "2. Describe the meter",
     "3. Zählerstand ablesen": "3. Read the meter",
     "4. Ziffern finden": "4. Find the digits",
-    "5. Gaspreis und Kosten": "5. Gas price and costs",
+    "5. Preise und Kosten": "5. Prices and costs",
     "6. Fertig": "6. Done",
     ">Kamera</li>": ">Camera</li>", ">Zähler</li>": ">Meter</li>", ">Stand</li>": ">Reading</li>",
     ">Ziffern</li>": ">Digits</li>", ">Preis</li>": ">Price</li>", ">Fertig</li>": ">Done</li>",
@@ -1090,8 +1104,8 @@ EN_UI = {
     "Kamerabild des Zählers": "Camera picture of the meter",
     "Das Kamerabild erscheint hier, sobald die Bildquelle gewählt ist.": "The camera picture appears here once the image source is chosen.",
     "Kamerabild neu laden": "Reload camera picture",
-    "<strong>Zeiger (Schattenmodus)</strong> So sieht die App die kleinen Zeiger bei der letzten Prüfung: jeder grüne Kreis ist eine erkannte Messuhr, der Strich darin ihr Zeiger. Daneben steht, die wievielte Nachkommastelle die Messuhr ist, und die Stellung des Zeigers mit einer Nachkommastelle. Oben links steht der Stand, den Rollen und Zeiger zusammen ergeben. Steht ein Zeiger kurz vor einer Zahl (zum Beispiel 3,9), zählt noch die Zahl davor, bis der nächstfeinere Zeiger seine Runde beendet hat. Die Zeiger laufen nur mit und ändern den Zählerstand nicht.":
-        "<strong>Pointer dials (shadow mode)</strong> This is how the app saw the small pointer dials at the last check: every green circle is a dial that was found, the line in it its pointer. Beside it stand the decimal place the dial belongs to and the position of the pointer with one decimal. The reading that rollers and pointers give together is written at the top left. A pointer just before a number (3.9, for example) still counts as the number before it until the next finer pointer has finished its turn. The dials only run along and do not change the meter reading.",
+    "<strong>Kleine Zeiger</strong> So sieht die App die kleinen Zeiger bei der letzten Prüfung: jeder grüne Kreis ist eine erkannte Messuhr, der Strich darin ihr Zeiger. Daneben steht, die wievielte Nachkommastelle die Messuhr ist, und die Stellung des Zeigers mit einer Nachkommastelle. Oben links steht der Stand, den Rollen und Zeiger zusammen ergeben. Steht ein Zeiger kurz vor einer Zahl (zum Beispiel 3,9), zählt noch die Zahl davor, bis der nächstfeinere Zeiger seine Runde beendet hat. Zählerstand und Verbrauch zählen mit den Zeigern auf den Liter genau. Geprüft wird weiter über die Rollen; findet die App die Zeiger einmal nicht, bleibt der letzte genaue Wert stehen.":
+        "<strong>Small pointer dials</strong> This is how the app saw the small pointer dials at the last check: every green circle is a dial that was found, the line in it its pointer. Beside it stand the decimal place the dial belongs to and the position of the pointer with one decimal. The reading that rollers and pointers give together is written at the top left. A pointer just before a number (3.9, for example) still counts as the number before it until the next finer pointer has finished its turn. With the pointers the meter reading and the consumption count to the litre. The check still relies on the rollers; when the app does not find the pointers once, the last exact value stays.",
     "Kleine Zeiger des Zählers mit eingezeichneter Erkennung": "Small pointer dials of the meter with the detection drawn in",
     "Fallback-Zählerstand (optional)": "Fallback meter reading (optional)",
     "Stand abgelesen am": "Reading recorded at",

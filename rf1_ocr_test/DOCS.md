@@ -4,7 +4,7 @@
 
 ## Deutsch
 
-**Version 0.7.18 vom 06.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
+**Version 0.7.19 vom 10.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
 
 ### Einrichtung
 
@@ -110,7 +110,11 @@ Unter dem Seitenkopf steht eine Zeile mit einem Knopf je Zähler. **Zähler verw
 
 ### Wasserzähler mit Zeigern
 
-Viele Wasserzähler zeigen ganze Kubikmeter auf Rollen und die Nachkommastellen auf kleinen Zifferblättern mit rotem Zeiger (x0,1 bis x0,0001). Richte den Zähler mit der Zählerart **Wasser** und so vielen Nachkommastellen ein, wie die Rollen zeigen (oft keine). Nach jeder erfolgreichen Prüfung sucht die App die roten Zeiger im Bild und meldet zusätzlich `sensor.rf1_zeiger_nachkomma` (Nachkommastellen aus den Zeigern) und `sensor.rf1_zaehlerstand_genau` (Zählerstand einschließlich dieser Stellen). Die Reihenfolge der Zifferblätter muss nicht eingestellt werden: Jedes Zifferblatt wiederholt das nächstfeinere, daran erkennt die App die Reihenfolge und gleicht kleine Messfehler aus. Werden nicht alle Zeiger gefunden oder liegt das Ergebnis unter dem letzten Stand, bleibt der genaue Stand unverändert. Die Zeiger müssen im Bild liegen und beleuchtet sein. Die Funktion ist neu und bisher an wenigen Bildern erprobt.
+Viele Wasserzähler zeigen ganze Kubikmeter auf Rollen und die Nachkommastellen auf kleinen Zifferblättern mit rotem Zeiger (x0,1 bis x0,0001). Richte den Zähler mit der Zählerart **Wasser** und so vielen Nachkommastellen ein, wie die Rollen zeigen (oft keine). Nach jeder erfolgreichen Prüfung sucht die App die roten Zeiger im Bild und meldet zusätzlich `sensor.rf1_zeiger_nachkomma` (Nachkommastellen aus den Zeigern) und `sensor.rf1_zaehlerstand_genau` (Zählerstand einschließlich dieser Stellen). Die Reihenfolge der Zifferblätter muss nicht eingestellt werden: Jedes Zifferblatt wiederholt das nächstfeinere, daran erkennt die App die Reihenfolge und gleicht kleine Messfehler aus. Werden nicht alle Zeiger gefunden oder liegt das Ergebnis unter dem letzten Stand, bleibt der genaue Stand unverändert. Die Zeiger müssen im Bild liegen und beleuchtet sein.
+
+Seit 0.7.19 zählen die Zeiger mit: `sensor.rf1_ocr_zaehlerstand` zeigt den Stand einschließlich der Zeiger (die Rollen allein stehen im Attribut `rollers`), und der Verbrauch – gesamt, heute, diesen Monat, dieses Jahr – steigt auf den Liter genau statt in ganzen Kubikmetern. Geprüft und gebucht wird weiter über die Rollen. Findet die App die Zeiger einmal nicht, bleibt der letzte genaue Wert stehen; er fällt nie zurück. Der Verbrauch beginnt beim bisherigen Wert, es gibt beim Update keinen Sprung. Die Funktion ist bisher an wenigen Zählern erprobt.
+
+In der Einrichtung und in den Einstellungen fragt die App bei einem Wasserzähler nach den Preisen für Frischwasser und Abwasser (je m³) und nach den jährlichen Grundgebühren. Alle Felder sind freiwillig. Mit einem Preis je Kubikmeter gibt es `sensor.rf1_wasserkosten_heute`, `…_diesen_monat` und `…_dieses_jahr`: Verbrauch × (Frischwasser + Abwasser) plus der Anteil der Grundgebühren für die bisherigen Tage.
 
 ### Digitale Zähler (LCD, z. B. Stromzähler)
 
@@ -146,6 +150,7 @@ In der App unter **Einstellungen → Impulszähler** diesen Sensor eintragen. De
 | `sensor.rf1_verbrauch_heute`, `…_diesen_monat`, `…_dieses_jahr` | Verbrauch des laufenden Tages, Monats und Jahres in m³; beginnt um Mitternacht bzw. zum Monats- und Jahreswechsel neu |
 | `sensor.rf1_verbrauch_heute_kwh`, `…_diesen_monat_kwh`, `…_dieses_jahr_kwh` | dasselbe in kWh, wenn die Umrechnungswerte eingetragen sind |
 | `sensor.rf1_gaskosten_heute`, `…_diesen_monat`, `…_dieses_jahr` | Gaskosten in Euro (kWh × Arbeitspreis plus anteiliger Grundpreis), wenn zusätzlich der Arbeitspreis eingetragen ist |
+| `sensor.rf1_wasserkosten_heute`, `…_diesen_monat`, `…_dieses_jahr` | Wasserkosten in Euro bei Wasserzählern (m³ × Frischwasser plus Abwasser, dazu anteilige Grundgebühren), wenn ein Preis je m³ eingetragen ist |
 | `sensor.rf1_pruefstatus` | Ergebnis der letzten Prüfung |
 | `sensor.rf1_kontrollbild` | letztes Kontrollbild |
 
@@ -153,7 +158,7 @@ Nach einem App-Update oder Neustart lädt die geöffnete Weboberfläche selbst n
 
 ## English
 
-**Version 0.7.18 (6 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
+**Version 0.7.19 (10 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
 
 ### Setup
 
@@ -259,7 +264,11 @@ A row with one button per meter sits under the page header. **Manage meters** ad
 
 ### Water meters with pointer dials
 
-Many water meters show whole cubic metres on rollers and the decimals on small dials with a red pointer (x0.1 to x0.0001). Set the meter up with the meter kind **Water** and as many decimals as the rollers show (often none). After every successful check the app looks for the red pointers in the picture and also reports `sensor.rf1_zeiger_nachkomma` (decimals from the pointers) and `sensor.rf1_zaehlerstand_genau` (reading including them). The order of the dials need not be set: every dial repeats the next finer one, which tells the app the order and evens out small measuring errors. When not all pointers are found or the result is below the last reading, the precise reading is left as it was. The pointers must be in the picture and lit. The feature is new and tried on few pictures so far.
+Many water meters show whole cubic metres on rollers and the decimals on small dials with a red pointer (x0.1 to x0.0001). Set the meter up with the meter kind **Water** and as many decimals as the rollers show (often none). After every successful check the app looks for the red pointers in the picture and also reports `sensor.rf1_zeiger_nachkomma` (decimals from the pointers) and `sensor.rf1_zaehlerstand_genau` (reading including them). The order of the dials need not be set: every dial repeats the next finer one, which tells the app the order and evens out small measuring errors. When not all pointers are found or the result is below the last reading, the precise reading is left as it was. The pointers must be in the picture and lit.
+
+Since 0.7.19 the pointers count: `sensor.rf1_ocr_zaehlerstand` shows the reading including the pointers (the rollers alone are in the attribute `rollers`), and the consumption – total, today, this month, this year – rises to the litre instead of in whole cubic metres. Checking and booking still rely on the rollers. When the app does not find the pointers once, the last exact value stays; it never steps back. The consumption starts at its previous value, so nothing jumps with the update. The feature has been tried on few meters so far.
+
+In the setup and in the settings the app asks a water meter for the prices of fresh water and waste water (per m³) and for the yearly standing charges. All fields are optional. With a price per cubic metre there are `sensor.rf1_wasserkosten_heute`, `…_diesen_monat` and `…_dieses_jahr`: consumption × (fresh water + waste water) plus the share of the standing charges for the days so far.
 
 ### Digital meters (LCD, e.g. electricity meters)
 
@@ -295,6 +304,7 @@ Enter that sensor in the app under **Settings → Pulse counter**. The app learn
 | `sensor.rf1_verbrauch_heute`, `…_diesen_monat`, `…_dieses_jahr` | consumption of the current day, month and year in m³; starts again at midnight and at the change of month and year |
 | `sensor.rf1_verbrauch_heute_kwh`, `…_diesen_monat_kwh`, `…_dieses_jahr_kwh` | the same in kWh once the conversion values are set |
 | `sensor.rf1_gaskosten_heute`, `…_diesen_monat`, `…_dieses_jahr` | gas costs in euros (kWh × energy price plus the share of the standing charge) once the energy price is set as well |
+| `sensor.rf1_wasserkosten_heute`, `…_diesen_monat`, `…_dieses_jahr` | water costs in euros for water meters (m³ × fresh water plus waste water, plus the share of the standing charges) once a price per m³ is set |
 | `sensor.rf1_pruefstatus` | result of the last check |
 | `sensor.rf1_kontrollbild` | latest control image |
 

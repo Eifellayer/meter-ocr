@@ -53,7 +53,8 @@ from checks import (DEFAULT_FAILURE_PAUSE_MINUTES, MAX_FAILURE_PAUSE_MINUTES, MI
 from consumption import (DEFAULT_FLOW_LPH, EXCESSIVE_INCREASE, LOWER_PENDING, LOWER_READING,
                          CALORIFIC_RANGE, CONVERSION_RANGE, STATE_FACTOR_RANGE, consumption_statistics, format_cubic_metres,
                          BASE_PRICE_RANGE, WORK_PRICE_RANGE, parse_energy_factor, parse_flow_limit, parse_price,
-                         kwh_factor, period_values, valid_energy_factor, valid_price)
+                         kwh_factor, period_values, valid_energy_factor, valid_price, counted_litres,
+                         period_costs, WATER_PRICE_RANGE)
 from demo import demo_preview, run_demo
 from release import release_date_text
 from i18n import EN_UI, english_progress, english_result, translate_page
@@ -1151,7 +1152,7 @@ body{{max-width:100rem}}
 </details>
 <p class="settings-note frames-note" id="frames-note-overview">{frames_note}</p>
 <figure class="pointer-figure" id="pointer-figure" hidden>
-<figcaption><strong>Zeiger (Schattenmodus)</strong> So sieht die App die kleinen Zeiger bei der letzten Prüfung: jeder grüne Kreis ist eine erkannte Messuhr, der Strich darin ihr Zeiger. Daneben steht, die wievielte Nachkommastelle die Messuhr ist, und die Stellung des Zeigers mit einer Nachkommastelle. Oben links steht der Stand, den Rollen und Zeiger zusammen ergeben. Steht ein Zeiger kurz vor einer Zahl (zum Beispiel 3,9), zählt noch die Zahl davor, bis der nächstfeinere Zeiger seine Runde beendet hat. Die Zeiger laufen nur mit und ändern den Zählerstand nicht.</figcaption>
+<figcaption><strong>Kleine Zeiger</strong> So sieht die App die kleinen Zeiger bei der letzten Prüfung: jeder grüne Kreis ist eine erkannte Messuhr, der Strich darin ihr Zeiger. Daneben steht, die wievielte Nachkommastelle die Messuhr ist, und die Stellung des Zeigers mit einer Nachkommastelle. Oben links steht der Stand, den Rollen und Zeiger zusammen ergeben. Steht ein Zeiger kurz vor einer Zahl (zum Beispiel 3,9), zählt noch die Zahl davor, bis der nächstfeinere Zeiger seine Runde beendet hat. Zählerstand und Verbrauch zählen mit den Zeigern auf den Liter genau. Geprüft wird weiter über die Rollen; findet die App die Zeiger einmal nicht, bleibt der letzte genaue Wert stehen.</figcaption>
 <img id="pointer-picture" alt="Kleine Zeiger des Zählers mit eingezeichneter Erkennung">
 </figure>
 <section class="consumption-panel" aria-labelledby="consumption-title">
@@ -1628,7 +1629,8 @@ name: Zählerstand (OCR)</code></pre>
 </details>
 <div class="setup-controls"><button type="button" class="setup-back">Zurück</button><span class="setup-count"></span><button type="button" class="setup-next">Weiter</button></div>
 </fieldset>
-<fieldset class="setup-step" data-step="4"><legend>5. Gaspreis und Kosten</legend>
+<fieldset class="setup-step" data-step="4"><legend>5. Preise und Kosten</legend>
+<div id="wizard-gas-prices" {gas_prices_hidden}>
 <p class="setup-lead">Mit deinen Preisen rechnet die App aus, was dein Gas heute, in diesem Monat und in diesem Jahr kostet. Beide Werte stehen auf der Gasabrechnung. Du kannst sie auch leer lassen und später eintragen.</p>
 <label>Arbeitspreis (Cent/kWh)<input name="gas_work_price" type="text" inputmode="decimal" maxlength="8" placeholder="z. B. 10,59" value="{gas_work_price}"></label>
 <label>Grundpreis (€/Jahr)<input name="gas_base_price" type="text" inputmode="decimal" maxlength="9" placeholder="z. B. 209,87" value="{gas_base_price}"></label>
@@ -1640,6 +1642,15 @@ name: Zählerstand (OCR)</code></pre>
 <label>oder Umrechnungsfaktor<input name="kwh_conversion_factor" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 10,84" value="{kwh_conversion_factor}"></label>
 </div>
 <p class="settings-note">Abgerechnet wird in kWh, der Zähler zählt Kubikmeter. Entweder Zustandszahl und Brennwert von der Abrechnung eintragen oder nur den fertigen Umrechnungsfaktor (er hat Vorrang). Ohne diese Werte gibt es keine Kosten und keinen Verbrauch in kWh (<code>sensor.rf1_verbrauch_gesamt_kwh</code>).</p>
+</div>
+</div>
+<div id="wizard-water-prices" {water_prices_hidden}>
+<p class="setup-lead">Mit deinen Preisen rechnet die App aus, was dein Wasser heute, in diesem Monat und in diesem Jahr kostet. Die Werte stehen auf der Wasserabrechnung oder in der Gebührensatzung deiner Gemeinde. Du kannst sie auch leer lassen und später eintragen.</p>
+<label>Frischwasser (€/m³)<input name="water_fresh_price" type="text" inputmode="decimal" maxlength="8" placeholder="z. B. 2,10" value="{water_fresh_price}"></label>
+<label>Abwasser (€/m³)<input name="water_waste_price" type="text" inputmode="decimal" maxlength="8" placeholder="z. B. 2,90" value="{water_waste_price}"></label>
+<label>Grundgebühr Frischwasser (€/Jahr)<input name="water_fresh_base" type="text" inputmode="decimal" maxlength="9" placeholder="z. B. 60" value="{water_fresh_base}"></label>
+<label>Grundgebühr Abwasser (€/Jahr)<input name="water_waste_base" type="text" inputmode="decimal" maxlength="9" placeholder="z. B. 90" value="{water_waste_base}"></label>
+<p class="settings-note">Frischwasser und Abwasser werden über denselben Zähler abgerechnet, die App zählt beide Preise zusammen. Wer kein Abwasser zahlt, lässt das Feld leer. Die Grundgebühren verteilt die App gleichmäßig über das Jahr.</p>
 </div>
 <div class="setup-controls"><button type="button" class="setup-back">Zurück</button><span class="setup-count"></span><button type="button" class="setup-next">Weiter</button></div>
 </fieldset>
@@ -1763,7 +1774,8 @@ name: Zählerstand (OCR)</code></pre>
 <select name="crop_mode" id="auto-crop-mode">{auto_crop_mode_options}</select></label>
 </div>
 <details class="help" id="gas-price-settings" open>
-<summary>Gaspreis und Kosten</summary>
+<summary>Preise und Kosten</summary>
+<div id="settings-gas-prices" {gas_prices_hidden}>
 <div class="energy-factors">
 <label>Arbeitspreis (Cent/kWh)<input name="gas_work_price" type="text" inputmode="decimal" maxlength="8" placeholder="z. B. 10,59" value="{gas_work_price}"></label>
 <label>Grundpreis (€/Jahr)<input name="gas_base_price" type="text" inputmode="decimal" maxlength="9" placeholder="z. B. 209,87" value="{gas_base_price}"></label>
@@ -1772,6 +1784,16 @@ name: Zählerstand (OCR)</code></pre>
 <label>oder Umrechnungsfaktor<input name="kwh_conversion_factor" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 10,84" value="{kwh_conversion_factor}"></label>
 </div>
 <small>Die Werte stehen auf der Gasabrechnung oder beim Netzbetreiber. Entweder Zustandszahl und Brennwert eintragen oder nur den fertigen Umrechnungsfaktor (er hat Vorrang). Dann gibt es zusätzlich <code>sensor.rf1_verbrauch_gesamt_kwh</code> für das Energie-Dashboard. Leer lassen schaltet es ab. Mit den Preisen von der Abrechnung rechnet die App auch die Gaskosten für heute, diesen Monat und dieses Jahr aus.</small>
+</div>
+<div id="settings-water-prices" {water_prices_hidden}>
+<div class="energy-factors">
+<label>Frischwasser (€/m³)<input name="water_fresh_price" type="text" inputmode="decimal" maxlength="8" placeholder="z. B. 2,10" value="{water_fresh_price}"></label>
+<label>Abwasser (€/m³)<input name="water_waste_price" type="text" inputmode="decimal" maxlength="8" placeholder="z. B. 2,90" value="{water_waste_price}"></label>
+<label>Grundgebühr Frischwasser (€/Jahr)<input name="water_fresh_base" type="text" inputmode="decimal" maxlength="9" placeholder="z. B. 60" value="{water_fresh_base}"></label>
+<label>Grundgebühr Abwasser (€/Jahr)<input name="water_waste_base" type="text" inputmode="decimal" maxlength="9" placeholder="z. B. 90" value="{water_waste_base}"></label>
+</div>
+<small>Die Werte stehen auf der Wasserabrechnung oder in der Gebührensatzung deiner Gemeinde. Die App zählt Frischwasser und Abwasser zusammen und rechnet daraus die Wasserkosten für heute, diesen Monat und dieses Jahr aus (<code>sensor.rf1_wasserkosten_heute</code> und weitere). Die Grundgebühren verteilt sie gleichmäßig über das Jahr. Ohne einen Preis je Kubikmeter gibt es keine Kosten.</small>
+</div>
 </details>
 <p class="settings-note frames-note" id="frames-note-settings">{frames_note}</p>
 <div class="crop-draw" id="auto-crop-draw" hidden>
@@ -2742,10 +2764,20 @@ setupForm.querySelector('[name="fraction_digits"]').addEventListener('change', e
     }}
     mark();
   }}));
+  // 0.7.19: the price step asks for the prices of the chosen kind of meter.
+  const gasPrices = document.querySelector('#wizard-gas-prices');
+  const waterPrices = document.querySelector('#wizard-water-prices');
+  const prices = () => {{
+    if (!gasPrices || !waterPrices) return;
+    waterPrices.hidden = kind.value !== 'water';
+    gasPrices.hidden = kind.value === 'water';
+  }};
   kind.addEventListener('change', () => {{
     withoutDecimals();
+    prices();
     mark();
   }});
+  prices();
   display.addEventListener('change', () => {{ withoutDecimals(); mark(); }});
   if (note) note.hidden = display.value !== 'mixed' && kind.value !== 'water';
   mark();
@@ -5691,13 +5723,7 @@ def overview_periods(history, rules, now, zone):
     counter = history.get("consumption")
     if not isinstance(counter, dict):
         return {}
-    rules = rules if isinstance(rules, dict) else {}
-    factor = kwh_factor(valid_energy_factor(rules.get("gas_state_factor"), STATE_FACTOR_RANGE),
-                        valid_energy_factor(rules.get("calorific_value"), CALORIFIC_RANGE),
-                        valid_energy_factor(rules.get("kwh_conversion_factor"), CONVERSION_RANGE))
-    values = period_values(history.get("consumption_periods"), counter.get("total_litres"), now, zone, factor,
-                           valid_price(rules.get("gas_work_price"), WORK_PRICE_RANGE),
-                           valid_price(rules.get("gas_base_price"), BASE_PRICE_RANGE))
+    values = period_costs(history.get("consumption_periods"), counted_litres(history), now, zone, rules)
     return {period: {key: value[key] for key in ("litres", "kwh", "cost", "since")}
             for period, value in values.items()}
 
@@ -5709,7 +5735,9 @@ def wizard_energy_factors(field, old_rules):
                         ("kwh_conversion_factor", CONVERSION_RANGE)):
         text = field(key, None)
         values[key] = old_rules.get(key) if text is None else parse_energy_factor(text, limits)
-    for key, limits in (("gas_work_price", WORK_PRICE_RANGE), ("gas_base_price", BASE_PRICE_RANGE)):
+    for key, limits in (("gas_work_price", WORK_PRICE_RANGE), ("gas_base_price", BASE_PRICE_RANGE),
+                        ("water_fresh_price", WATER_PRICE_RANGE), ("water_waste_price", WATER_PRICE_RANGE),
+                        ("water_fresh_base", BASE_PRICE_RANGE), ("water_waste_base", BASE_PRICE_RANGE)):
         text = field(key, None)
         values[key] = old_rules.get(key) if text is None else parse_price(text, limits)
     return values
@@ -6765,6 +6793,10 @@ def start_panel(
                 kwh_conversion_factor=format_factor(auto_rules.get("kwh_conversion_factor"), language),
                 gas_work_price=format_factor(auto_rules.get("gas_work_price"), language),
                 gas_base_price=format_factor(auto_rules.get("gas_base_price"), language),
+                **{key: format_factor(auto_rules.get(key), language)
+                   for key in ("water_fresh_price", "water_waste_price", "water_fresh_base", "water_waste_base")},
+                gas_prices_hidden="hidden" if auto_rules.get("meter_kind") == "water" else "",
+                water_prices_hidden="" if auto_rules.get("meter_kind") == "water" else "hidden",
                 max_interval_minutes=MAX_INTERVAL_MINUTES,
                 slfork_interval_hidden="" if source["mode"] == "slfork" else "hidden",
                 interval_minutes=auto_rules.get("interval_minutes", DEFAULT_INTERVAL_MINUTES),
@@ -7231,6 +7263,11 @@ def start_panel(
                         "kwh_conversion_factor": parse_energy_factor(field("kwh_conversion_factor"), CONVERSION_RANGE),
                         "gas_work_price": parse_price(field("gas_work_price"), WORK_PRICE_RANGE),
                         "gas_base_price": parse_price(field("gas_base_price"), BASE_PRICE_RANGE),
+                        **{key: (old_rules.get(key) if field(key, None) is None else parse_price(field(key), limits))
+                           for key, limits in (("water_fresh_price", WATER_PRICE_RANGE),
+                                               ("water_waste_price", WATER_PRICE_RANGE),
+                                               ("water_fresh_base", BASE_PRICE_RANGE),
+                                               ("water_waste_base", BASE_PRICE_RANGE))},
                         "precision_mode": precise,
                         "self_repair_enabled": field("self_repair_enabled") == "1",
                         "fine_alignment_enabled": (field("fine_alignment_enabled") == "1"

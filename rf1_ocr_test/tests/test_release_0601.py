@@ -32,7 +32,7 @@ class WizardTests(unittest.TestCase):
     def test_six_short_steps_in_order(self):
         steps = wizard_steps()
         self.assertEqual(["1. Kamera auswählen", "2. Zähler beschreiben", "3. Zählerstand ablesen",
-                          "4. Ziffern finden", "5. Gaspreis und Kosten", "6. Fertig"], [title for _, title, _ in steps])
+                          "4. Ziffern finden", "5. Preise und Kosten", "6. Fertig"], [title for _, title, _ in steps])
         self.assertEqual(list("012345"), [index for index, _, _ in steps])
         for _, title, body in steps:
             self.assertIn('<p class="setup-lead">', body, title)
@@ -52,13 +52,13 @@ class WizardTests(unittest.TestCase):
 
     def test_new_texts_are_translated(self):
         english = i18n.translate_page(PANEL)
-        for text in ("1. Choose the camera", "5. Gas price and costs", "Advanced: schedule and corrections",
-                     "<summary>Gas price and costs</summary>"):
+        for text in ("1. Choose the camera", "5. Prices and costs", "Advanced: schedule and corrections",
+                     "<summary>Prices and costs</summary>"):
             self.assertIn(text, english)
         self.assertNotIn("Zähler beschreiben", english)
 
     def test_the_settings_show_the_price_section_open(self):
-        self.assertIn('<details class="help" id="gas-price-settings" open>\n<summary>Gaspreis und Kosten</summary>', PANEL)
+        self.assertIn('<details class="help" id="gas-price-settings" open>\n<summary>Preise und Kosten</summary>', PANEL)
 
 
 class CameraHealthTests(unittest.TestCase):

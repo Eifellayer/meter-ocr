@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.22 – 12.12.2026
+
+- **Wasserzähler: auch ohne lesbare Zeiger kein Sprung über das Mögliche.** Wurde ein Zeiger auf einem Bild nicht erkannt, konnte eine zu hoch gelesene Rolle noch als erstes Bild einer Gegenprüfung dienen. Jetzt übernimmt die App ohne lesbare Zeiger höchstens so viel, wie seit dem letzten Stand bei größtem Durchfluss geflossen sein kann. Fehlte einem Bild die Aufnahmezeit, rechnete die Prüfung mit einem ganzen Tag seit der letzten Lesung und ließ dadurch zu hohe Rollen durch; sie rechnet jetzt mit der tatsächlichen Zeit.
+- *English:* Water meters: no jump beyond what is possible, also without readable pointers. When a dial was not found in a picture, a roller read too high could still serve as the first picture of a cross-check. Without readable pointers the app now takes at most what can have run since the last reading at the highest flow. When a picture had no capture time, the check assumed a whole day since the last reading and let rollers read too high pass; it now uses the real time.
+
 ## 0.7.21 – 12.12.2026
 
 - **Wasserzähler: kein falscher Kubikmeter mehr beim Rollenübergang.** Kurz vor einem vollen Kubikmeter steht die letzte Rolle zwischen zwei Zahlen. Sie wurde dabei als nächste oder übernächste Zahl gelesen, eine zweite Aufnahme las dasselbe, und die App buchte einen ganzen Kubikmeter, der nie geflossen war. Jetzt werden Rollen und Zeiger gemeinsam ausgewertet: Steht der erste Zeiger in der zweiten Hälfte seiner Runde, gilt für die drehende Rolle die niedrigere Zahl; der Kubikmeter zählt erst weiter, wenn die Zeiger über 0 laufen. Ein Rollensprung, zu dem die Zeiger nicht passen, wird verworfen und kann auch von einer zweiten Aufnahme nicht bestätigt werden. Ohne lesbare Zeiger übernimmt die App keinen Sprung über einen halben Kubikmeter.

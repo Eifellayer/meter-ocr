@@ -2204,9 +2204,13 @@ def rollers_by_pointers(history, picture, rules, reading, captured, rotation_adj
     if isinstance(series, list) and series and isinstance(series[-1], list) and len(series[-1]) >= 2 \
             and type(series[-1][1]) is int and series[-1][1] // 1000 < int(previous):
         previous = series[-1][1] // 1000 + (previous % 1)
-    since = moment_of(known.get("accepted_time") or known.get("time"))
+    # 0.7.22: the time of the last taken-over pointer reading (``at``, seconds) and the time of
+    # this picture; without a picture time "now" - never a long default that would allow a jump.
+    since = known.get("at") if type(known.get("at")) in (int, float) else moment_of(known.get("accepted_time"))
     now = moment_of(captured)
-    hours = max(0.0, (now - since) / 3600) if since is not None and now is not None else 24.0
+    if now is None:
+        now = time.time()
+    hours = max(0.0, (now - since) / 3600) if since is not None else 1.0
     flow = (rules.get("max_flow_lph") or DEFAULT_FLOW_LPH) / 1000
     read = int(reading)
     dials = read_dials(history, picture, rules, rotation_adjustment)
@@ -2215,12 +2219,19 @@ def rollers_by_pointers(history, picture, rules, reading, captured, rotation_adj
     if not complete:
         # Without the pointers a roller step is taken only where the dials stood in the second
         # half of their turn; more than half a cubic metre needs the pointers or the time.
-        if read > int(previous) and previous % 1 < .5 and hours * flow < .5:
-            debug_log.record(kind="rollers_by_pointers", read=read, previous=previous, how="no_pointers")
+        # 0.7.22: and never more than can have run since the stored total.
+        if (read > int(previous) and previous % 1 < .5 and hours * flow < .5) or \
+                read > previous + hours * flow + pointer_dials.WHOLE_TOLERANCE:
+            debug_log.record(kind="rollers_by_pointers", read=read, previous=round(previous, 4),
+                             hours=round(hours, 2), how="no_pointers")
             return reading[:-1] + "?", "Rollen-Sprung ohne lesbare Zeiger, diesmal nicht übernommen."
         return reading, None
     whole, how = pointer_dials.whole_by_pointers(read, previous, result["fraction"], hours, flow)
-    if how == "fits" or how == "lower":
+    if how == "fits" and read == int(previous):
+        return reading, None
+    if how in ("fits", "lower"):
+        debug_log.record(kind="rollers_by_pointers", read=read, previous=round(previous, 4),
+                         fraction=round(result["fraction"], 4), hours=round(hours, 2), how=how)
         return reading, None
     debug_log.record(kind="rollers_by_pointers", read=read, previous=round(previous, 4),
                      fraction=round(result["fraction"], 4), hours=round(hours, 2), how=how, whole=whole)

@@ -85,6 +85,21 @@ class RollersByPointers(TestCase):
             self.assertEqual(run.rollers_by_pointers(history(total=502.93, accepted=STAMP - 600), b"p", WATER,
                                                      "00503", STAMP)[0], "00503")
 
+    def test_no_pointers_no_more_than_can_have_run(self):
+        # 0.7.22: the case of 04:14 - one dial not found, the rollers read two too high.
+        with patch.object(run, "read_dials", return_value={"result": None}), patch.object(run.debug_log, "record"):
+            known = history(total=503.9356, accepted=STAMP - 360, lower_series=[[STAMP - 600, 502000]])
+            self.assertEqual(run.rollers_by_pointers(known, b"p", WATER, "00504", STAMP)[0], "0050?")
+            self.assertEqual(run.rollers_by_pointers(known, b"p", WATER, "00503", STAMP)[0], "00503")
+            self.assertEqual(run.rollers_by_pointers(known, b"p", WATER, "00502", STAMP)[0], "00502")
+
+    def test_missing_picture_time_does_not_open_the_door(self):
+        # 0.7.22: without a picture time the check took 24 hours and let 00504 through.
+        known = history(total=502.9356)
+        known["pointer_reading"]["at"] = STAMP - 600
+        with patch.object(run.time, "time", return_value=STAMP):
+            self.assertEqual(self.check("00504", known, captured=None)[0], "0050?")
+
     def test_gas_and_meters_without_pointers_untouched(self):
         self.assertEqual(run.rollers_by_pointers(history(), b"p", {**WATER, "meter_kind": "gas"}, "00504", STAMP),
                          ("00504", None))

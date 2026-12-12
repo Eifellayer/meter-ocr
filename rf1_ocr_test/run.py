@@ -2211,7 +2211,9 @@ def rollers_by_pointers(history, picture, rules, reading, captured, rotation_adj
     if now is None:
         now = time.time()
     hours = max(0.0, (now - since) / 3600) if since is not None else 1.0
-    flow = (rules.get("max_flow_lph") or DEFAULT_FLOW_LPH) / 1000
+    # 0.7.23: the flow this meter really reaches (learnt like for the jump check), not the
+    # configured maximum - with 6 m³/h half an hour would allow almost three cubic metres.
+    flow = (jump_flow_limit(history, rules.get("max_flow_lph") or DEFAULT_FLOW_LPH) or DEFAULT_FLOW_LPH) / 1000
     read = int(reading)
     dials = read_dials(history, picture, rules, rotation_adjustment)
     result = dials and dials["result"]

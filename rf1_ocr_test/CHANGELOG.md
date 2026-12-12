@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.23 – 12.12.2026
+
+- **Wasserzähler: Rollen werden am wirklich erreichten Durchfluss gemessen.** Die Prüfung der Rollen gegen die Zeiger rechnete mit dem eingestellten Höchstdurchfluss. Bei 6 m³/h erlaubt schon eine halbe Stunde fast drei Kubikmeter, und eine zwei Zahlen zu hoch gelesene Rolle ging durch. Jetzt gilt der Durchfluss, den die App an diesem Zähler gelernt hat, wie bei der Prüfung auf unmögliche Sprünge.
+- *English:* Water meters: rollers are checked against the flow really reached. The check of the rollers against the pointers used the configured maximum flow. At 6 m³/h half an hour already allows almost three cubic metres, and a roller read two numbers too high passed. Now the flow the app has learnt for this meter counts, as in the check for impossible jumps.
+
 ## 0.7.22 – 12.12.2026
 
 - **Wasserzähler: auch ohne lesbare Zeiger kein Sprung über das Mögliche.** Wurde ein Zeiger auf einem Bild nicht erkannt, konnte eine zu hoch gelesene Rolle noch als erstes Bild einer Gegenprüfung dienen. Jetzt übernimmt die App ohne lesbare Zeiger höchstens so viel, wie seit dem letzten Stand bei größtem Durchfluss geflossen sein kann. Fehlte einem Bild die Aufnahmezeit, rechnete die Prüfung mit einem ganzen Tag seit der letzten Lesung und ließ dadurch zu hohe Rollen durch; sie rechnet jetzt mit der tatsächlichen Zeit.

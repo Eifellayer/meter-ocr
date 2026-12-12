@@ -54,8 +54,12 @@ class AnchoredLeadingDigitTests(TestCase):
         self.assertEqual("?", normalized[0][3])
 
     def test_contradicting_majority_or_missing_anchor_does_not_fill(self):
+        # 0.7.24: a misread first digit alone is taken from the anchor; a second digit that
+        # contradicts as well still stops the fill.
         self.assertIsNone(anchored_leading_digits(
-            ["70471.602", "70471.602", "?0471.602"], anchor("10471.600"), NOW, 2, 5, FLOW))
+            ["71471.602", "71471.602", "?1471.602"], anchor("10471.600"), NOW, 2, 5, FLOW))
+        self.assertEqual(anchored_leading_digits(
+            ["70471.602", "70471.602", "?0471.602"], anchor("10471.600"), NOW, 2, 5, FLOW)[1], [0])
         readings = ["?0471.602", "?0471.602"]
         self.assertIsNone(anchored_leading_digits(readings, None, NOW, 2, 5, FLOW))
         self.assertIsNone(anchored_leading_digits(readings, anchor("10471.600", age=0), NOW, 2, 5, FLOW))

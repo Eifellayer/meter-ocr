@@ -849,14 +849,50 @@ def anchor_bounds(anchor, stamp, decimals, max_flow_lph):
     return low, low + step + int(max_flow_lph * elapsed / 3600)
 
 
+def leading_digit_misread(readings, anchor, stamp, decimals, integer_digits, max_flow_lph):
+    """0.7.24: only the first digit contradicts a verified reading, all other fixed digits agree.
+
+    The first roller of a meter practically never turns; a "4" read for a "1" there is a
+    misread. True when the first digit cannot have changed since the anchor, the readings
+    agree on another first digit and every other digit that cannot have changed agrees with
+    the anchor (at least one of them).
+    """
+    bounds = anchor_bounds(anchor, stamp, decimals, max_flow_lph)
+    if bounds is None or not readings or not 2 <= integer_digits <= 9:
+        return False
+    low, high = (value // 1000 for value in bounds)
+    if high >= 10 ** integer_digits:
+        return False
+    lowest, highest = str(low).zfill(integer_digits), str(high).zfill(integer_digits)
+    frozen = 0
+    while frozen < integer_digits and lowest[frozen] == highest[frozen]:
+        frozen += 1
+    rows = [str(value) for value in readings]
+    if frozen < 2 or any(len(row) < integer_digits for row in rows):
+        return False
+    majority = len(rows) // 2 + 1
+    for position in range(frozen):
+        votes = Counter(row[position] for row in rows if row[position].isdigit())
+        digit, count = votes.most_common(1)[0] if votes else ("", 0)
+        if position == 0:
+            if count < majority or digit == lowest[0]:
+                return False
+        elif count < majority or digit != lowest[position]:
+            return False
+    return True
+
+
 def anchored_leading_digits(readings, anchor, stamp, decimals, integer_digits, max_flow_lph):
     """Fill unreadable leading whole digits that cannot have changed since a verified reading.
 
     Between the anchor and the maximum possible flow, every reachable value shares
     a common leading prefix. Only unclear positions inside that prefix are filled.
-    A majority reading that contradicts the anchor aborts the fill. Returns the
-    normalized readings and the filled 0-based positions, or None.
+    A majority reading that contradicts the anchor aborts the fill - except a misread first
+    digit while all other fixed digits agree (0.7.24, see ``leading_digit_misread``), which is
+    taken from the anchor. Returns the normalized readings and the filled 0-based positions,
+    or None.
     """
+    first_misread = leading_digit_misread(readings, anchor, stamp, decimals, integer_digits, max_flow_lph)
     bounds = anchor_bounds(anchor, stamp, decimals, max_flow_lph)
     if bounds is None or not readings or not 1 <= integer_digits <= 9:
         return None
@@ -878,6 +914,9 @@ def anchored_leading_digits(readings, anchor, stamp, decimals, integer_digits, m
         digit, count = votes.most_common(1)[0] if votes else ("", 0)
         if count >= majority:
             if digit != lowest[position]:
+                if position == 0 and first_misread:
+                    filled.append(position)
+                    continue
                 return None
         else:
             filled.append(position)

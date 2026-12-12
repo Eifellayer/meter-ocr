@@ -103,6 +103,16 @@ class DigitLibrary:
             self.save()
         return learned
 
+    def forget(self, digit, below=MIN_SAMPLES):
+        """0.7.21: drop a digit learnt from fewer than ``below`` pictures (a misread was learnt)."""
+        with self.lock:
+            entry = self.digits.get(digit)
+            if entry is None or entry["n"] >= below:
+                return False
+            del self.digits[digit]
+        self.save()
+        return True
+
     def samples(self):
         with self.lock:
             return {digit: entry["n"] for digit, entry in sorted(self.digits.items())}

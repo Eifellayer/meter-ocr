@@ -2,6 +2,12 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.24 – 12.12.2026
+
+- **Falsch gelesene erste Ziffer wird aus dem bestätigten Stand genommen.** Die erste Rolle eines Zählers dreht sich praktisch nie. Wurde sie trotzdem anders gelesen (zum Beispiel eine 4 statt einer 1), während alle anderen festen Stellen zum zuletzt bestätigten Stand passten, verwarf die App die Prüfung als unmöglichen Sprung, unter Umständen stundenlang. Jetzt übernimmt sie in diesem Fall die erste Ziffer aus dem bestätigten Stand; der Rest muss wie bisher zum möglichen Durchfluss passen.
+- **Wasserzähler mit Zeigern: kein schleichender Anstieg bei Stillstand.** Ein knapp niedriger gelesener Zeigerstand wurde seit 0.7.20 gehalten, ein knapp höherer aber sofort übernommen. Bei stehendem Wasser wanderte der Stand dadurch um etwa einen halben Liter pro Stunde nach oben. Ein Anstieg unter einem halben Liter zählt jetzt erst, wenn ihn drei Lesungen in Folge zeigen; größerer Verbrauch zählt weiter sofort.
+- *English:* A misread first digit is taken from the verified reading. The first roller of a meter practically never turns. When it was still read differently (a 4 for a 1, for example) while all other fixed digits matched the last verified reading, the app dropped the check as an impossible jump, sometimes for hours. It now takes the first digit from the verified reading in that case; the rest must fit the possible flow as before. Water meters with pointer dials: no creeping rise while standing still. Since 0.7.20 a reading a trace lower was held, a reading a trace higher taken at once; with no water running the reading crept up by about half a litre an hour. A rise below half a litre now counts only once three readings in a row show it; larger consumption still counts at once.
+
 ## 0.7.23 – 12.12.2026
 
 - **Wasserzähler: Rollen werden am wirklich erreichten Durchfluss gemessen.** Die Prüfung der Rollen gegen die Zeiger rechnete mit dem eingestellten Höchstdurchfluss. Bei 6 m³/h erlaubt schon eine halbe Stunde fast drei Kubikmeter, und eine zwei Zahlen zu hoch gelesene Rolle ging durch. Jetzt gilt der Durchfluss, den die App an diesem Zähler gelernt hat, wie bei der Prüfung auf unmögliche Sprünge.

@@ -34,7 +34,7 @@ from checks import (
     STANDALONE_PENDING, STANDALONE_PENDING_NOTICE, STANDALONE_REJECTED_NOTICE, STANDALONE_VERIFIED_NOTICE,
     STANDALONE_CACHED_CAPTURE_DELAY, MAX_OCR_ATTEMPTS, DEFAULT_FAILURE_PAUSE_MINUTES, MAX_FAILURE_PAUSE_MINUTES, MIN_FAILURE_PAUSE_MINUTES, SHIFTED_DIGIT_POSITIONS, ROW_SHIFT_READS, ROW_SHIFT_TRIALS, plausible_integer_digits, note_skew, skew_offset, SHIFTED_DIGIT_READS, missing_digit_pattern, single_missing_digit, disputed_digit_pattern, resolve_ocr_readings,
     compare_sample, crop_register, lighting_ocr_profiles, read_cell_row, read_register, read_with_retries, record_sample,
-    anchored_leading_digits, anchored_hidden_digits, within_anchor_bounds, anchor_bounds,
+    anchored_leading_digits, leading_digit_misread, anchored_hidden_digits, within_anchor_bounds, anchor_bounds,
     learned_flow_limit, jump_flow_limit, jump_within_flow, JUMP_FLOW_NOTICE, slow_roller_digit, activity_phase, hidden_roller_flow, hidden_roller_interval, hidden_fill_reachable, hidden_fill_with_turning_roller,
                     estimated_hidden_digits, shadow_decimal_estimate, HIDDEN_ESTIMATE_AFTER, HIDDEN_ESTIMATE_NOTICE,
                     only_known_hidden_unclear, HIDDEN_FILLED_NOTICE, HIDDEN_FILLED_TURNING_NOTICE,
@@ -151,6 +151,7 @@ MAX_AUTO_TURNS = 3
 POINTER_ENTITY = f"sensor.{NAMESPACE}_zeiger_nachkomma"
 # Cubic metres the reading with pointers may be read lower without the shown value following.
 POINTER_HOLD = 0.01
+SMALL_RISE = 0.0005   # 0.7.24: half a litre in m³
 ROLLER_JUMP_TAKEN_BACK = ("Die Rollen waren zuvor zu hoch gelesen, die Zeiger standen still. Der zu viel "
                           "gezählte Verbrauch wurde zurückgenommen.")
 PRECISE_ENTITY = f"sensor.{NAMESPACE}_zaehlerstand_genau"
@@ -2363,6 +2364,12 @@ def pointer_reading(history, picture, rules, reading, token, image_time, *, rota
     if previous is not None and full and 0 < previous - total <= POINTER_HOLD:
         # 0.7.20: read a trace lower with the water standing still - the stand stays.
         total = previous
+    # 0.7.24: with the water standing still a trace higher was taken at once while a trace
+    # lower was held: the reading crept up by 0.1 l per check. A rise below half a litre now
+    # counts only as far as the last three readings all show it.
+    raws = [value for value in (known.get("raws") or []) if type(value) in (int, float)][-2:] + [total]
+    if previous is not None and full and 0 < total - previous < SMALL_RISE:
+        total = max(previous, min(raws)) if len(raws) >= 3 else previous
     now = time.time()
     compared = dict(known)
     if previous is not None and not full:
@@ -2381,6 +2388,8 @@ def pointer_reading(history, picture, rules, reading, token, image_time, *, rota
                                  "radius": round(radius, 1), "size": [image.width, image.height]}
     settled["search"] = POINTER_SEARCH
     settled["time"] = image_time
+    if full:
+        settled["raws"] = [round(value, count) for value in raws]
     history["pointer_reading"] = settled
     if not accepted:
         return (f"Zeiger: {total:.{count}f} m³ weicht deutlich vom letzten Stand ab und wartet auf die "
@@ -5412,6 +5421,15 @@ def main():
                                                           fraction_boxes=fractions, source=kind)
                                         rotation_adjustment = adjustment
                                         break
+                        # 0.7.24: a confirmed reading whose first digit alone contradicts the last
+                        # verified reading is a misread too (a "4" for a "1"); it goes through the
+                        # same fill from the anchor, inside the reachable range.
+                        first_misread = (not manual and ocr_confirmed and not raw_fallback and ocr_readings
+                                         and read_state["captured"] is not None and leading_digit_misread(
+                                             ocr_readings, history.get("reflection_anchor"), read_state["captured"],
+                                             comparison_decimals, integer_digits, active_rules["max_flow_lph"]))
+                        if first_misread:
+                            ocr_confirmed = False
                         if (not manual and not ocr_confirmed and not raw_fallback and ocr_readings
                                 and not sample.get("reference_is_fallback") and read_state["captured"] is not None):
                             anchor = history.get("reflection_anchor")

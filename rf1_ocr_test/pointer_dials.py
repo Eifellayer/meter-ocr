@@ -730,6 +730,49 @@ def settle(total, known, now):
     return False, known
 
 
+# 0.7.21: the rollers and the pointers are read together. The last roller turns slowly while
+# the first dial runs through its last numbers; at ,93 it stands between two numbers and was
+# read one or two too high (a whole cubic metre booked that never ran).
+WHOLE_TOLERANCE = .02   # the pointers may read this much (m³) below the stored total
+
+
+def possible_wholes(previous, fraction, hours, max_flow_m3h):
+    """Whole cubic metres that fit the stored total, the pointers now and the time since.
+
+    ``previous`` is the last total taken over (rollers plus pointers), ``fraction`` what the
+    pointers show now (0 to below 1), ``hours`` the time since ``previous`` and
+    ``max_flow_m3h`` the most this meter can run per hour. A whole number fits when the new
+    total lies between a trace below ``previous`` and what can have run since.
+    """
+    if type(previous) not in (int, float) or type(fraction) not in (int, float) or previous < 0:
+        return []
+    most = previous + max(0.0, hours) * max(0.0, max_flow_m3h) + WHOLE_TOLERANCE
+    first = int(math.floor(previous - WHOLE_TOLERANCE - fraction))
+    return [whole for whole in range(max(0, first), int(math.floor(most)) + 1)
+            if previous - WHOLE_TOLERANCE <= whole + fraction <= most]
+
+
+def whole_by_pointers(read, previous, fraction, hours, max_flow_m3h):
+    """The whole cubic metres to book for roller reading ``read``: ``(whole, how)``.
+
+    ``how`` is "fits" (the rollers agree with the pointers), "turning" (the last roller was
+    read as its neighbour while it turns; the pointers decide), "behind" (the dials have
+    passed 0, the roller still shows the old number), "lower" (below the stored total: left to
+    the correction of misreads) or "misread" (more than the pointers and the time allow; not
+    booked, ``whole`` is None). Without a usable pointer reading ``read`` is returned as it is.
+    """
+    wholes = possible_wholes(previous, fraction, hours, max_flow_m3h)
+    if not wholes or read in wholes:
+        return read, "fits"
+    if read > wholes[-1]:
+        if len(wholes) == 1 and read - wholes[0] == 1 and fraction >= .5:
+            return wholes[0], "turning"
+        return None, "misread"
+    if read == wholes[0] - 1 and fraction <= .2:
+        return wholes[0], "behind"
+    return read, "lower"
+
+
 def combine(whole, reading, previous=None):
     """Whole cubic metres from the rollers plus the decimals from the pointers.
 

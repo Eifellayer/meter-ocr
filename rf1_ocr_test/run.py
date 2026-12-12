@@ -151,6 +151,8 @@ MAX_AUTO_TURNS = 3
 POINTER_ENTITY = f"sensor.{NAMESPACE}_zeiger_nachkomma"
 # Cubic metres the reading with pointers may be read lower without the shown value following.
 POINTER_HOLD = 0.01
+ROLLER_JUMP_TAKEN_BACK = ("Die Rollen waren zuvor zu hoch gelesen, die Zeiger standen still. Der zu viel "
+                          "gezählte Verbrauch wurde zurückgenommen.")
 PRECISE_ENTITY = f"sensor.{NAMESPACE}_zaehlerstand_genau"
 MAX_IMAGE_PIXELS = 4_000_000
 LIVE_CAPTURE_WINDOW_SECONDS = 20
@@ -2124,6 +2126,168 @@ def publish_standalone(history, camera, token, kind="gas"):
     publish_state(f"http://supervisor/core/api/states/{OCR_ENTITY}", payload, token)
 
 
+# 0.7.21: the pointers of one picture are read once and used twice - before the booking to
+# check the rollers and afterwards for the reading with decimals.
+_dial_readings = {}
+
+
+def read_dials(history, picture, rules, rotation_adjustment=0, *, image=None):
+    """The pointer dials of ``picture`` with what is known about them (cached per picture)."""
+    upright = (rules.get("rotation") or 0) + (rules.get("rotation_fine") or 0) + (rotation_adjustment or 0)
+    known = history.get("pointer_reading") if isinstance(history.get("pointer_reading"), dict) else {}
+    # Order and turning direction of the dials are fixed once they are known: the usual build
+    # after one reading, any other only after three readings that agree on it.
+    votes = known.get("layout_votes") if isinstance(known.get("layout_votes"), dict) else {}
+    usual = "0:" + pointer_dials.TURNS[0]
+    fixed_key = usual if votes.get(usual) else next((key for key, count in votes.items() if count >= 3), None)
+    fixed = None
+    if fixed_key:
+        reverse, _, turn = fixed_key.partition(":")
+        fixed = {"reversed": reverse == "1", "turn": turn}
+    # 0.7.17: readings of the earlier search are not carried on - they could hold a red
+    # reflection as a dial. The turning direction learnt stays.
+    if known and known.get("search") != POINTER_SEARCH:
+        known = {"layout_votes": votes} if votes else {}
+    if image is None:
+        try:
+            with Image.open(io.BytesIO(picture)) as opened:
+                if opened.width * opened.height > MAX_IMAGE_PIXELS:
+                    return None
+                image = opened.convert("RGB")
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return None
+    # The dials found once are read where they stand, each against its own light.
+    places = known.get("places") if isinstance(known.get("places"), dict) else None
+    if places and places.get("size") != [image.width, image.height]:
+        places = None
+    key = (hashlib.sha1(picture).hexdigest(), round(upright, 2), fixed_key,
+           json.dumps(places, sort_keys=True) if places else None)
+    found = _dial_readings.get(key)
+    if found is None:
+        shapes = pointer_dials.find_pointers(image, places)
+        found = (shapes, pointer_dials.read_pointers(shapes, upright, layout=fixed))
+        _dial_readings.clear()
+        _dial_readings[key] = found
+    return {"upright": upright, "known": known, "votes": votes, "fixed_key": fixed_key, "fixed": fixed,
+            "places": places, "shapes": found[0], "result": found[1]}
+
+
+def moment_of(value):
+    """Image times are kept as seconds or as ISO text, depending on the source."""
+    if type(value) in (int, float):
+        return float(value)
+    try:
+        return datetime.fromisoformat(str(value)).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def rollers_by_pointers(history, picture, rules, reading, captured, rotation_adjustment=0):
+    """0.7.21: check the whole cubic metres of the rollers against the pointer dials.
+
+    Returns ``(reading, note)``. The reading comes back unchanged when it fits; the last roller
+    is set to the number the pointers prove while it turns or lags; a reading higher than the
+    pointers and the time since allow gets an unreadable last roller ("?"), so it is neither
+    booked nor confirmed by a second picture. Only for water meters with pointer dials, whose
+    rollers show whole cubic metres.
+    """
+    if (rules.get("meter_kind") != "water" or rules.get("fraction_digits") not in (0, None)
+            or not isinstance(reading, str) or not reading.isdigit()):
+        return reading, None
+    known = history.get("pointer_reading") if isinstance(history.get("pointer_reading"), dict) else {}
+    previous = known.get("total") if known.get("search") == POINTER_SEARCH else None
+    if type(previous) not in (int, float):
+        return reading, None
+    # A run of lower readings that is being checked (correction of an earlier misread) is the
+    # better reference: the stored total may be the misread.
+    series = history.get("lower_series")
+    if isinstance(series, list) and series and isinstance(series[-1], list) and len(series[-1]) >= 2 \
+            and type(series[-1][1]) is int and series[-1][1] // 1000 < int(previous):
+        previous = series[-1][1] // 1000 + (previous % 1)
+    since = moment_of(known.get("accepted_time") or known.get("time"))
+    now = moment_of(captured)
+    hours = max(0.0, (now - since) / 3600) if since is not None and now is not None else 24.0
+    flow = (rules.get("max_flow_lph") or DEFAULT_FLOW_LPH) / 1000
+    read = int(reading)
+    dials = read_dials(history, picture, rules, rotation_adjustment)
+    result = dials and dials["result"]
+    complete = result is not None and len(result["digits"]) >= (known.get("dials") or 0)
+    if not complete:
+        # Without the pointers a roller step is taken only where the dials stood in the second
+        # half of their turn; more than half a cubic metre needs the pointers or the time.
+        if read > int(previous) and previous % 1 < .5 and hours * flow < .5:
+            debug_log.record(kind="rollers_by_pointers", read=read, previous=previous, how="no_pointers")
+            return reading[:-1] + "?", "Rollen-Sprung ohne lesbare Zeiger, diesmal nicht übernommen."
+        return reading, None
+    whole, how = pointer_dials.whole_by_pointers(read, previous, result["fraction"], hours, flow)
+    if how == "fits" or how == "lower":
+        return reading, None
+    debug_log.record(kind="rollers_by_pointers", read=read, previous=round(previous, 4),
+                     fraction=round(result["fraction"], 4), hours=round(hours, 2), how=how, whole=whole)
+    if whole is None:
+        return reading[:-1] + "?", (f"Rollen {read} passen nicht zu den Zeigern (,"
+                                    f"{str(round(result['fraction'], 4))[2:]}), diesmal nicht übernommen.")
+    corrected = str(whole).zfill(len(reading))
+    if len(corrected) != len(reading):
+        return reading, None
+    return corrected, f"Letzte Rolle nach den Zeigern: {read} -> {whole}."
+
+
+def take_back_roller_jump(updated, new_counter, picture, rules, rotation_adjustment=0):
+    """0.7.21: take back a booked roller step that the pointer dials disprove.
+
+    Runs when lower readings have proved the stored reading wrong (correction of a misread). On
+    a water meter with pointer dials the earlier booking is taken back as well, when the step
+    was whole cubic metres and the pointers stand where they stood: the rollers moved on in the
+    picture only, no water ran. Returns the litres taken back (0 when nothing was changed).
+    """
+    if rules.get("meter_kind") != "water" or not isinstance(new_counter, dict):
+        return 0
+    # The lower reading proved correct (``floor``); the anchor still holds the misread.
+    old, new = new_counter.get("anchor_litres"), new_counter.get("floor_litres")
+    if type(old) is not int or type(new) is not int:
+        return 0
+    step = old - new
+    if step <= 0 or step % 1000 or step > 3000:
+        return 0
+    known = updated.get("pointer_reading") if isinstance(updated.get("pointer_reading"), dict) else {}
+    stored = known.get("total") if known.get("search") == POINTER_SEARCH else None
+    dials = read_dials(updated, picture, rules, rotation_adjustment)
+    result = dials and dials["result"]
+    if type(stored) not in (int, float) or result is None:
+        return 0
+    fraction = result["fraction"]
+    moved = (fraction - stored % 1 + .5) % 1 - .5
+    if not -pointer_dials.WHOLE_TOLERANCE <= moved <= pointer_dials.WHOLE_TOLERANCE:
+        return 0
+    corrected_total = round(new // 1000 + max(fraction, stored % 1), len(result["digits"]))
+    drop = int(round((stored - corrected_total) * 1000))
+    total, start = new_counter.get("total_litres"), new_counter.get("start_total")
+    if type(total) is int:
+        new_counter["total_litres"] = max(start if type(start) is int else 0, total - step)
+    # Counting goes on from the proved reading, not from the misread.
+    new_counter.update(anchor_litres=new, anchor_time=new_counter.get("timestamp"),
+                       anchor_step=new_counter.get("step_litres") or 1000, reading_litres=new)
+    if type(new_counter.get("pending_litres")) is int and new_counter["pending_litres"] > new:
+        new_counter.update(pending_litres=None, pending_time=None, pending_step=None)
+    precise = updated.get("precise_consumption")
+    if isinstance(precise, dict) and type(precise.get("total_litres")) is int and drop > 0:
+        updated["precise_consumption"] = {**precise, "total_litres": max(0, precise["total_litres"] - drop)}
+    pointer = dict(known)
+    pointer.pop("pending", None)
+    pointer.update(total=corrected_total, published=corrected_total)
+    updated["pointer_reading"] = pointer
+    if type(updated.get("reading_with_pointers")) in (int, float):
+        updated["reading_with_pointers"] = corrected_total
+    # The wrong number of the last roller may have been learnt as a digit shape: forget it
+    # while it rests on a few pictures only.
+    wrong = str(old // 1000)[-1]
+    digit_library.LIBRARY.forget(wrong, digit_library.MIN_SAMPLES)
+    debug_log.record(kind="roller_jump_taken_back", litres=step, pointer_litres=drop, total=corrected_total)
+    print(f"Rollen-Sprung um {step // 1000} m³ zurückgenommen: die Zeiger standen still ({corrected_total} m³)")
+    return step
+
+
 def pointer_reading(history, picture, rules, reading, token, image_time, *, rotation_adjustment=0, publish=None):
     """Water meter: read the red pointer dials and publish the reading with decimals (0.7.0).
 
@@ -2141,27 +2305,12 @@ def pointer_reading(history, picture, rules, reading, token, image_time, *, rota
             image = opened.convert("RGB")
     except (OSError, ValueError, Image.DecompressionBombError):
         return ""
-    upright = (rules.get("rotation") or 0) + (rules.get("rotation_fine") or 0) + (rotation_adjustment or 0)
-    known = history.get("pointer_reading") if isinstance(history.get("pointer_reading"), dict) else {}
-    # Order and turning direction of the dials are fixed once they are known: the usual build
-    # after one reading, any other only after three readings that agree on it.
-    votes = known.get("layout_votes") if isinstance(known.get("layout_votes"), dict) else {}
-    usual = "0:" + pointer_dials.TURNS[0]
-    fixed_key = usual if votes.get(usual) else next((key for key, count in votes.items() if count >= 3), None)
-    fixed = None
-    if fixed_key:
-        reverse, _, turn = fixed_key.partition(":")
-        fixed = {"reversed": reverse == "1", "turn": turn}
-    # 0.7.17: readings of the earlier search are not carried on - they could hold a red
-    # reflection as a dial. The turning direction learnt stays.
-    if known and known.get("search") != POINTER_SEARCH:
-        known = {"layout_votes": votes} if votes else {}
-    # The dials found once are read where they stand, each against its own light.
-    places = known.get("places") if isinstance(known.get("places"), dict) else None
-    if places and places.get("size") != [image.width, image.height]:
-        places = None
-    shapes = pointer_dials.find_pointers(image, places)
-    result = pointer_dials.read_pointers(shapes, upright, layout=fixed)
+    dials = read_dials(history, picture, rules, rotation_adjustment, image=image)
+    upright, known, votes = dials["upright"], dials["known"], dials["votes"]
+    fixed_key, fixed, places = dials["fixed_key"], dials["fixed"], dials["places"]
+    shapes, result = dials["shapes"], dials["result"]
+    # The reading of this picture is used up; the next check reads its own picture.
+    _dial_readings.clear()
     whole_text = str(reading or "").split(".")[0].split(",")[0]
     whole = int(whole_text) if whole_text.isdigit() else None
     debug_log.record(kind="pointer_dials", found=len(shapes), upright=round(upright, 1), whole=whole,
@@ -5406,6 +5555,17 @@ def main():
                                      else "OCR fehlgeschlagen. Ziffernbereich prüfen.")
                         register, ocr, source = frame, None, "unavailable"
                         ocr_confirmed, ocr_attempts = True, 0
+                    roller_note = None
+                    if not manual and ocr and not ocr_error and active_rules.get("meter_kind") == "water":
+                        try:
+                            ocr, roller_note = rollers_by_pointers(history, picture, active_rules, ocr, captured,
+                                                                   rotation_adjustment)
+                        except Exception as error:  # the check of the rollers must never stop a check
+                            print(f"Rollen konnten nicht mit den Zeigern geprüft werden: {type(error).__name__}")
+                        if roller_note:
+                            print(roller_note)
+                            if "?" in ocr:
+                                ocr_confirmed = False
                     if not manual:
                         reading_status, _ = compare_sample(sample, ocr, decimals, ocr_confirmed=ocr_confirmed,
                                                            integer_digits=integer_digits, exact_prefix=stationary_partial)
@@ -5539,6 +5699,12 @@ def main():
                                 else:
                                     if allow_lower:
                                         lower_recovered = True
+                                        try:
+                                            if take_back_roller_jump(updated, new_consumption, picture, active_rules,
+                                                                     rotation_adjustment):
+                                                roller_note = ROLLER_JUMP_TAKEN_BACK
+                                        except Exception as error:  # never stop a check
+                                            print(f"Rollen-Sprung nicht zurückgenommen: {type(error).__name__}")
                                     if new_consumption is not None:
                                         # Only a committed reading ends the series; with
                                         # standalone checks the second image commits.
@@ -5759,6 +5925,9 @@ def main():
                         if pulse_note:
                             updated["check_detail"] = " ".join(
                                 part for part in (updated.get("check_detail"), pulse_note) if part)
+                    if locals().get("roller_note") and outcome in SUCCESSFUL_CHECKS:
+                        updated["check_detail"] = " ".join(
+                            part for part in (updated.get("check_detail"), roller_note) if part)
                     if outcome in SUCCESSFUL_CHECKS and active_rules.get("meter_kind") == "water":
                         try:
                             pointer_note = pointer_reading(updated, picture, active_rules, ocr, token, image_time,

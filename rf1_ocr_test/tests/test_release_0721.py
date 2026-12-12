@@ -100,6 +100,14 @@ class RollersByPointers(TestCase):
         with patch.object(run.time, "time", return_value=STAMP):
             self.assertEqual(self.check("00504", known, captured=None)[0], "0050?")
 
+    def test_learnt_flow_counts_not_the_configured_maximum(self):
+        # 0.7.23: the case of 04:47 - 6 m³/h configured, 1.5 m³/h learnt, half an hour.
+        known = history(total=502.9356, accepted=STAMP - 1700)
+        known.update(flow_peaks={str(day): 700 for day in range(10)}, flow_peak_samples=50)
+        rules = {**WATER, "max_flow_lph": 6000}
+        with patch.object(run, "read_dials", return_value=dials(.9355)), patch.object(run.debug_log, "record"):
+            self.assertEqual(run.rollers_by_pointers(known, b"p", rules, "00504", STAMP)[0], "0050?")
+
     def test_gas_and_meters_without_pointers_untouched(self):
         self.assertEqual(run.rollers_by_pointers(history(), b"p", {**WATER, "meter_kind": "gas"}, "00504", STAMP),
                          ("00504", None))

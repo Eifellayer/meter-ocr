@@ -83,6 +83,7 @@ import known_window
 import register_scan
 import meters
 import pointer_dials
+import leak_watch
 from layout import (MANUAL_ROW_UNCLEAR, PARTLY_UNCLEAR, RAW_ROW_UNCLEAR, digit_row_tilt, fine_rotation as valid_fine_rotation, crop_coordinates, find_digit_row,
                     digit_box_settings, find_raw_digit_row, normalize_digit_boxes, glyph_clipped, glare_slots, roll_center, rotated_width, scale_digit_boxes, turn_crop)
 import digit_library
@@ -155,6 +156,11 @@ SMALL_RISE = 0.0005   # 0.7.24: half a litre in m³
 ROLLER_JUMP_TAKEN_BACK = ("Die Rollen waren zuvor zu hoch gelesen, die Zeiger standen still. Der zu viel "
                           "gezählte Verbrauch wurde zurückgenommen.")
 PRECISE_ENTITY = f"sensor.{NAMESPACE}_zaehlerstand_genau"
+# 0.7.25: Leckwarnung für Wasserzähler.
+LEAK_ENTITY = f"binary_sensor.{NAMESPACE}_leckverdacht"
+# 0.7.25: litergenauer Gesamtverbrauch in Litern (Wasserzähler).
+LITRE_ENTITY = f"sensor.{NAMESPACE}_verbrauch_gesamt_liter"
+LEAK_NOTICE = f"{NAMESPACE}_leckverdacht"
 MAX_IMAGE_PIXELS = 4_000_000
 LIVE_CAPTURE_WINDOW_SECONDS = 20
 LIVE_CAPTURE_MAX_ATTEMPTS = 10
@@ -2614,6 +2620,82 @@ def publish_consumption(history, token, kind="gas"):
             },
         }
         publish_state(f"http://supervisor/core/api/states/{CONSUMPTION_ENTITY}", payload, token)
+        litres = counted_litres(history)
+        if kind == "water" and type(litres) is int:
+            publish_state(f"http://supervisor/core/api/states/{LITRE_ENTITY}", {
+                "state": str(litres),
+                "attributes": {
+                    "friendly_name": f"Meter OCR {word} gesamt in Litern" + LABEL_SUFFIX,
+                    "unit_of_measurement": "L",
+                    "device_class": "water",
+                    "state_class": "total_increasing",
+                    "icon": "mdi:water",
+                },
+            }, token)
+
+
+def publish_leak(history, token, kind, reminder=None):
+    """0.7.25: Leckwarnung aus dem gebuchten Wasserverbrauch. Gibt True zurück, wenn ``history`` geändert wurde.
+
+    Ausgewertet wird nur, wenn eine neue Ablesung gebucht wurde (Zeitpunkt der Ablesung, nicht
+    der Runde), damit ausgefallene Prüfungen nicht wie ein Stillstand aussehen.
+    """
+    if kind != "water":
+        return False
+    counter = history.get("consumption")
+    litres = counted_litres(history)
+    if not isinstance(counter, dict) or type(litres) is not int:
+        return False
+    stamp = counter.get("timestamp")
+    state = history.get("leak_watch")
+    changed = False
+    samples = state.get("samples") if isinstance(state, dict) else None
+    if isinstance(stamp, (int, float)) and (
+            not isinstance(state, dict) or state.get("stamp") != stamp
+            or (samples and samples[-1][1] != litres)):
+        state, _event = leak_watch.update(state, litres, stamp)
+        state["stamp"] = stamp
+        history["leak_watch"] = state
+        changed = True
+    if not isinstance(state, dict):
+        return changed
+    publish_state(f"http://supervisor/core/api/states/{LEAK_ENTITY}",
+                  leak_watch.payload(state, LABEL_SUFFIX), token)
+    if reminder is not None and state.get("notified") != state.get("alert"):
+        if notify_leak(reminder, state):
+            state["notified"] = state.get("alert")
+            changed = True
+    return changed
+
+
+def notify_leak(reminder, state):
+    """Hinweis in Home Assistant (und auf Wunsch aufs Handy) zur Leckwarnung; True, wenn gesendet."""
+    alert = state.get("alert")
+    try:
+        if alert is None:
+            reminder.call_service("persistent_notification.dismiss", {"notification_id": LEAK_NOTICE})
+            return True
+        title = f"{APP_NAME}: {leak_watch.TITLES[alert]}"
+        text = leak_watch.message(state)
+        reminder.call_service("persistent_notification.create",
+                              {"notification_id": LEAK_NOTICE, "title": title, "message": text})
+    except (OSError, KeyError) as error:
+        print(f"Leckwarnung konnte nicht gesendet werden: {type(error).__name__}")
+        return False
+    if reminder.enabled:
+        if reminder.push:
+            try:
+                reminder.call_service(reminder.push, {"title": title, "message": text,
+                                                      "data": {"tag": LEAK_NOTICE, "ttl": 0, "priority": "high"}})
+            except OSError as error:
+                print(f"Leckwarnung aufs Handy fehlgeschlagen: {type(error).__name__}")
+        if reminder.target:
+            try:
+                reminder.call_service("notify.send_message", {"title": title, "message": text,
+                                                              "entity_id": reminder.target})
+            except OSError as error:
+                print(f"Leckwarnung an das Ziel fehlgeschlagen: {type(error).__name__}")
+    return True
 
 
 # 0.5.47: every state write creates an event and a recorder row in Home Assistant. An unchanged
@@ -4482,6 +4564,8 @@ def main():
                     publish_consumption(history, token, get_auto_rules().get("meter_kind", "gas"))
                     publish_energy(history, token, get_auto_rules())
                     if publish_periods(history, token, get_auto_rules(), time.time(), zone):
+                        atomic_write(HISTORY, json.dumps(history).encode("utf-8"), 0o600)
+                    if publish_leak(history, token, get_auto_rules().get("meter_kind", "gas"), reminder):
                         atomic_write(HISTORY, json.dumps(history).encode("utf-8"), 0o600)
                 except OSError as error:
                     print(f"Prüfstatus konnte nicht übertragen werden: {error}")
@@ -6401,6 +6485,8 @@ def main():
             publish_consumption(history, token, get_auto_rules().get("meter_kind", "gas"))
             publish_energy(history, token, get_auto_rules())
             if publish_periods(history, token, get_auto_rules(), time.time(), zone):
+                atomic_write(HISTORY, json.dumps(history).encode("utf-8"), 0o600)
+            if publish_leak(history, token, get_auto_rules().get("meter_kind", "gas"), reminder):
                 atomic_write(HISTORY, json.dumps(history).encode("utf-8"), 0o600)
         except OSError as error:
             print(f"Home Assistant konnte nicht aktualisiert werden: {error}")

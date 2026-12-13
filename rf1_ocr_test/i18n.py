@@ -661,7 +661,6 @@ EN_UI = {
     "Für den Home-Assistant-Energieverbrauch: ": "For Home Assistant energy usage: ",
     "Diese Entität erscheint nach dem ersten gültigen Messwert und kann im Energie-Dashboard als Gasverbrauch ausgewählt werden.": "This entity appears after the first valid reading and can be selected as gas consumption in the Energy dashboard.",
     "So fügst du den Zählerstand einer einfachen Dashboard-Karte hinzu:": "To add the meter reading to a simple dashboard card:",
-    "Freiwillig mit PayPal unterstützen": "Support the project voluntarily with PayPal",
     "Kontakt: amr@eifel-layer.de": "Contact: amr@eifel-layer.de",
     "EifelLayer-Projektlogo": "EifelLayer project logo",
     "Ein privates Hobbyprojekt von EifelLayer. KI-unterstützt entwickelt. Keine geeichte Messung oder Gewähr für OCR-Ergebnisse. Bitte Zählerstände bei Bedarf direkt am Gerät prüfen.": "A private hobby project by EifelLayer, developed with AI assistance. Not a certified measurement and no guarantee of OCR results. Check readings on the physical meter when needed.",
@@ -962,7 +961,6 @@ EN_UI = {
     "Noch kein Kontrollbild.": "No check image available yet.",
     "Noch kein bestätigtes Bild.": "No confirmed image available yet.",
     "Kostenloses Hobbyprojekt": "Free hobby project",
-    "Freiwillig unterstützen (PayPal)": "Support voluntarily (PayPal)",
     "Automatische Prüfregeln gespeichert.": "Automatic check settings saved.",
     "Getesteten Bildausschnitt für die Automatik übernommen.": "Tested crop saved for automatic checks.",
     "Neue Vergleichsgenauigkeit gespeichert. Die nächste automatische Prüfung zeigt das erste Ergebnis mit dieser Einstellung.":

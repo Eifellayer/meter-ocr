@@ -4,7 +4,7 @@
 
 ## Deutsch
 
-**Version 0.7.24 vom 12.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
+**Version 0.7.25 vom 13.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
 
 ### Einrichtung
 
@@ -132,6 +132,17 @@ In der App unter **Einstellungen → Impulszähler** diesen Sensor eintragen. De
 
 **Stromzähler:** Statt des Reed-Kontakts ein Lichtsensor-Modul (Fotodiode mit digitalem Ausgang) vor die blinkende LED „imp/kWh“ kleben und gegen Fremdlicht abdecken. Mit dem Poti am Modul die Schwelle so einstellen, dass die Modul-LED nur beim Blitz aufleuchtet. In der Board-Datei zusätzlich `impuls_filter: 20ms` und `impuls_filter_modus: EDGE` setzen; zählt das Modul die Pausen statt der Blitze, `impuls_invertiert: "false"`. In der Einrichtung die **Zählerart** auf „Strom“ stellen, dann melden die Sensoren kWh. Die Impulsrate (z. B. 10 000 Imp./kWh) steht auf dem Zähler und lässt sich fest einstellen oder lernen.
 
+### Leckwarnung (Wasserzähler)
+
+Zusätzlich meldet die App bei Wasserzählern den Gesamtverbrauch litergenau in Litern: `sensor.rf1_verbrauch_gesamt_liter` (beim zweiten Zähler `sensor.rf1_z2_verbrauch_gesamt_liter`). Er eignet sich für Statistik-Karten und eigene Verbrauchszähler-Helfer, ohne dass man Kubikmeter umrechnen muss.
+
+Bei Wasserzählern wertet die App den gebuchten Verbrauch zusätzlich auf Lecks aus. Der Sensor `binary_sensor.rf1_leckverdacht` (beim zweiten Zähler `binary_sensor.rf1_z2_leckverdacht`) steht auf „Nass“, sobald eines von zwei Mustern auftritt:
+
+- **Dauerverbrauch:** In 24 Stunden stand der Zähler keine einzige Stunde still. Das passt zu einem tropfenden Hahn, einer nachlaufenden Toilettenspülung oder einer Undichtigkeit. Die Warnung endet von selbst, sobald der Zähler wieder eine Stunde stillsteht. In den ersten 24 Stunden nach dem Start wird nichts gemeldet.
+- **Hoher Dauerdurchfluss:** Zwei Stunden lang lief ohne eine Pause von 20 Minuten Wasser, im Mittel mindestens 300 Liter pro Stunde. Das passt zu einem geplatzten Schlauch, aber auch zu Gartenbewässerung oder dem Befüllen eines Pools. Fehlen in dieser Zeit Ablesungen für mehr als 30 Minuten, wird nichts gemeldet, weil in der Lücke eine Pause gelegen haben kann.
+
+Ausgewertet werden nur bestätigte Ablesungen mit ihrem Aufnahmezeitpunkt; ausgefallene Prüfungen sehen also nicht wie ein Stillstand aus. Je feiner der Zähler zählt (Zeiger oder drei Nachkommastellen), desto kleinere Lecks fallen auf. Beim Start einer Warnung erscheint ein Hinweis in Home Assistant; sind Benachrichtigungen eingerichtet, geht die Meldung auch aufs Handy und an das eingetragene Ziel. Hängen mehrere Wohnungen an einem Zähler, gilt die Warnung für alle zusammen.
+
 ### Schwierige Bilder, Spiegelungen und Experimente
 
 - **Spiegelung des Blitzes:** Überstrahlt ein Reflex dauerhaft dieselbe Ziffer, erkennt die Selbsteinrichtung das selbst und schließt mit den übrigen Ziffern ab. Die verdeckte Stelle ergänzt die App aus dem letzten bestätigten Stand, wenn nur ein Wert zum maximalen Durchfluss passt. Fehlt ein solcher Stand, bittet die Übersicht einmal um den aktuellen Zählerstand.
@@ -158,7 +169,7 @@ Nach einem App-Update oder Neustart lädt die geöffnete Weboberfläche selbst n
 
 ## English
 
-**Version 0.7.24 (12 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
+**Version 0.7.25 (13 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
 
 ### Setup
 
@@ -285,6 +296,17 @@ Enter that sensor in the app under **Settings → Pulse counter**. The app learn
 - A restart of the ESP resets the pulses to 0; the app then takes the next reading as its new starting point.
 
 **Electricity meters:** Instead of the reed contact, stick a light sensor module (photodiode with digital output) in front of the blinking “imp/kWh” LED and shield it from ambient light. Turn the module's potentiometer until its own LED lights up only with each flash. In the board file also set `impuls_filter: 20ms` and `impuls_filter_modus: EDGE`; if the module counts the pauses instead of the flashes, set `impuls_invertiert: "false"`. In the setup set the **meter type** to “electricity”, then the sensors report kWh. The pulse rate (e.g. 10,000 imp./kWh) is printed on the meter and can be set or learned.
+
+### Leak warning (water meters)
+
+For water meters the app also reports the total consumption to the litre, in litres: `sensor.rf1_verbrauch_gesamt_liter` (for the second meter `sensor.rf1_z2_verbrauch_gesamt_liter`). It suits statistics cards and your own utility meter helpers without converting cubic metres.
+
+For water meters the app also checks the booked consumption for leaks. The sensor `binary_sensor.rf1_leckverdacht` (for the second meter `binary_sensor.rf1_z2_leckverdacht`) turns to “Wet” when one of two patterns appears:
+
+- **Continuous consumption:** within 24 hours the meter did not stand still for a single hour. This fits a dripping tap, a running toilet cistern or a leak. The warning ends on its own once the meter stands still for an hour again. Nothing is reported during the first 24 hours after the start.
+- **High continuous flow:** for two hours water ran without a pause of 20 minutes, on average at least 300 litres an hour. This fits a burst hose, but also watering the garden or filling a pool. If readings are missing for more than 30 minutes in that time, nothing is reported, because a pause may lie in the gap.
+
+Only confirmed readings with their capture time are used, so failed checks do not look like a standstill. The finer the meter counts (pointer dials or three decimals), the smaller the leaks it notices. When a warning starts, a notice appears in Home Assistant; with notifications set up, the message also goes to the phone and the configured target. If several flats share one meter, the warning covers all of them together.
 
 ### Difficult images, reflections and experiments
 

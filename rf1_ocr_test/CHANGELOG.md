@@ -2,6 +2,12 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.25 – 13.12.2026
+
+- **Leckwarnung für Wasserzähler.** Die App erkennt aus dem gebuchten Verbrauch zwei Muster: Steht der Zähler 24 Stunden lang keine einzige Stunde still, deutet das auf einen tropfenden Hahn, eine nachlaufende Spülung oder eine Undichtigkeit. Läuft zwei Stunden lang ohne Pause viel Wasser (im Mittel ab 300 Litern pro Stunde), deutet das auf einen geplatzten Schlauch oder Rohrbruch. Der neue Sensor „Leckverdacht“ zeigt das an, dazu kommt ein Hinweis in Home Assistant und, wenn eingerichtet, eine Meldung aufs Handy. Die Warnung endet von selbst, sobald der Zähler wieder stillsteht. Ausgewertet werden nur bestätigte Ablesungen, ausgefallene Prüfungen gelten nicht als Stillstand.
+- **Wasserverbrauch in Litern als eigener Sensor.** Neben dem Verbrauch in Kubikmetern gibt es bei Wasserzählern jetzt „Wasserverbrauch gesamt in Litern“, litergenau und für Statistiken geeignet.
+- *English:* Leak warning for water meters. From the booked consumption the app recognises two patterns: if the meter does not stand still for a single hour within 24 hours, this points to a dripping tap, a running cistern or a leak. If a lot of water runs for two hours without a pause (on average from 300 litres an hour), this points to a burst hose or pipe. The new sensor “Leckverdacht” shows it, along with a notice in Home Assistant and, if set up, a message to the phone. The warning ends on its own once the meter stands still again. Only confirmed readings are used; failed checks do not count as a standstill. Water consumption in litres as a sensor of its own: besides the consumption in cubic metres, water meters now have “Wasserverbrauch gesamt in Litern”, to the litre and suitable for statistics.
+
 ## 0.7.24 – 12.12.2026
 
 - **Falsch gelesene erste Ziffer wird aus dem bestätigten Stand genommen.** Die erste Rolle eines Zählers dreht sich praktisch nie. Wurde sie trotzdem anders gelesen (zum Beispiel eine 4 statt einer 1), während alle anderen festen Stellen zum zuletzt bestätigten Stand passten, verwarf die App die Prüfung als unmöglichen Sprung, unter Umständen stundenlang. Jetzt übernimmt sie in diesem Fall die erste Ziffer aus dem bestätigten Stand; der Rest muss wie bisher zum möglichen Durchfluss passen.

@@ -1,10 +1,10 @@
 # AI Meter Reader
 
-**Version 0.7.25 vom 13.12.2026** · [English](README.en.md) · [Anleitung](rf1_ocr_test/DOCS.md) · [Änderungen](rf1_ocr_test/CHANGELOG.md) · [Roadmap](RELEASE-PLAN.md)
+**Version 0.7.26 vom 13.12.2026** · [English](README.en.md) · [Anleitung](rf1_ocr_test/DOCS.md) · [Änderungen](rf1_ocr_test/CHANGELOG.md) · [Roadmap](RELEASE-PLAN.md)
 
 <img src="assets/project-logo.png" alt="AI Meter Reader" width="110">
 
-Home-Assistant-App, die mechanische Zähler (vor allem Gaszähler mit Ziffernrollen) lokal per Kamera abliest. Kein Cloud-Dienst, keine Abo-KI: Tesseract-OCR auf deinem Home Assistant (ARM64 oder AMD64).
+Home-Assistant-App, die mechanische Gas- und Wasserzähler (Ziffernrollen, bei Wasserzählern auch die roten Zeiger) lokal per Kamera abliest. Kein Cloud-Dienst, keine Abo-KI: Tesseract-OCR auf deinem Home Assistant (ARM64 oder AMD64).
 
 ## Schnellstart
 
@@ -21,9 +21,10 @@ Noch keine Kamera? Ein ESP32 mit Kamera (ESP32-CAM, ESP32-S3-CAM von Freenove od
 
 - Liest den Zählerstand aus dem Kamerabild und bestätigt jede Prüfung mit einem zweiten Bild.
 - Erkennt unlesbare Ziffern, statt zu raten, und bucht keinen negativen oder doppelten Verbrauch.
-- Sind drei Nachkommastellen eingestellt, aber nur sieben Ziffern bestätigt, zeigt die App **3 eingestellt / 2 vorläufig verglichen** und wiederholt die Suche nach der achten Ziffer auch nach Neustarts.
-- Stellt `sensor.rf1_ocr_zaehlerstand` und `sensor.rf1_verbrauch_gesamt` (Energie-Dashboard) bereit.
-- Optional: Abgleich mit einem vorhandenen Sensor, Benachrichtigungen, Demo ohne Kamera.
+- Stellt `sensor.rf1_ocr_zaehlerstand` und `sensor.rf1_verbrauch_gesamt` (Energie-Dashboard) bereit, dazu den Verbrauch für heute, diesen Monat und dieses Jahr und auf Wunsch die Kosten.
+- Wasserzähler: liest die Zeiger mit und zählt auf den Liter genau, prüft Rollen und Zeiger gegeneinander und warnt bei Leckverdacht (Dauerverbrauch oder Rohrbruch).
+- Mehrere Zähler (bis zu vier) in einer App, jeder mit eigener Kamera und eigenen Sensoren.
+- Optional: Impulszähler zur Gegenprüfung, Abgleich mit einem vorhandenen Sensor, Benachrichtigungen, Demo ohne Kamera.
 
 ## Prüfrhythmus
 
@@ -36,10 +37,8 @@ Noch keine Kamera? Ein ESP32 mit Kamera (ESP32-CAM, ESP32-S3-CAM von Freenove od
 
 ## Getestet
 
-Praktisch erprobt ist die App bisher nur an **einem Gaszähler** (Rollenzählwerk): zuerst mit einer ESP32-CAM und AI on the Edge, seit November 2026 mit der eigenen ESPHome-Zählerkamera (Freenove ESP32-S3), die schräg vor dem Zähler hängt. Wasserzähler und andere Gaszähler sind nicht praktisch getestet; ein Test mit öffentlichen Ziffernbildern verschiedener Wasser- und Gaszähler zeigte, dass fremde Zählwerke deutlich schlechter gelesen werden (unklare Stellen meldet die App, statt zu raten). Rückmeldungen mit eigenen Zählern sind sehr willkommen.
+Im Dauerbetrieb läuft die App bisher an **einem Gaszähler** (Rollenzählwerk) und seit Dezember 2026 an **einem Wasserzähler** mit Rollen und Zeigern. Beide Kameras laufen mit der Zählerkamera-Firmware der App und hängen schräg vor dem Zähler; der Gaszähler lief anfangs mit einer ESP32-CAM und AI on the Edge. Andere Zählermodelle sind kaum getestet; unklare Stellen meldet die App, statt zu raten. Rückmeldungen mit eigenen Zählern sind sehr willkommen.
 
 ## Hinweise
 
 Die OCR ist keine geeichte Messung; für Abrechnungen gilt der Stand am Gerät. Fehler und Ideen bitte als [GitHub Issue](https://github.com/Eifellayer/meter-ocr/issues) (ohne Zugangsdaten oder private Fotos) oder per E-Mail an [amr@eifel-layer.de](mailto:amr@eifel-layer.de). Beta-Tester mit anderen Zählern sind willkommen. Lizenz: [GNU GPLv3 oder später](LICENSE), Drittsoftware siehe [SOURCES.md](SOURCES.md). Wie das Projekt entstanden ist: [Rückblick](docs/HISTORY.md).
-
-[Projekt unterstützen](https://www.paypal.com/donate/?hosted_button_id=FG4Q7VKQJ9BW8) (freiwillig)

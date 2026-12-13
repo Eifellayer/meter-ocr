@@ -1968,7 +1968,7 @@ Bei anhaltenden Problemen benachrichtigen
 </div>
 </main>
 
-<footer class="page-footer"><a class="app-version" href="https://github.com/Eifellayer/meter-ocr/blob/main/rf1_ocr_test/CHANGELOG.md" target="_blank" rel="noopener noreferrer">{app_name} {app_version}{app_release}</a> · Kostenloses Hobbyprojekt · <a href="https://www.paypal.com/donate/?hosted_button_id=FG4Q7VKQJ9BW8" target="_blank" rel="noopener noreferrer">Freiwillig mit PayPal unterstützen</a> · <a href="mailto:amr@eifel-layer.de">Kontakt: amr@eifel-layer.de</a>
+<footer class="page-footer"><a class="app-version" href="https://github.com/Eifellayer/meter-ocr/blob/main/rf1_ocr_test/CHANGELOG.md" target="_blank" rel="noopener noreferrer">{app_name} {app_version}{app_release}</a> · Kostenloses Hobbyprojekt · <a href="mailto:amr@eifel-layer.de">Kontakt: amr@eifel-layer.de</a>
 <details class="about-project"><summary>Über AI Meter Reader</summary><p><a href="https://github.com/Eifellayer" target="_blank" rel="noopener noreferrer">Projekt von EifelLayer auf GitHub</a></p><p>KI-unterstützt entwickelt. Keine geeichte Messung oder Gewähr für OCR-Ergebnisse. Bitte Zählerstände bei Bedarf direkt am Gerät prüfen.</p><p><a id="roadmap-link" href="https://github.com/Eifellayer/meter-ocr/blob/main/RELEASE-PLAN.md" target="_blank" rel="noopener noreferrer">Roadmap auf GitHub</a></p></details>
 </footer>
 <script>

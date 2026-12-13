@@ -1,10 +1,10 @@
 # AI Meter Reader
 
-**Version 0.7.25 (13 Dec 2026)** · [Deutsch](README.md) · [Guide](rf1_ocr_test/DOCS.md) · [Changelog](rf1_ocr_test/CHANGELOG.md) · [Roadmap](RELEASE-PLAN.md)
+**Version 0.7.26 (13 Dec 2026)** · [Deutsch](README.md) · [Guide](rf1_ocr_test/DOCS.md) · [Changelog](rf1_ocr_test/CHANGELOG.md) · [Roadmap](RELEASE-PLAN.md)
 
 <img src="assets/project-logo.png" alt="AI Meter Reader" width="110">
 
-Home Assistant app that reads mechanical meters (mainly gas meters with digit rollers) locally from a camera image. No cloud, no subscription AI: Tesseract OCR runs on your Home Assistant (ARM64 or AMD64).
+Home Assistant app that reads mechanical gas and water meters (digit rollers, on water meters also the red pointer dials) locally from a camera image. No cloud, no subscription AI: Tesseract OCR runs on your Home Assistant (ARM64 or AMD64).
 
 ## Quick start
 
@@ -21,9 +21,10 @@ No camera yet? An ESP32 with a camera (ESP32-CAM, ESP32-S3-CAM by Freenove or AI
 
 - Reads the meter from the camera image and confirms every check with a second image.
 - Marks unreadable digits instead of guessing and never books negative or duplicate consumption.
-- When three decimal places are configured but only seven digits are verified, the UI says **3 configured / 2 provisionally checked** and resumes the eighth-digit background search after restarts.
-- Provides `sensor.rf1_ocr_zaehlerstand` and `sensor.rf1_verbrauch_gesamt` (Energy dashboard).
-- Optional: comparison with an existing sensor, notifications, demo without a camera.
+- Provides `sensor.rf1_ocr_zaehlerstand` and `sensor.rf1_verbrauch_gesamt` (Energy dashboard), plus the consumption of today, this month and this year and, if you like, the costs.
+- Water meters: reads the pointer dials too and counts to the litre, checks rollers and pointers against each other and warns of a suspected leak (continuous consumption or burst pipe).
+- Several meters (up to four) in one app, each with its own camera and sensors.
+- Optional: pulse counter as a cross-check, comparison with an existing sensor, notifications, demo without a camera.
 
 ## Check schedule
 
@@ -36,10 +37,8 @@ No camera yet? An ESP32 with a camera (ESP32-CAM, ESP32-S3-CAM by Freenove or AI
 
 ## Tested with
 
-So far the app has only been tried in practice on **one gas meter** (roller counter): first with an ESP32-CAM running AI on the Edge, since November 2026 with the project's own ESPHome meter camera (Freenove ESP32-S3), which hangs at an angle in front of the meter. Water meters and other gas meters have not been tested in practice; a test with public digit images from various water and gas meters showed that unfamiliar counters are read noticeably worse (the app reports unclear digits instead of guessing). Feedback with your own meter is very welcome.
+So far the app runs permanently on **one gas meter** (roller counter) and, since December 2026, on **one water meter** with rollers and pointer dials. Both cameras run the app's meter camera firmware and hang at an angle in front of the meter; the gas meter started with an ESP32-CAM running AI on the Edge. Other meter models have hardly been tested; the app reports unclear digits instead of guessing. Feedback with your own meter is very welcome.
 
 ## Notes
 
 OCR is not a certified measurement; the physical meter counts for billing. Report bugs and ideas as a [GitHub issue](https://github.com/Eifellayer/meter-ocr/issues) (no credentials or private photos) or by e-mail to [amr@eifel-layer.de](mailto:amr@eifel-layer.de). Beta testers with other meters are welcome. License: [GNU GPLv3 or later](LICENSE), third-party software in [SOURCES.md](SOURCES.md). How the project came about: [history](docs/HISTORY.md).
-
-[Support the project](https://www.paypal.com/donate/?hosted_button_id=FG4Q7VKQJ9BW8) (optional)

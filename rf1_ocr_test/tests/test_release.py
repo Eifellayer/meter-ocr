@@ -32,7 +32,7 @@ class AppIdentityTests(unittest.TestCase):
     def test_release_metadata_preserves_stable_app_identity(self):
         config = yaml.safe_load((APP / "config.yaml").read_text(encoding="utf-8"))
         repository = yaml.safe_load((APP.parent / "repository.yaml").read_text(encoding="utf-8"))
-        self.assertEqual("0.7.25", config["version"])
+        self.assertEqual("0.7.26", config["version"])
         self.assertEqual("rf1_ocr_test", config["slug"])
         self.assertEqual("AI Meter Reader", config["name"])
         self.assertNotIn("stage", config)
@@ -80,7 +80,7 @@ class DocumentationTests(unittest.TestCase):
                 self.assertLess(len(page), 4000)
                 self.assertIn(title, page)
                 self.assertIn("](rf1_ocr_test/DOCS.md)", page)
-                self.assertIn("Version 0.7.25", page)
+                self.assertIn("Version 0.7.26", page)
                 self.assertIn("supervisor_add_addon_repository", page)
                 self.assertIn("repository_url=https%3A%2F%2Fgithub.com%2FEifellayer%2Fmeter-ocr", page)
                 self.assertIn("](docs/HISTORY.md)", page)
@@ -93,10 +93,10 @@ class DocumentationTests(unittest.TestCase):
             self.assertIn(text, de)
         for text in ("10 minutes by default", "5 minutes", "30 minutes by default", "ESP as camera only"):
             self.assertIn(text, en)
-        self.assertIn("Version 0.7.25", app_docs)
+        self.assertIn("Version 0.7.26", app_docs)
         self.assertIn("sensor.rf1_verbrauch_gesamt", app_docs)
         changelog = (APP / "CHANGELOG.md").read_text(encoding="utf-8")
-        self.assertIn("## 0.7.25", changelog)
+        self.assertIn("## 0.7.26", changelog)
         self.assertIn("## 0.1.0", changelog)
 
     def test_release_date_matches_the_changelog_and_is_shown(self):
@@ -285,12 +285,11 @@ class ComparisonTests(unittest.TestCase):
 
 
 class PanelTests(unittest.TestCase):
-    def test_panel_template_and_donation_footer(self):
+    def test_panel_template_and_footer_without_donation_link(self):
         page = formatted_page()
         self.assertIn("AI Meter Reader", page)
-        self.assertIn("FG4Q7VKQJ9BW8", page)
+        self.assertNotIn("paypal", page.lower())
         self.assertIn("Über AI Meter Reader", page)
-        self.assertIn("Freiwillig mit PayPal unterstützen", page)
         self.assertIn('details class="about-project"', page)
         self.assertIn("Stand und Verbrauch im Dashboard anzeigen", page)
         self.assertIn("sensor.rf1_verbrauch_gesamt", page)
@@ -335,7 +334,7 @@ class PanelTests(unittest.TestCase):
         self.assertIn("Overview", page)
         self.assertIn("Show the reading on a Home Assistant dashboard", page)
         self.assertIn("Show the reading and usage on a dashboard", page)
-        self.assertIn("Support the project voluntarily with PayPal", page)
+        self.assertNotIn("paypal", page.lower())
         self.assertIn("Reset app data", page)
         self.assertIn("Set up later", page)
         self.assertIn(">Manual test</button>", page)

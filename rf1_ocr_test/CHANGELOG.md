@@ -2,6 +2,12 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.26 – 13.12.2026
+
+- **Keine Spendenlinks mehr.** Der PayPal-Link ist aus der Fußzeile der App, aus dem README und aus dem GitHub-Repository entfernt. Die App bleibt ein kostenloses Hobbyprojekt.
+- **Anleitung und README auf dem aktuellen Stand.** Einrichtungsassistent mit seinen sechs Schritten, Prüfungen bei Wasserzählern (Rollen gegen Zeiger, Rücknahme falscher Kubikmeter, kein Kriechen bei Stillstand), erste Ziffer aus dem bestätigten Stand, vollständige Liste der Sensoren und aktueller Teststand mit Gas- und Wasserzähler.
+- *English:* No donation links any more. The PayPal link is removed from the app's footer, the README and the GitHub repository. The app stays a free hobby project. Guide and README brought up to date: the setup wizard with its six steps, checks on water meters (rollers against pointers, taking back false cubic metres, no creeping while standing still), the first digit from the verified reading, a complete list of sensors and the current test status with a gas and a water meter.
+
 ## 0.7.25 – 13.12.2026
 
 - **Leckwarnung für Wasserzähler.** Die App erkennt aus dem gebuchten Verbrauch zwei Muster: Steht der Zähler 24 Stunden lang keine einzige Stunde still, deutet das auf einen tropfenden Hahn, eine nachlaufende Spülung oder eine Undichtigkeit. Läuft zwei Stunden lang ohne Pause viel Wasser (im Mittel ab 300 Litern pro Stunde), deutet das auf einen geplatzten Schlauch oder Rohrbruch. Der neue Sensor „Leckverdacht“ zeigt das an, dazu kommt ein Hinweis in Home Assistant und, wenn eingerichtet, eine Meldung aufs Handy. Die Warnung endet von selbst, sobald der Zähler wieder stillsteht. Ausgewertet werden nur bestätigte Ablesungen, ausgefallene Prüfungen gelten nicht als Stillstand.

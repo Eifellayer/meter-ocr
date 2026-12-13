@@ -4,11 +4,11 @@
 
 ## Deutsch
 
-**Version 0.7.25 vom 13.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
+**Version 0.7.26 vom 13.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
 
 ### Einrichtung
 
-1. App starten und Weboberfläche öffnen. Der Einrichtungsassistent führt in vier Schritten durch Bildquelle, Zähleranzeige, Bildausschnitt und Hinweise.
+1. App starten und Weboberfläche öffnen. Der Einrichtungsassistent führt in sechs Schritten durch: **Kamera** auswählen, **Zähler** beschreiben (Zählerart Gas, Wasser oder Strom, Rollen oder Digitalanzeige, Stellen vor und nach dem Komma), **Stand** kurz selbst ablesen (freiwillig, hilft der Selbsteinrichtung), **Ziffern** finden, **Preise** eintragen (freiwillig) und **Fertig**.
 2. **Bildquelle:** Zählerkamera bauen, ESPHome- oder Home-Assistant-Kamera (auch Überwachungskamera oder Handy), AI on the Edge / SLFork oder **ESP nur als Kamera** (die App holt nur das Bild und liest selbst).
 3. **Selbsteinrichtung:** Die App sucht den Ziffernbereich und bestätigt ihn an mehreren Bildern. Sind sieben Ziffern sicher, läuft die Automatik. Die achte Stelle stimmt sie im Hintergrund fein ab („Optimierung läuft“, mit Höchstdauer).
    Wie weit sie ist, zeigt die **Übersicht** während der Einrichtung unter „So weit ist die Einrichtung“: erledigte Schritte mit Häkchen, der laufende Schritt hervorgehoben, darunter die gefundenen Rahmen.
@@ -27,9 +27,9 @@ Wenn **3 Nachkommastellen** eingestellt sind, aber nach der Einrichtung zunächs
 
 ### Genauigkeit
 
-Standard sind 2 Nachkommastellen. Die dritte Nachkommastelle vergleicht die App nur mit eingeschaltetem **Präzisionsmodus**; er ist experimentell, weil die schnell laufende letzte Rolle oft nicht sicher erkannt wird. Dreht sich die letzte verglichene Rolle gerade, bestätigt sie die Prüfung einmalig mit einer Stelle weniger, statt sie scheitern zu lassen. Ist dieselbe Stelle mehrmals hintereinander unklar, sitzt vermutlich ihr Rahmen neben der Rolle: Die App meldet das und sucht den Rahmen der 8. Ziffer im Hintergrund neu.
+Wie viele Nachkommastellen verglichen werden, legst du im Assistenten unter **Verglichen wird bis** fest. Die dritte Nachkommastelle vergleicht die App nur mit eingeschaltetem **Präzisionsmodus**; er ist experimentell, weil die schnell laufende letzte Rolle oft nicht sicher erkannt wird. Dreht sich die letzte verglichene Rolle gerade, bestätigt sie die Prüfung einmalig mit einer Stelle weniger, statt sie scheitern zu lassen. Ist dieselbe Stelle mehrmals hintereinander unklar, sitzt vermutlich ihr Rahmen neben der Rolle: Die App meldet das und sucht den Rahmen der 8. Ziffer im Hintergrund neu.
 
-Praktisch getestet ist bisher nur ein Gaszähler; Wasserzähler sind ungetestet.
+Im Dauerbetrieb erprobt ist die App bisher an einem Gaszähler mit Rollenzählwerk und einem Wasserzähler mit Rollen und Zeigern. Andere Zählermodelle sind kaum getestet; Rückmeldungen sind sehr willkommen.
 
 ### Plausibilität
 
@@ -37,7 +37,9 @@ Praktisch getestet ist bisher nur ein Gaszähler; Wasserzähler sind ungetestet.
 - Der letzte bestätigte Stand dient als Lesehilfe: Vorkommastellen, die danach unmöglich sind (z. B. eine 8, die als 6 gelesen wird), zählen nicht.
 - Die Bilddrehung lässt sich in 0,1°-Schritten einstellen. Bei manuellem Ausschnitt bestimmt die Selbsteinrichtung den Feinwinkel gleich mit, und die App misst die Schräglage der Ziffernreihe danach bei jeder Prüfung und gleicht sie aus, sobald mehrere Messungen übereinstimmen (höchstens ±2°).
 - Bleiben nach den OCR-Versuchen bis zu drei Ziffern unklar, verschiebt die App nur deren Rahmen leicht und liest sie neu (höchstens 10 zusätzliche Einzelziffer-Lesungen).
-- Sprünge über dem maximalen Durchfluss (Standard 6 m³/h, nach Qmax des Zählers einstellen) werden verworfen.
+- Sprünge über dem maximalen Durchfluss (Standard 6 m³/h, nach Qmax des Zählers einstellen) werden verworfen. Dabei zählt auch der Durchfluss, den die App an deinem Zähler im Betrieb gelernt hat.
+- Wird nur die erste Ziffer anders gelesen (zum Beispiel eine 4 statt einer 1), während alle übrigen festen Stellen zum bestätigten Stand passen, übernimmt die App die erste Ziffer aus dem bestätigten Stand, statt die Prüfung zu verwerfen.
+- Bei Wasserzählern mit Zeigern prüft die App Rollen und Zeiger gegeneinander, siehe [Wasserzähler mit Zeigern](#wasserzähler-mit-zeigern).
 - Ein einzelner niedrigerer Wert wird verworfen. Zeigen mindestens drei Ablesungen über 15 Minuten stimmig einen niedrigeren Stand, übernimmt die App ihn, ohne negativen oder doppelten Verbrauch zu buchen.
 
 ### Zählerkamera mit einem Klick
@@ -112,13 +114,20 @@ Unter dem Seitenkopf steht eine Zeile mit einem Knopf je Zähler. **Zähler verw
 
 Viele Wasserzähler zeigen ganze Kubikmeter auf Rollen und die Nachkommastellen auf kleinen Zifferblättern mit rotem Zeiger (x0,1 bis x0,0001). Richte den Zähler mit der Zählerart **Wasser** und so vielen Nachkommastellen ein, wie die Rollen zeigen (oft keine). Nach jeder erfolgreichen Prüfung sucht die App die roten Zeiger im Bild und meldet zusätzlich `sensor.rf1_zeiger_nachkomma` (Nachkommastellen aus den Zeigern) und `sensor.rf1_zaehlerstand_genau` (Zählerstand einschließlich dieser Stellen). Die Reihenfolge der Zifferblätter muss nicht eingestellt werden: Jedes Zifferblatt wiederholt das nächstfeinere, daran erkennt die App die Reihenfolge und gleicht kleine Messfehler aus. Werden nicht alle Zeiger gefunden oder liegt das Ergebnis unter dem letzten Stand, bleibt der genaue Stand unverändert. Die Zeiger müssen im Bild liegen und beleuchtet sein.
 
-Seit 0.7.19 zählen die Zeiger mit: `sensor.rf1_ocr_zaehlerstand` zeigt den Stand einschließlich der Zeiger (die Rollen allein stehen im Attribut `rollers`), und der Verbrauch – gesamt, heute, diesen Monat, dieses Jahr – steigt auf den Liter genau statt in ganzen Kubikmetern. Geprüft und gebucht wird weiter über die Rollen. Findet die App die Zeiger einmal nicht, bleibt der letzte genaue Wert stehen; er fällt nie zurück. Der Verbrauch beginnt beim bisherigen Wert, es gibt beim Update keinen Sprung. Die Funktion ist bisher an wenigen Zählern erprobt.
+Die Zeiger zählen mit: `sensor.rf1_ocr_zaehlerstand` zeigt den Stand einschließlich der Zeiger (die Rollen allein stehen im Attribut `rollers`), und der Verbrauch – gesamt, heute, diesen Monat, dieses Jahr – steigt auf den Liter genau statt in ganzen Kubikmetern. Zusätzlich gibt es den Gesamtverbrauch in Litern als `sensor.rf1_verbrauch_gesamt_liter`, praktisch für Statistik-Karten und eigene Verbrauchszähler-Helfer. Geprüft und gebucht wird weiter über die Rollen. Findet die App die Zeiger einmal nicht, bleibt der letzte genaue Wert stehen; er fällt nie zurück.
+
+Rollen und Zeiger werden gemeinsam ausgewertet, damit beim Weiterdrehen der letzten Rolle kein falscher Kubikmeter entsteht:
+
+- Steht der erste Zeiger in der zweiten Hälfte seiner Runde, gilt für eine gerade drehende Rolle die niedrigere Zahl. Der nächste Kubikmeter zählt erst, wenn die Zeiger über 0 laufen.
+- Ein Rollensprung, zu dem die Zeiger nicht passen, wird verworfen; auch eine zweite Aufnahme kann ihn nicht bestätigen. Ohne lesbare Zeiger übernimmt die App höchstens so viel, wie seit dem letzten Stand bei dem an diesem Zähler gelernten Durchfluss geflossen sein kann.
+- Wurde trotzdem einmal ein Kubikmeter zu viel gebucht, nimmt die App ihn zurück, sobald die Rollen mehrmals wieder den richtigen Stand zeigen und die Zeiger dabei stillstehen.
+- Ein Anstieg unter einem halben Liter zählt erst, wenn ihn drei Lesungen in Folge zeigen. So wandert der Stand bei stehendem Wasser nicht durch kleine Messschwankungen nach oben.
 
 In der Einrichtung und in den Einstellungen fragt die App bei einem Wasserzähler nach den Preisen für Frischwasser und Abwasser (je m³) und nach den jährlichen Grundgebühren. Alle Felder sind freiwillig. Mit einem Preis je Kubikmeter gibt es `sensor.rf1_wasserkosten_heute`, `…_diesen_monat` und `…_dieses_jahr`: Verbrauch × (Frischwasser + Abwasser) plus der Anteil der Grundgebühren für die bisherigen Tage.
 
 ### Digitale Zähler (LCD, z. B. Stromzähler)
 
-Für Zähler mit Digitalanzeige (7-Segment-Ziffern) unter *Einrichtung* die **Anzeigeart „digital“** wählen. Die App sucht dann das Ziffernfeld der Anzeige selbst, gleicht schräg stehende Ziffern aus und liest jede Ziffer aus ihren Segmenten – ohne Texterkennung. Das gilt für den Test mit eigenem Foto und für die automatischen Prüfungen. Spiegelungen auf der Anzeige verdecken Segmente; unklare Ziffern erscheinen als „?“. Die Selbsteinrichtung ist für Digitalanzeigen noch nicht angepasst. Seit 0.6.0 braucht die Digitalanzeige keine Selbsteinrichtung mit Rahmensuche mehr: Nach dem Umstellen der Anzeigeart laufen die Prüfungen sofort, und „Selbsteinrichtung starten“ sucht die Ziffernzeile einfach neu. Ist ein Segment halb verdeckt oder überstrahlt, bleibt die Stelle offen („?“), statt eine falsche Ziffer zu melden.
+Für Zähler mit Digitalanzeige (7-Segment-Ziffern) unter *Einrichtung* die **Anzeigeart „digital“** wählen. Die App sucht dann das Ziffernfeld der Anzeige selbst, gleicht schräg stehende Ziffern aus und liest jede Ziffer aus ihren Segmenten – ohne Texterkennung. Das gilt für den Test mit eigenem Foto und für die automatischen Prüfungen. Spiegelungen auf der Anzeige verdecken Segmente; unklare Ziffern erscheinen als „?“. Eine Selbsteinrichtung mit Rahmensuche braucht die Digitalanzeige nicht: Nach dem Umstellen der Anzeigeart laufen die Prüfungen sofort, und „Selbsteinrichtung starten“ sucht die Ziffernzeile einfach neu. Ist ein Segment halb verdeckt oder überstrahlt, bleibt die Stelle offen („?“), statt eine falsche Ziffer zu melden.
 
 ### Impulszähler (optional, Reed-Kontakt)
 
@@ -133,8 +142,6 @@ In der App unter **Einstellungen → Impulszähler** diesen Sensor eintragen. De
 **Stromzähler:** Statt des Reed-Kontakts ein Lichtsensor-Modul (Fotodiode mit digitalem Ausgang) vor die blinkende LED „imp/kWh“ kleben und gegen Fremdlicht abdecken. Mit dem Poti am Modul die Schwelle so einstellen, dass die Modul-LED nur beim Blitz aufleuchtet. In der Board-Datei zusätzlich `impuls_filter: 20ms` und `impuls_filter_modus: EDGE` setzen; zählt das Modul die Pausen statt der Blitze, `impuls_invertiert: "false"`. In der Einrichtung die **Zählerart** auf „Strom“ stellen, dann melden die Sensoren kWh. Die Impulsrate (z. B. 10 000 Imp./kWh) steht auf dem Zähler und lässt sich fest einstellen oder lernen.
 
 ### Leckwarnung (Wasserzähler)
-
-Zusätzlich meldet die App bei Wasserzählern den Gesamtverbrauch litergenau in Litern: `sensor.rf1_verbrauch_gesamt_liter` (beim zweiten Zähler `sensor.rf1_z2_verbrauch_gesamt_liter`). Er eignet sich für Statistik-Karten und eigene Verbrauchszähler-Helfer, ohne dass man Kubikmeter umrechnen muss.
 
 Bei Wasserzählern wertet die App den gebuchten Verbrauch zusätzlich auf Lecks aus. Der Sensor `binary_sensor.rf1_leckverdacht` (beim zweiten Zähler `binary_sensor.rf1_z2_leckverdacht`) steht auf „Nass“, sobald eines von zwei Mustern auftritt:
 
@@ -156,24 +163,30 @@ Ausgewertet werden nur bestätigte Ablesungen mit ihrem Aufnahmezeitpunkt; ausge
 | Entität | Inhalt |
 | --- | --- |
 | `sensor.rf1_ocr_zaehlerstand` | erkannter Zählerstand |
-| `sensor.rf1_verbrauch_gesamt` | Gesamtverbrauch für das Energie-Dashboard (als Gas auswählen) |
+| `sensor.rf1_verbrauch_gesamt` | Gesamtverbrauch für das Energie-Dashboard (je nach Zähler unter Gas oder Wasser auswählen) |
 | `sensor.rf1_verbrauch_gesamt_kwh` | Gesamtverbrauch in kWh, wenn Zustandszahl und Brennwert oder der Umrechnungsfaktor eingetragen sind |
 | `sensor.rf1_verbrauch_heute`, `…_diesen_monat`, `…_dieses_jahr` | Verbrauch des laufenden Tages, Monats und Jahres in m³; beginnt um Mitternacht bzw. zum Monats- und Jahreswechsel neu |
 | `sensor.rf1_verbrauch_heute_kwh`, `…_diesen_monat_kwh`, `…_dieses_jahr_kwh` | dasselbe in kWh, wenn die Umrechnungswerte eingetragen sind |
 | `sensor.rf1_gaskosten_heute`, `…_diesen_monat`, `…_dieses_jahr` | Gaskosten in Euro (kWh × Arbeitspreis plus anteiliger Grundpreis), wenn zusätzlich der Arbeitspreis eingetragen ist |
 | `sensor.rf1_wasserkosten_heute`, `…_diesen_monat`, `…_dieses_jahr` | Wasserkosten in Euro bei Wasserzählern (m³ × Frischwasser plus Abwasser, dazu anteilige Grundgebühren), wenn ein Preis je m³ eingetragen ist |
+| `sensor.rf1_zeiger_nachkomma`, `sensor.rf1_zaehlerstand_genau` | Wasserzähler mit Zeigern: Nachkommastellen aus den Zeigern und Zählerstand einschließlich dieser Stellen |
+| `sensor.rf1_verbrauch_gesamt_liter` | Wasserzähler: Gesamtverbrauch litergenau in Litern |
+| `binary_sensor.rf1_leckverdacht` | Wasserzähler: Leckverdacht (Dauerverbrauch oder hoher Dauerdurchfluss), siehe [Leckwarnung](#leckwarnung-wasserzähler) |
+| `sensor.rf1_zaehlerstand_live` | mit Impulszähler: Stand, zwischen den Fotos Impuls für Impuls fortgeführt |
 | `sensor.rf1_pruefstatus` | Ergebnis der letzten Prüfung |
 | `sensor.rf1_kontrollbild` | letztes Kontrollbild |
+
+Die Namen gelten für den ersten Zähler; bei weiteren Zählern steht die Nummer im Namen (`sensor.rf1_z2_…`, `binary_sensor.rf1_z2_…`).
 
 Nach einem App-Update oder Neustart lädt die geöffnete Weboberfläche selbst neu. Ist die App nicht erreichbar, steht „Nicht aktuell“ am Zählerstand.
 
 ## English
 
-**Version 0.7.25 (13 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
+**Version 0.7.26 (13 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
 
 ### Setup
 
-1. Start the app and open the web UI. The setup wizard guides you through image source, meter display, crop and alerts in four steps.
+1. Start the app and open the web UI. The setup wizard guides you through six steps: choose the **camera**, describe the **meter** (gas, water or electricity, rollers or digital display, digits before and after the decimal point), read the **reading** yourself (optional, helps the automatic setup), find the **digits**, enter **prices** (optional) and **done**.
 2. **Image source:** build a meter camera, ESPHome or Home Assistant camera (also a security camera or phone), AI on the Edge / SLFork, or **ESP as camera only** (the app only fetches the image and reads it itself).
 3. **Automatic setup:** the app finds the digit area and confirms it on several images. Once seven digits are certain, automatic checks run. The eighth digit is fine-tuned in the background ("Optimisation running", with a maximum duration).
    The **Overview** shows how far it is under "Setup progress" while the setup runs: finished steps ticked, the current step highlighted, the frames found below.
@@ -192,9 +205,9 @@ When **3 decimal places** are configured but the setup has only confirmed seven 
 
 ### Precision
 
-By default two decimal places are compared. The third one is compared only with **precision mode** switched on; it is experimental because the fast-moving last roller is often not recognised reliably. If the last compared roller is turning, the app confirms that one check with one decimal place less instead of failing it. If the same digit stays unclear several times in a row, its frame probably sits beside the roller: the app says so and searches the eighth digit's frame again in the background.
+How many decimal places are compared is set in the wizard under **Compare through**. The third one is compared only with **precision mode** switched on; it is experimental because the fast-moving last roller is often not recognised reliably. If the last compared roller is turning, the app confirms that one check with one decimal place less instead of failing it. If the same digit stays unclear several times in a row, its frame probably sits beside the roller: the app says so and searches the eighth digit's frame again in the background.
 
-So far only one gas meter has been tested in practice; water meters are untested.
+So far the app runs permanently on one gas meter with a roller counter and one water meter with rollers and pointer dials. Other meter models have hardly been tested; feedback is very welcome.
 
 ### Plausibility
 
@@ -202,7 +215,9 @@ So far only one gas meter has been tested in practice; water meters are untested
 - The last confirmed reading helps reading: whole-number digits that are impossible after it (e.g. an 8 read as 6) do not count.
 - Image rotation can be set in 0.1° steps. With a manual crop automatic setup determines the fine angle right away, and the app then measures the tilt of the digit row on every check and corrects it once several measurements agree (at most ±2°).
 - If up to three digits stay unclear after the OCR attempts, the app nudges only their frames and reads them again (at most 10 extra single-digit reads).
-- Jumps above the maximum flow (default 6 m³/h, set it to the meter's Qmax) are rejected.
+- Jumps above the maximum flow (default 6 m³/h, set it to the meter's Qmax) are rejected. The flow the app has learnt on your meter while running counts as well.
+- If only the first digit is read differently (a 4 for a 1, for example) while all other fixed digits match the verified reading, the app takes the first digit from the verified reading instead of rejecting the check.
+- On water meters with pointer dials the app checks rollers and pointers against each other, see [Water meters with pointer dials](#water-meters-with-pointer-dials).
 - A single lower reading is rejected. If at least three consistent readings over 15 minutes show a lower value, the app accepts it without booking negative or duplicate consumption.
 
 ### Meter camera in one click
@@ -277,13 +292,20 @@ A row with one button per meter sits under the page header. **Manage meters** ad
 
 Many water meters show whole cubic metres on rollers and the decimals on small dials with a red pointer (x0.1 to x0.0001). Set the meter up with the meter kind **Water** and as many decimals as the rollers show (often none). After every successful check the app looks for the red pointers in the picture and also reports `sensor.rf1_zeiger_nachkomma` (decimals from the pointers) and `sensor.rf1_zaehlerstand_genau` (reading including them). The order of the dials need not be set: every dial repeats the next finer one, which tells the app the order and evens out small measuring errors. When not all pointers are found or the result is below the last reading, the precise reading is left as it was. The pointers must be in the picture and lit.
 
-Since 0.7.19 the pointers count: `sensor.rf1_ocr_zaehlerstand` shows the reading including the pointers (the rollers alone are in the attribute `rollers`), and the consumption – total, today, this month, this year – rises to the litre instead of in whole cubic metres. Checking and booking still rely on the rollers. When the app does not find the pointers once, the last exact value stays; it never steps back. The consumption starts at its previous value, so nothing jumps with the update. The feature has been tried on few meters so far.
+The pointers count: `sensor.rf1_ocr_zaehlerstand` shows the reading including the pointers (the rollers alone are in the attribute `rollers`), and the consumption – total, today, this month, this year – rises to the litre instead of in whole cubic metres. The total consumption in litres is also available as `sensor.rf1_verbrauch_gesamt_liter`, handy for statistics cards and your own utility meter helpers. Checking and booking still rely on the rollers. When the app does not find the pointers once, the last exact value stays; it never steps back.
+
+Rollers and pointers are evaluated together so that no false cubic metre appears while the last roller turns on:
+
+- While the first pointer is in the second half of its turn, a turning roller counts as the lower number. The next cubic metre counts once the pointers pass 0.
+- A roller jump the pointers do not fit is rejected; a second picture cannot confirm it either. Without readable pointers the app takes at most what can have run since the last reading at the flow learnt on this meter.
+- If a cubic metre was booked too many all the same, the app takes it back once the rollers show the right reading several times again while the pointers stand still.
+- A rise below half a litre counts only once three readings in a row show it, so the reading does not creep up through small measuring noise while no water runs.
 
 In the setup and in the settings the app asks a water meter for the prices of fresh water and waste water (per m³) and for the yearly standing charges. All fields are optional. With a price per cubic metre there are `sensor.rf1_wasserkosten_heute`, `…_diesen_monat` and `…_dieses_jahr`: consumption × (fresh water + waste water) plus the share of the standing charges for the days so far.
 
 ### Digital meters (LCD, e.g. electricity meters)
 
-For meters with a digital display (seven-segment digits) choose **display type “digital”** in the setup. The app then finds the digit field of the display itself, straightens slanted digits and reads each digit from its segments – without text recognition. This applies to the test with your own photo and to the automatic checks. Reflections on the display hide segments; unclear digits show as “?”. The self-setup is not yet adapted to digital displays. Since 0.6.0 a digital display needs no self-setup with a frame search: after switching the display type the checks run at once, and “start self-setup” simply searches the digit row again. When a segment is half hidden or washed out by glare, the position stays open (“?”) instead of reporting a wrong digit.
+For meters with a digital display (seven-segment digits) choose **display type “digital”** in the setup. The app then finds the digit field of the display itself, straightens slanted digits and reads each digit from its segments – without text recognition. This applies to the test with your own photo and to the automatic checks. Reflections on the display hide segments; unclear digits show as “?”. A digital display needs no self-setup with a frame search: after switching the display type the checks run at once, and “start self-setup” simply searches the digit row again. When a segment is half hidden or washed out by glare, the position stays open (“?”) instead of reporting a wrong digit.
 
 ### Pulse counter (optional, reed contact)
 
@@ -298,8 +320,6 @@ Enter that sensor in the app under **Settings → Pulse counter**. The app learn
 **Electricity meters:** Instead of the reed contact, stick a light sensor module (photodiode with digital output) in front of the blinking “imp/kWh” LED and shield it from ambient light. Turn the module's potentiometer until its own LED lights up only with each flash. In the board file also set `impuls_filter: 20ms` and `impuls_filter_modus: EDGE`; if the module counts the pauses instead of the flashes, set `impuls_invertiert: "false"`. In the setup set the **meter type** to “electricity”, then the sensors report kWh. The pulse rate (e.g. 10,000 imp./kWh) is printed on the meter and can be set or learned.
 
 ### Leak warning (water meters)
-
-For water meters the app also reports the total consumption to the litre, in litres: `sensor.rf1_verbrauch_gesamt_liter` (for the second meter `sensor.rf1_z2_verbrauch_gesamt_liter`). It suits statistics cards and your own utility meter helpers without converting cubic metres.
 
 For water meters the app also checks the booked consumption for leaks. The sensor `binary_sensor.rf1_leckverdacht` (for the second meter `binary_sensor.rf1_z2_leckverdacht`) turns to “Wet” when one of two patterns appears:
 
@@ -321,14 +341,20 @@ Only confirmed readings with their capture time are used, so failed checks do no
 | Entity | Content |
 | --- | --- |
 | `sensor.rf1_ocr_zaehlerstand` | recognised meter reading |
-| `sensor.rf1_verbrauch_gesamt` | total consumption for the Energy dashboard (select as gas) |
+| `sensor.rf1_verbrauch_gesamt` | total consumption for the Energy dashboard (select under gas or water, depending on the meter) |
 | `sensor.rf1_verbrauch_gesamt_kwh` | total consumption in kWh once gas state factor and calorific value, or the conversion factor, are set |
 | `sensor.rf1_verbrauch_heute`, `…_diesen_monat`, `…_dieses_jahr` | consumption of the current day, month and year in m³; starts again at midnight and at the change of month and year |
 | `sensor.rf1_verbrauch_heute_kwh`, `…_diesen_monat_kwh`, `…_dieses_jahr_kwh` | the same in kWh once the conversion values are set |
 | `sensor.rf1_gaskosten_heute`, `…_diesen_monat`, `…_dieses_jahr` | gas costs in euros (kWh × energy price plus the share of the standing charge) once the energy price is set as well |
 | `sensor.rf1_wasserkosten_heute`, `…_diesen_monat`, `…_dieses_jahr` | water costs in euros for water meters (m³ × fresh water plus waste water, plus the share of the standing charges) once a price per m³ is set |
+| `sensor.rf1_zeiger_nachkomma`, `sensor.rf1_zaehlerstand_genau` | water meters with pointer dials: decimals from the pointers and reading including them |
+| `sensor.rf1_verbrauch_gesamt_liter` | water meters: total consumption to the litre, in litres |
+| `binary_sensor.rf1_leckverdacht` | water meters: suspected leak (continuous consumption or high continuous flow), see [Leak warning](#leak-warning-water-meters) |
+| `sensor.rf1_zaehlerstand_live` | with a pulse counter: reading carried forward pulse by pulse between photos |
 | `sensor.rf1_pruefstatus` | result of the last check |
 | `sensor.rf1_kontrollbild` | latest control image |
+
+The names are those of the first meter; further meters carry their number (`sensor.rf1_z2_…`, `binary_sensor.rf1_z2_…`).
 
 After an app update or restart, an open web UI reloads itself. If the app cannot be reached, the reading shows "Not current".
 

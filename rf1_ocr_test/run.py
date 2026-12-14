@@ -1985,6 +1985,19 @@ def cautious_coarse_reading(ocr, readings, decimals, integer_digits=5):
     return digits[:-decimals] + text[integer_digits] + digits[-decimals:]
 
 
+def confirmed_by_coarse(previous, lowered, ocr):
+    """The shown reading with the picture time of a coarser check that confirmed it, or None.
+
+    ``lowered`` carries the cautious value of that check, ``ocr`` what it really read: 10782.42
+    shown and 10782.4 read keeps 10782.42 with the new time (0.7.28).
+    """
+    if not (isinstance(previous, dict) and isinstance(lowered, dict)):
+        return None
+    read = {**lowered, "reading": ocr}
+    kept = keep_finer_reading(previous, read)
+    return None if kept is read else kept
+
+
 def keep_finer_reading(previous, latest):
     """A coarser check (trailing roller turning) must not step the shown reading back.
 
@@ -6012,8 +6025,12 @@ def main():
                         shown_next = next_standalone(history, new_standalone, lower_recovered)
                         if shown_next is None and locals().get("shown_lowered"):
                             # 0.7.27: the cautious value of a coarser check lies below the shown
-                            # reading; that one simply stays.
-                            pass
+                            # reading; that one simply stays. 0.7.28: where the check confirmed
+                            # it, its time of the last successful picture moves on as before.
+                            confirmed_shown = confirmed_by_coarse(history.get("standalone_reading"),
+                                                                  new_standalone, ocr)
+                            if confirmed_shown is not None:
+                                updated["standalone_reading"] = confirmed_shown
                         elif shown_next is None:
                             print(f"Angezeigter Zählerstand bleibt: {new_standalone['reading']} liegt unter dem "
                                   f"bisher angezeigten Stand (kein bestätigter Lesefehler)")

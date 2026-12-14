@@ -61,3 +61,19 @@ class ShownReadingAfterACoarseCheck(TestCase):
             coarse = shown(run.cautious_coarse_reading("10727.8?", [], 1), decimals=1)
             kept = run.next_standalone(history, coarse)
             self.assertEqual(before, (kept or history["standalone_reading"])["reading"])
+
+
+class PictureTimeAfterACoarseCheck(TestCase):
+    """0.7.28: a coarser check that confirms the shown reading moves its picture time on."""
+
+    def test_confirmed_shown_reading_gets_the_new_time(self):
+        previous = shown("10782.42")
+        lowered = {**shown("10782.3", decimals=1), "image_time": 7}
+        kept = run.confirmed_by_coarse(previous, lowered, "10782.4??")
+        self.assertEqual(("10782.42", 2, 7), (kept["reading"], kept["decimals"], kept["image_time"]))
+
+    def test_a_reading_the_check_did_not_confirm_is_left_alone(self):
+        lowered = {**shown("10782.3", decimals=1), "image_time": 7}
+        self.assertIsNone(run.confirmed_by_coarse(shown("10782.52"), lowered, "10782.4??"))
+        self.assertIsNone(run.confirmed_by_coarse(None, lowered, "10782.4??"))
+        self.assertIsNone(run.confirmed_by_coarse(shown("10782.4", decimals=1), lowered, "10782.4??"))

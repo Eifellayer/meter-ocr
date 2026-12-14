@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.28 – 14.12.2026
+
+- **Zeit der letzten erfolgreichen Aufnahme läuft wieder mit.** Seit 0.7.27 blieb die Angabe „letzte erfolgreiche Aufnahme“ am Zählerstand stehen, wenn eine Prüfung mit einer Nachkommastelle weniger den schon angezeigten genaueren Stand bestätigte. Sie rückt jetzt wieder mit jeder solchen Prüfung vor. Der angezeigte Stand selbst war nicht betroffen.
+- *English:* The time of the last successful picture moves on again. Since 0.7.27 the "last successful picture" of the meter reading stood still when a check with one decimal less confirmed the more exact reading already shown. It now moves on with every such check again. The shown reading itself was not affected.
+
 ## 0.7.27 – 14.12.2026
 
 - **Angezeigter Zählerstand läuft nach einer Prüfung mit einer Nachkommastelle weniger nicht mehr voraus.** Dreht sich die letzte verglichene Rolle gerade, bestätigt die App die Prüfung mit einer Nachkommastelle weniger. Läuft diese Rolle dabei von 9 auf 0, nimmt sie die Rolle davor mit; die steht dann zwischen zwei Zahlen und wurde gelegentlich schon als die höhere gelesen. Der Zählerstand zeigte kurz zu viel an und fiel mit der nächsten vollständigen Prüfung wieder zurück. In diesem Fall zeigt die App jetzt den niedrigeren der beiden möglichen Werte; ein schon angezeigter genauerer Stand bleibt stehen. Ist auf den Aufnahmen klar zu sehen, dass die drehende Rolle nicht zwischen 9 und 0 steht, ändert sich nichts. Die Verbrauchsbuchung ist nicht betroffen.

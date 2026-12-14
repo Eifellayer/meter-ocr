@@ -1,6 +1,6 @@
 # Roadmap
 
-Stand: 13.12.2026 · Version **0.7.26** vom 13.12.2026
+Stand: 14.12.2026 · Version **0.7.27** vom 14.12.2026
 
 AI Meter Reader liest mechanische Zähler (zuerst Gaszähler) über ein Kamerabild aus – lokal, ohne Cloud. Leitbild ist „Fire and Forget“: Zähler und Kamera auswählen, alles andere erledigt die App selbst und zeigt Unsicherheit offen an.
 

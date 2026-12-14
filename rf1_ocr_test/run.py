@@ -1961,6 +1961,30 @@ def standalone_reading(camera, sample, ocr, decimals, previous, integer_digits=5
     return latest
 
 
+def cautious_coarse_reading(ocr, readings, decimals, integer_digits=5):
+    """The reading to show after a check that was confirmed with fewer decimals (0.7.27).
+
+    ``decimals`` is the reduced precision. While the first roller left out passes from 9 to 0
+    it carries the roller before it along; that one is then between two numbers and may be
+    read as the higher one already (10727.8 shown, 10727.72 read fully a little later). Unless
+    the single readings show the roller left out clearly away from that change, the lower of
+    the two possible values is shown. The booking keeps using ``ocr``.
+    """
+    text = str(ocr or "")
+    position = integer_digits + 1 + decimals
+    if type(decimals) is not int or decimals < 1 or len(text) < position:
+        return ocr
+    seen = {str(value)[position] for value in readings or ()
+            if len(str(value)) > position and str(value)[position].isdigit()}
+    if seen and not seen & {"9", "0"}:
+        return ocr
+    prefix = meter_prefix(text, decimals, integer_digits)
+    if prefix is None or prefix < 1:
+        return ocr
+    digits = str(prefix - 1).zfill(integer_digits + decimals)
+    return digits[:-decimals] + text[integer_digits] + digits[-decimals:]
+
+
 def keep_finer_reading(previous, latest):
     """A coarser check (trailing roller turning) must not step the shown reading back.
 
@@ -4619,6 +4643,7 @@ def main():
         lower_recovered = False
         new_consumption = None
         new_standalone = None
+        shown_lowered = False
         standalone_reference = None
         fine_update = None
         fine_rotation = None
@@ -5716,8 +5741,12 @@ def main():
                                     if standalone:
                                         # Plausibility against the last *confirmed* value lives in
                                         # accumulate_consumption; an unconfirmed misread must not block.
+                                        shown_ocr = (cautious_coarse_reading(ocr, ocr_readings, decimals,
+                                                                             integer_digits)
+                                                     if reduced_precision else ocr)
+                                        shown_lowered = shown_ocr != ocr
                                         new_standalone = standalone_reading(
-                                            standalone_source, sample, ocr, decimals, None, integer_digits,
+                                            standalone_source, sample, shown_ocr, decimals, None, integer_digits,
                                         )
                                     # 0.5.49: a reading without a reference must be reachable from the last
                                     # confirmed one within the flow this meter really reaches.
@@ -5981,7 +6010,11 @@ def main():
                         updated["source_connection_detail"] = SLFORK_RAW_SUCCESS
                     if new_standalone is not None:
                         shown_next = next_standalone(history, new_standalone, lower_recovered)
-                        if shown_next is None:
+                        if shown_next is None and locals().get("shown_lowered"):
+                            # 0.7.27: the cautious value of a coarser check lies below the shown
+                            # reading; that one simply stays.
+                            pass
+                        elif shown_next is None:
                             print(f"Angezeigter Zählerstand bleibt: {new_standalone['reading']} liegt unter dem "
                                   f"bisher angezeigten Stand (kein bestätigter Lesefehler)")
                             debug_log.record(kind="standalone_kept", ocr=new_standalone["reading"],

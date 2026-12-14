@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.27 – 14.12.2026
+
+- **Angezeigter Zählerstand läuft nach einer Prüfung mit einer Nachkommastelle weniger nicht mehr voraus.** Dreht sich die letzte verglichene Rolle gerade, bestätigt die App die Prüfung mit einer Nachkommastelle weniger. Läuft diese Rolle dabei von 9 auf 0, nimmt sie die Rolle davor mit; die steht dann zwischen zwei Zahlen und wurde gelegentlich schon als die höhere gelesen. Der Zählerstand zeigte kurz zu viel an und fiel mit der nächsten vollständigen Prüfung wieder zurück. In diesem Fall zeigt die App jetzt den niedrigeren der beiden möglichen Werte; ein schon angezeigter genauerer Stand bleibt stehen. Ist auf den Aufnahmen klar zu sehen, dass die drehende Rolle nicht zwischen 9 und 0 steht, ändert sich nichts. Die Verbrauchsbuchung ist nicht betroffen.
+- *English:* The shown meter reading no longer runs ahead after a check with one decimal less. While the last compared roller is turning, the app confirms the check with one decimal less. When that roller passes from 9 to 0 it carries the roller before it along; that one then stands between two numbers and was sometimes already read as the higher one. The reading briefly showed too much and fell back with the next complete check. In this case the app now shows the lower of the two possible values; a more exact reading already shown stays. When the pictures clearly show that the turning roller is not between 9 and 0, nothing changes. The booking of the consumption is not affected.
+
 ## 0.7.26 – 13.12.2026
 
 - **Keine Spendenlinks mehr.** Der PayPal-Link ist aus der Fußzeile der App, aus dem README und aus dem GitHub-Repository entfernt. Die App bleibt ein kostenloses Hobbyprojekt.

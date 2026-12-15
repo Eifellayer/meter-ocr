@@ -4,7 +4,7 @@
 
 ## Deutsch
 
-**Version 0.7.28 vom 14.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
+**Version 0.7.29 vom 16.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
 
 ### Einrichtung
 
@@ -121,6 +121,8 @@ Rollen und Zeiger werden gemeinsam ausgewertet, damit beim Weiterdrehen der letz
 - Steht der erste Zeiger in der zweiten Hälfte seiner Runde, gilt für eine gerade drehende Rolle die niedrigere Zahl. Der nächste Kubikmeter zählt erst, wenn die Zeiger über 0 laufen.
 - Ein Rollensprung, zu dem die Zeiger nicht passen, wird verworfen; auch eine zweite Aufnahme kann ihn nicht bestätigen. Ohne lesbare Zeiger übernimmt die App höchstens so viel, wie seit dem letzten Stand bei dem an diesem Zähler gelernten Durchfluss geflossen sein kann.
 - Wurde trotzdem einmal ein Kubikmeter zu viel gebucht, nimmt die App ihn zurück, sobald die Rollen mehrmals wieder den richtigen Stand zeigen und die Zeiger dabei stillstehen.
+- Steht die letzte Rolle kurz vor einem vollen Kubikmeter zwischen zwei Zahlen und ist nicht lesbar, ergänzt die App sie aus den Zeigern, wenn die übrigen Rollen passen und der Stand nur einen kleinen Schritt weitergegangen ist.
+- Wird nur der gröbste Zeiger nicht gefunden, ergibt sich seine Stelle aus dem gespeicherten Stand und den feineren Zeigern. Die App nimmt den kleinsten passenden Wert (der Stand läuft nie voraus); ein Wechsel auf die nächste Zehntelstelle wartet auf die nächste Prüfung. Fehlt ein Zeiger in der Mitte, lässt die App die Nachkommastellen dieses eine Mal aus.
 - Ein Anstieg unter einem halben Liter zählt erst, wenn ihn drei Lesungen in Folge zeigen. So wandert der Stand bei stehendem Wasser nicht durch kleine Messschwankungen nach oben.
 
 In der Einrichtung und in den Einstellungen fragt die App bei einem Wasserzähler nach den Preisen für Frischwasser und Abwasser (je m³) und nach den jährlichen Grundgebühren. Alle Felder sind freiwillig. Mit einem Preis je Kubikmeter gibt es `sensor.rf1_wasserkosten_heute`, `…_diesen_monat` und `…_dieses_jahr`: Verbrauch × (Frischwasser + Abwasser) plus der Anteil der Grundgebühren für die bisherigen Tage.
@@ -182,7 +184,7 @@ Nach einem App-Update oder Neustart lädt die geöffnete Weboberfläche selbst n
 
 ## English
 
-**Version 0.7.28 (14 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
+**Version 0.7.29 (16 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
 
 ### Setup
 
@@ -299,6 +301,8 @@ Rollers and pointers are evaluated together so that no false cubic metre appears
 - While the first pointer is in the second half of its turn, a turning roller counts as the lower number. The next cubic metre counts once the pointers pass 0.
 - A roller jump the pointers do not fit is rejected; a second picture cannot confirm it either. Without readable pointers the app takes at most what can have run since the last reading at the flow learnt on this meter.
 - If a cubic metre was booked too many all the same, the app takes it back once the rollers show the right reading several times again while the pointers stand still.
+- When the last roller stands between two numbers just before a full cubic metre and cannot be read, the app fills it from the pointers, provided the other rollers agree and the reading has moved on by a small step only.
+- When only the coarsest pointer is not found, its digit follows from the stored reading and the finer pointers. The app takes the smallest fitting value (the reading never runs ahead); a change to the next tenth waits for the next check. With a pointer missing in between, the app leaves the decimals out this once.
 - A rise below half a litre counts only once three readings in a row show it, so the reading does not creep up through small measuring noise while no water runs.
 
 In the setup and in the settings the app asks a water meter for the prices of fresh water and waste water (per m³) and for the yearly standing charges. All fields are optional. With a price per cubic metre there are `sensor.rf1_wasserkosten_heute`, `…_diesen_monat` and `…_dieses_jahr`: consumption × (fresh water + waste water) plus the share of the standing charges for the days so far.

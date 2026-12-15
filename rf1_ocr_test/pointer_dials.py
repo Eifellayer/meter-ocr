@@ -690,6 +690,42 @@ def leading_dials(centres, known):
     return all(math.dist(found, place) <= spacing * .4 for found, place in zip(centres, known))
 
 
+def trailing_dials(centres, known):
+    """True when ``centres`` are all the ``known`` dial places but the first (coarsest), in order."""
+    if not known or not centres or len(known) < 3 or len(centres) != len(known) - 1:
+        return False
+    spacing = min(math.dist(a, b) for index, a in enumerate(known) for b in known[index + 1:])
+    return all(math.dist(found, place) <= spacing * .4 for found, place in zip(centres, known[1:]))
+
+
+# 0.7.29: the coarsest dial often lies in the shadow and is not found, while the finer ones
+# are. Its number does not have to be seen: the finer dials say how far the coarsest one has
+# moved on, the stored total says where it stood.
+COARSEST_TOLERANCE = .01   # the finer dials may read this much (m³) below the stored total
+
+
+def with_coarsest(result, previous):
+    """``result`` of the finer dials with the coarsest dial worked out from ``previous``.
+
+    Taken is the smallest reading that is not below the stored total (less a trace for a
+    pointer read a little low): the reading can lag when more than a tenth of a cubic metre
+    ran unseen, but it never runs ahead. ``crossed`` tells that the coarsest dial has moved to
+    its next number since ``previous`` - one misread finer pointer looks the same, so such a
+    reading is to be confirmed by the next one. Returns None when nothing can be worked out.
+    """
+    if not result or not result.get("digits") or type(previous) not in (int, float) or previous < 0:
+        return None
+    count = len(result["digits"]) + 1
+    tail = sum(digit / 10 ** (place + 2) for place, digit in enumerate(result["digits"]))
+    tenths = int(math.ceil((previous - COARSEST_TOLERANCE - tail) * 10 - 1e-9))
+    digit = tenths % 10
+    fraction = round(digit / 10 + tail, count)
+    values = [round(digit + tail * 10, 2)] + list(result.get("values") or [])
+    return {**result, "digits": [digit] + list(result["digits"]), "fraction": fraction, "values": values,
+            "completed": True, "crossed": tenths > int(math.floor(previous * 10 + 1e-9)),
+            "seen": result}
+
+
 def read(image, upright=0.0, mirrored=False, layout=None):
     """Decimals of a water meter from its red pointers, or None."""
     return read_pointers(find_pointers(image), upright, mirrored, layout)
@@ -701,13 +737,14 @@ SMALL_STEP = .1
 MAX_FLOW = 1.0
 
 
-def settle(total, known, now):
+def settle(total, known, now, step=SMALL_STEP, back=0.0):
     """Decide whether a new total is taken over: ``(accepted, known)``.
 
-    Small steps forward are taken at once. Anything else - a large jump or a value below the
-    last one - waits: when the next reading continues from it, both are right and the stored
-    total was the wrong one. One misread pointer can therefore neither run ahead nor block the
-    readings after it.
+    Small steps forward (up to ``step``) are taken at once. Anything else - a large jump or a
+    value below the last one - waits: when the next reading continues from it, both are right
+    and the stored total was the wrong one. One misread pointer can therefore neither run
+    ahead nor block the readings after it. ``back`` is how far the confirming reading may lie
+    below the waiting one (a pointer read a trace lower with the water standing still).
     """
     known = dict(known or {})
     previous = known.get("total")
@@ -715,15 +752,15 @@ def settle(total, known, now):
         known.update(total=total, at=now)
         known.pop("pending", None)
         return True, known
-    if -1e-9 <= total - previous <= SMALL_STEP:
+    if -1e-9 <= total - previous <= step:
         known.update(total=max(total, previous), at=now)
         known.pop("pending", None)
         return True, known
     pending = known.get("pending") if isinstance(known.get("pending"), dict) else None
     if pending and type(pending.get("total")) in (int, float):
         hours = max(0.0, now - (pending.get("at") or now)) / 3600
-        if -1e-9 <= total - pending["total"] <= SMALL_STEP + hours * MAX_FLOW:
-            known.update(total=total, at=now)
+        if -1e-9 - back <= total - pending["total"] <= SMALL_STEP + hours * MAX_FLOW:
+            known.update(total=max(total, pending["total"]) if back else total, at=now)
             known.pop("pending", None)
             return True, known
     known["pending"] = {"total": total, "at": now}

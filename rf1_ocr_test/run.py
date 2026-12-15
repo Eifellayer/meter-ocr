@@ -2212,8 +2212,15 @@ def read_dials(history, picture, rules, rotation_adjustment=0, *, image=None):
         found = (shapes, pointer_dials.read_pointers(shapes, upright, layout=fixed))
         _dial_readings.clear()
         _dial_readings[key] = found
+    result = found[1]
+    # 0.7.29: all dials but the coarsest found - its number follows from the stored total.
+    wanted = known.get("dials") or 0
+    if (result is not None and wanted >= 3 and len(result["digits"]) == wanted - 1
+            and type(known.get("total")) in (int, float)
+            and pointer_dials.trailing_dials(result["centres"], known.get("centres"))):
+        result = pointer_dials.with_coarsest(result, known["total"]) or result
     return {"upright": upright, "known": known, "votes": votes, "fixed_key": fixed_key, "fixed": fixed,
-            "places": places, "shapes": found[0], "result": found[1]}
+            "places": places, "shapes": found[0], "result": result}
 
 
 def moment_of(value):
@@ -2236,7 +2243,14 @@ def rollers_by_pointers(history, picture, rules, reading, captured, rotation_adj
     rollers show whole cubic metres.
     """
     if (rules.get("meter_kind") != "water" or rules.get("fraction_digits") not in (0, None)
-            or not isinstance(reading, str) or not reading.isdigit()):
+            or not isinstance(reading, str)):
+        return reading, None
+    # 0.7.29: a last roller that cannot be read (it turns for hours while the first dial runs
+    # through its last numbers) is taken from the pointers, see below.
+    unreadable = not reading.isdigit()
+    if unreadable and not (reading.endswith("?") and 1 <= reading.count("?") <= 2
+                           and len(reading) - reading.count("?") >= 2
+                           and reading.replace("?", "").isdigit()):
         return reading, None
     known = history.get("pointer_reading") if isinstance(history.get("pointer_reading"), dict) else {}
     previous = known.get("total") if known.get("search") == POINTER_SEARCH else None
@@ -2258,10 +2272,15 @@ def rollers_by_pointers(history, picture, rules, reading, captured, rotation_adj
     # 0.7.23: the flow this meter really reaches (learnt like for the jump check), not the
     # configured maximum - with 6 m³/h half an hour would allow almost three cubic metres.
     flow = (jump_flow_limit(history, rules.get("max_flow_lph") or DEFAULT_FLOW_LPH) or DEFAULT_FLOW_LPH) / 1000
-    read = int(reading)
     dials = read_dials(history, picture, rules, rotation_adjustment)
     result = dials and dials["result"]
-    complete = result is not None and len(result["digits"]) >= (known.get("dials") or 0)
+    # A coarsest dial worked out from the stored total that has just moved to its next number
+    # is not yet confirmed (pointer_reading waits for the next reading): not used here.
+    complete = (result is not None and len(result["digits"]) >= (known.get("dials") or 0)
+                and not (result.get("completed") and result.get("crossed")))
+    if unreadable:
+        return roller_from_pointers(reading, previous, result if complete else None, hours, flow)
+    read = int(reading)
     if not complete:
         # Without the pointers a roller step is taken only where the dials stood in the second
         # half of their turn; more than half a cubic metre needs the pointers or the time.
@@ -2288,6 +2307,37 @@ def rollers_by_pointers(history, picture, rules, reading, captured, rotation_adj
     if len(corrected) != len(reading):
         return reading, None
     return corrected, f"Letzte Rolle nach den Zeigern: {read} -> {whole}."
+
+
+def roller_from_pointers(reading, previous, result, hours, flow):
+    """0.7.29: the unreadable last roller of ``reading`` (e.g. "0050?") from the pointer dials.
+
+    Just before a full cubic metre the last roller stands between two numbers, with standing
+    water for hours; every check ended unclear and the pointers were not looked at, so the
+    consumption was booked hours late. The stored total and the pointers leave one whole number
+    (the smallest that fits, never ahead); it is taken when the rollers that were read agree
+    and the reading has moved on by no more than one small step. Returns ``(reading, note)``.
+    """
+    def unchanged(why):
+        debug_log.record(kind="rollers_by_pointers", read=reading, previous=round(previous, 4),
+                         fraction=round(result["fraction"], 4) if result else None,
+                         hours=round(hours, 2), how=why)
+        return reading, None
+
+    if result is None:
+        return unchanged("unreadable_no_pointers")
+    wholes = pointer_dials.possible_wholes(previous, result["fraction"], hours, flow)
+    if not wholes:
+        return unchanged("unreadable_no_fit")
+    whole = wholes[0]
+    if whole + result["fraction"] - previous > pointer_dials.SMALL_STEP:
+        return unchanged("unreadable_large_step")
+    filled = str(whole).zfill(len(reading))
+    if len(filled) != len(reading) or any(seen not in ("?", digit) for seen, digit in zip(reading, filled)):
+        return unchanged("unreadable_rollers_differ")
+    debug_log.record(kind="rollers_by_pointers", read=reading, previous=round(previous, 4),
+                     fraction=round(result["fraction"], 4), hours=round(hours, 2), how="filled", whole=whole)
+    return filled, f"Rolle(n) nach den Zeigern ergänzt: {reading} -> {filled}."
 
 
 def take_back_roller_jump(updated, new_counter, picture, rules, rotation_adjustment=0):
@@ -2370,32 +2420,42 @@ def pointer_reading(history, picture, rules, reading, token, image_time, *, rota
     _dial_readings.clear()
     whole_text = str(reading or "").split(".")[0].split(",")[0]
     whole = int(whole_text) if whole_text.isdigit() else None
+    # 0.7.29: ``result`` may hold the coarsest dial worked out from the stored total; what was
+    # really seen in the picture is ``seen``.
+    completed = bool(result and result.get("completed"))
+    seen = result["seen"] if completed else result
+    count = len(result["digits"]) if result else 0
+    full = result is not None and count >= (known.get("dials") or 0)
+    # The dials found once are kept with their places: with a pointer missing in between the
+    # digits would shift. Only the finest dials may be missing (they lie at the edge of the
+    # light) - or the coarsest one, whose number follows from the stored total.
+    usable = result is not None and (full or pointer_dials.leading_dials(result["centres"], known.get("centres")))
+    state = ("keine Zeiger gelesen" if result is None else "Zeiger unvollständig" if not usable
+             else "gröbster Zeiger ergänzt" if completed else "vollständig" if full else "feinste Zeiger fehlen")
     debug_log.record(kind="pointer_dials", found=len(shapes), upright=round(upright, 1), whole=whole,
                      digits="".join(str(digit) for digit in result["digits"]) if result else None,
                      values=result["values"] if result else None, mismatch=result["mismatch"] if result else None,
                      angles=[round(shape["angle"]) for shape in shapes], fixed=fixed_key,
                      places=len(places["centres"]) if places else 0,
-                     contrast=[round(shape["contrast"], 2) for shape in shapes if "contrast" in shape])
+                     contrast=[round(shape["contrast"], 2) for shape in shapes if "contrast" in shape],
+                     state=state)
     # 0.7.14: what the app takes for the pointers is drawn into a picture for the overview.
     try:
-        drawn = pointer_dials.picture(image, shapes, result, whole=whole)
+        drawn = pointer_dials.picture(image, shapes, seen, whole=whole)
         if drawn:
             atomic_write(POINTER_PICTURE, drawn, 0o600)
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"Zeigerbild konnte nicht gespeichert werden: {type(error).__name__}")
     if result is None:
         return ""
-    count = len(result["digits"])
-    full = count >= (known.get("dials") or 0)
-    # The dials found once are kept with their places: with a pointer missing in between the
-    # digits would shift. Only the finest dials may be missing (they lie at the edge of the light).
-    if not full and not pointer_dials.leading_dials(result["centres"], known.get("centres")):
+    if not usable:
         return "Zeiger: nicht alle Zeiger erkannt, Nachkommastellen diesmal ausgelassen."
     if fixed is None and result["mismatch"] > pointer_dials.MAX_MISMATCH:
         return ""
     fraction_text = f"{result['fraction']:.{count}f}"
     attributes = {"dials": count, "digits": "".join(str(digit) for digit in result["digits"]),
-                  "pointer_values": result["values"], "mismatch": result["mismatch"], "last_image": image_time}
+                  "pointer_values": result["values"], "mismatch": result["mismatch"], "last_image": image_time,
+                  "coarsest_from_stored": completed}
     publish(f"http://supervisor/core/api/states/{POINTER_ENTITY}", {
         "state": fraction_text,
         "attributes": {"friendly_name": "Meter OCR Zeiger Nachkommastellen" + LABEL_SUFFIX,
@@ -2418,10 +2478,14 @@ def pointer_reading(history, picture, rules, reading, token, image_time, *, rota
     if previous is not None and not full:
         # Compare at the precision of this reading (fewer dials found than last time).
         compared["total"] = int(previous * 10 ** count + 1e-6) / 10 ** count
-    accepted, settled = pointer_dials.settle(total, compared, now)
+    # 0.7.29: a coarsest dial worked out that has moved to its next number waits for the next
+    # reading - one misread finer pointer would look the same.
+    accepted, settled = pointer_dials.settle(
+        total, compared, now, step=0.0 if completed and result.get("crossed") else pointer_dials.SMALL_STEP,
+        back=SMALL_RISE if completed else 0.0)
     if previous is not None and not full and accepted and abs(settled["total"] - compared["total"]) < 1e-9:
         settled["total"] = previous
-    if full:
+    if full and not completed:
         key = f"{int(result['layout']['reversed'])}:{result['layout']['turn']}"
         settled["layout_votes"] = {**votes, key: min(9, votes.get(key, 0) + 1)} if accepted else votes
         settled.update(dials=count, centres=[list(centre) for centre in result["centres"]])
@@ -5710,6 +5774,7 @@ def main():
                         ocr_confirmed, ocr_attempts = True, 0
                     roller_note = None
                     if not manual and ocr and not ocr_error and active_rules.get("meter_kind") == "water":
+                        read_rollers = ocr
                         try:
                             ocr, roller_note = rollers_by_pointers(history, picture, active_rules, ocr, captured,
                                                                    rotation_adjustment)
@@ -5719,6 +5784,9 @@ def main():
                             print(roller_note)
                             if "?" in ocr:
                                 ocr_confirmed = False
+                            elif "?" in read_rollers:
+                                # 0.7.29: the unreadable roller follows from the pointers.
+                                ocr_confirmed, ocr_method = True, "pointer_filled"
                     if not manual:
                         reading_status, _ = compare_sample(sample, ocr, decimals, ocr_confirmed=ocr_confirmed,
                                                            integer_digits=integer_digits, exact_prefix=stationary_partial)

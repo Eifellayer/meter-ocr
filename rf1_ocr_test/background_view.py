@@ -15,9 +15,16 @@ def _digits(value):
 
 
 def _same(stable, reading):
-    """Compare only as many trailing-aligned digits as both sides have, ignoring the comma."""
+    """Whether a reader read every digit the stable check is sure of, ignoring the comma.
+
+    0.7.30: places the stable check left open ("?", e.g. the third decimal it does not compare)
+    are not counted against the reader. Before, almost every comparison counted as different.
+    """
     stable, reading = _digits(stable), _digits(reading)
-    return bool(stable) and "?" not in reading and stable == reading
+    if not stable or len(stable) != len(reading) or not any(ch.isdigit() for ch in stable):
+        return False
+    return all(mine == "?" or mine == theirs for mine, theirs in zip(stable, reading)) and all(
+        theirs != "?" for mine, theirs in zip(stable, reading) if mine != "?")
 
 
 def _count(result, stable, entry):

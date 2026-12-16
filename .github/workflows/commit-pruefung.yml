@@ -1,0 +1,29 @@
+name: Commit-Prüfung
+
+# Prüft nur neue Commits (Push oder Pull Request): keine Zeile „Claude-Session:“, kein
+# Sitzungslink, Autor mit der Noreply-Adresse des Repository-Inhabers. Ältere Commits bleiben
+# unverändert und werden nicht geprüft.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  commits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prüfe neue Commits
+        env:
+          BASIS: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          SPITZE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -z "$BASIS" ] || [ "$BASIS" = "0000000000000000000000000000000000000000" ]; then
+            # Neuer Zweig: nur Commits, die noch nicht auf main liegen.
+            BASIS=$(git merge-base origin/main "$SPITZE" || true)
+          fi
+          python3 .github/scripts/commit_pruefung.py "$BASIS" "$SPITZE"

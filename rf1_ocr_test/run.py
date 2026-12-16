@@ -3167,6 +3167,8 @@ def main():
     background_state = {"idle": None, "shadow": None, "recovery": None}
     # Register strip of the previous automatic check, for the standstill comparison (shadow mode).
     stationary_state = {"last": None}
+    # 0.7.30, shadow mode: fills of single unclear digits waiting for the next confirmed reading.
+    digit_fill_state = {}
 
     def idle_started(job):
         background_state["idle"] = {"state": "running", "reason": job["reason"], "image": job.get("image"),
@@ -4503,6 +4505,8 @@ def main():
         stationary_partial = stationary_partial_active(active_rules, active_source)
         # 0.5.36: what the estimate of unclear decimals found on this check, for the shadow log.
         decimal_shadow = None
+        # 0.7.30: what the single-digit fill would have read on this check (shadow mode only).
+        digit_fill_shadow = None
         decimals = 2 if stationary_partial else active_rules["decimals"]
         precision_mode = active_rules["precision_mode"]
         integer_digits = active_rules["integer_digits"]
@@ -5198,13 +5202,24 @@ def main():
                         if (not manual and regular_status != "match" and read_state.get("register") is not None
                                 and experiments.extra_readers_active(active_rules)
                                 and active_rules.get("meter_display") != "digital"):
+                            reader_results = []
                             try:
                                 filled_reading = experiments.reader_fill(
                                     fill_source, read_state["register"],
                                     [*read_state["whole_boxes"], *read_state["fraction_boxes"]],
-                                    comparison_decimals, integer_digits, (wheel_shadow.read, paddle_shadow.read))
+                                    comparison_decimals, integer_digits, (wheel_shadow.read, paddle_shadow.read),
+                                    seen=reader_results)
                             except (OSError, ValueError, TypeError, RuntimeError, KeyError):
                                 filled_reading = None
+                            if not filled_reading and shadow_log.enabled(active_rules, "digit_fill"):
+                                # 0.7.30, shadow mode only: the same reader results, filled digit by digit.
+                                single_fill = experiments.digit_fill(fill_source, reader_results,
+                                                                     comparison_decimals, integer_digits)
+                                if single_fill:
+                                    digit_fill_shadow = {
+                                        "reading": single_fill, "established": fill_source,
+                                        "confidence": [result.get("confidence") for result in reader_results],
+                                    }
                             if filled_reading and compare_sample(
                                     sample, filled_reading, comparison_decimals, integer_digits=integer_digits,
                                     exact_prefix=exact_partial)[0] in ("match", "ocr_only"):
@@ -6557,6 +6572,16 @@ def main():
                     shadow_log.record("standstill", image=data.get("esp_timestamp"), shadow=stationary_record,
                                       established={"before": before, "now": ocr},
                                       agree=standstill_agrees(stationary_record, before, ocr))
+            if not manual and shadow_log.enabled(active_rules, "digit_fill"):
+                for review in experiments.review_digit_fill(
+                        digit_fill_state, outcome, ocr, local.get("comparison_decimals") or 0, integer_digits,
+                        candidate=local.get("digit_fill_shadow"), image=data.get("esp_timestamp")):
+                    shadow_log.record("digit_fill", image=review.get("image"),
+                                      shadow={"reading": review.get("reading"),
+                                              "confidence": review.get("confidence")},
+                                      established={"reading": review.get("established"),
+                                                   "before": review.get("before"), "after": review.get("after")},
+                                      agree=review.get("agree"))
             if not manual and local.get("decimal_shadow"):
                 shadow_log.record("decimal_estimate", image=data.get("esp_timestamp"), shadow=local["decimal_shadow"],
                                   established={"outcome": outcome, "reading": ocr, "method": local.get("ocr_method")},

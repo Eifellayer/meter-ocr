@@ -897,7 +897,7 @@ class IngressTests(IngressFixture):
         # 0.5.45: the shadow procedures are sent as well; missing fields count as off.
         self.assertEqual({"experiments_enabled": True, "experiments": {
             "perspective": False, "seven_segment": True, "wheel_reader": False, "paddle_reader": False, "straighten": False, "decimal_estimate": False, "standstill": False,
-            "orientation": False, "presort": False}}, module.experiment_settings(lambda name: chosen.get(name, "")))
+            "orientation": False, "presort": False, "digit_fill": False}}, module.experiment_settings(lambda name: chosen.get(name, "")))
         english = self.request("/", accept="en")[0]
         self.assertIn('<option value="1">Shadow mode</option>', english)
         self.assertIn("Active testing (not released yet)", english)

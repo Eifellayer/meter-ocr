@@ -25,6 +25,8 @@ LADDER_CONTRAST = (14, 26)  # so viel dunkler als die Umgebung gilt als Steg ode
 LADDER_BAR = .6          # Anteil der Höhe, den ein Steg mindestens dunkel ist
 LADDER_SPREAD = .3       # erlaubte Streuung der Fensterbreiten
 MAX_LADDERS = 2
+LADDER_WINDOW = 25        # so viel heller als die Stege sind die Fenster mindestens
+LADDER_TURN = 10          # Abstand der zusätzlich geprüften Richtungen in Grad
 
 
 def face_box(frame):
@@ -161,9 +163,11 @@ def dark_parts(gray, contrast):
 def ladder(points, digits, short_side):
     """Prüft eine dunkle Fläche auf die Form eines Rollenzählwerks mit Rahmen und Stegen.
 
-    Rückgabe: (Güte, Winkel in Grad, Mitte, Länge, Höhe, Stegpositionen) oder None. Die Stege
-    sind Stellen entlang der Längsachse, an denen die Fläche fast über die ganze Höhe dunkel ist;
-    dazwischen liegen die Fenster der Rollen.
+    Rückgabe: (Güte, Winkel in Grad, Mitte, Länge, Höhe, Stegpositionen) oder None. Stege sind
+    Spalten entlang einer Richtung, die über die Höhe des Zählwerks dunkel sind und gleich weit
+    auseinanderstehen. Hängt anderes Dunkles an der Fläche (Rand, Kabel, Schatten), zählen nur
+    die gleichmäßigen Stege; geprüft werden die Hauptachse der Fläche und Richtungen im Abstand
+    von LADDER_TURN Grad.
     """
     count = len(points)
     cx = sum(x for x, _ in points) / count
@@ -171,55 +175,126 @@ def ladder(points, digits, short_side):
     sxx = sum((x - cx) ** 2 for x, _ in points) / count
     syy = sum((y - cy) ** 2 for _, y in points) / count
     sxy = sum((x - cx) * (y - cy) for x, y in points) / count
-    angle = .5 * math.atan2(2 * sxy, sxx - syy)
+    main = math.degrees(.5 * math.atan2(2 * sxy, sxx - syy))
+    angles = [main] + [turn for turn in range(-90, 90, LADDER_TURN)
+                       if min(abs(turn - main) % 180, 180 - abs(turn - main) % 180) > LADDER_TURN / 2]
+    best = None
+    for angle in angles:
+        shape = ladder_at(points, cx, cy, math.radians(angle), digits, short_side)
+        if shape is not None and (best is None or shape[0] > best[0]):
+            best = shape
+    return best
+
+
+def ladder_at(points, cx, cy, angle, digits, short_side):
+    """Stegsuche entlang einer Richtung; Ergebnis wie ``ladder``."""
     ux, uy = math.cos(angle), math.sin(angle)
-    along = [(x - cx) * ux + (y - cy) * uy for x, y in points]
-    across = [(y - cy) * ux - (x - cx) * uy for x, y in points]
+    along = [round((x - cx) * ux + (y - cy) * uy) for x, y in points]
+    across = [round((y - cy) * ux - (x - cx) * uy) for x, y in points]
     low_u, low_v = min(along), min(across)
-    length, height = max(along) - low_u + 1, max(across) - low_v + 1
-    if not short_side / 30 <= height <= short_side / 2 or not .4 * digits <= length / height <= 1.2 * digits + 1:
-        return None
-    columns = int(length) + 1
-    rows = int(height) + 1
-    cells = [set() for _ in range(columns)]
+    columns = {}
     for u, v in zip(along, across):
-        cells[int(u - low_u)].add(int(v - low_v))
-    cover = [len(column) / rows for column in cells]
+        columns.setdefault(u - low_u, set()).add(v - low_v)
+    runs = {}
+    for u, column in columns.items():
+        best_start, best_length, start, last = 0, 0, None, None
+        for v in sorted(column):
+            if last is None or v - last > 2:
+                start = v
+            last = v
+            if last - start + 1 > best_length:
+                best_start, best_length = start, last - start + 1
+        runs[u] = (best_start, best_length)
+    lengths = sorted(length for _start, length in runs.values())
+    tall = lengths[int(.9 * (len(lengths) - 1))]
+    if not short_side / 30 <= tall <= short_side / 2:
+        return None
     bars, inside = [], False
-    for position, share in enumerate(cover):
-        if share >= LADDER_BAR and not inside:
-            bars.append([position, position])
+    for u in range(max(columns) + 1):
+        start, length = runs.get(u, (0, 0))
+        if length >= LADDER_BAR * tall:
+            if inside:
+                bars[-1][1] = u
+                bars[-1][2].append(start)
+            else:
+                bars.append([u, u, [start]])
             inside = True
-        elif share >= LADDER_BAR:
-            bars[-1][1] = position
         else:
             inside = False
-    centres = [(first + last) / 2 for first, last in bars]
-    gaps = [b - a for a, b in zip(centres, centres[1:])]
-    if not gaps:
+    if len(bars) < digits + 1:
         return None
-    wide = sorted(gaps)[len(gaps) // 2]
-    # Schmale Lücken (dunkle Ziffer am Steg) werden mit dem Nachbarn zusammengelegt.
-    merged = [centres[0]]
-    for centre in centres[1:]:
-        if centre - merged[-1] >= .55 * wide:
-            merged.append(centre)
-    gaps = [b - a for a, b in zip(merged, merged[1:])]
+    tops = sorted(sorted(bar[2])[len(bar[2]) // 2] for bar in bars)
+    top = tops[len(tops) // 2]
+    centres = [(first + last) / 2 for first, last, starts in bars
+               if abs(sorted(starts)[len(starts) // 2] - top) <= .25 * tall]
+    if len(centres) < digits + 1:
+        return None
+    # Längste Kette gleich weit auseinanderliegender Stege.
+    chain = []
+    for index in range(len(centres)):
+        for following in range(index + 1, len(centres)):
+            pitch = centres[following] - centres[index]
+            if not .35 * tall <= pitch <= 1.3 * tall:
+                continue
+            found = [centres[index], centres[following]]
+            for centre in centres[following + 1:]:
+                step = centre - found[-1]
+                if abs(step - pitch) <= LADDER_SPREAD * pitch:
+                    found.append(centre)
+                elif step > (1 + LADDER_SPREAD) * pitch:
+                    break
+            if len(found) > len(chain):
+                chain = found
+    gaps = [b - a for a, b in zip(chain, chain[1:])]
     if not digits <= len(gaps) <= digits + 3:
         return None
     mean = sum(gaps) / len(gaps)
     spread = math.sqrt(sum((gap - mean) ** 2 for gap in gaps) / len(gaps)) / mean
-    if spread > LADDER_SPREAD or not .35 * height <= mean <= 1.3 * height:
+    if spread > LADDER_SPREAD:
         return None
-    # Rahmen oben und unten: die Fläche reicht dort über den größten Teil der Länge.
-    top = sum(1 for column in cells if 0 in column or 1 in column) / columns
-    bottom = sum(1 for column in cells if rows - 1 in column or rows - 2 in column) / columns
-    quality = (1 - spread) + min(top, bottom) - .1 * (len(gaps) - digits)
-    middle_u = (max(along) + low_u) / 2
-    middle_v = (max(across) + low_v) / 2
+    # Rahmen oben und unten: zwischen den äußeren Stegen ist die Fläche dort meist dunkel.
+    first, last = round(chain[0]), round(chain[-1])
+    span = range(first, last + 1)
+    edge = sum(1 for u in span if any(abs(v - top) <= 2 or abs(v - top - tall + 1) <= 2
+                                      for v in columns.get(u, ()))) / max(1, len(span))
+    quality = (1 - spread) + edge - .1 * (len(gaps) - digits)
+    middle_u = (chain[0] + chain[-1]) / 2 + low_u
+    middle_v = top + tall / 2 + low_v
     centre = (cx + middle_u * ux - middle_v * uy, cy + middle_u * uy + middle_v * ux)
-    return (quality, math.degrees(angle), centre, length, height,
-            [position + low_u - middle_u for position in merged])
+    return (quality, math.degrees(angle), centre, chain[-1] - chain[0], tall,
+            [position + low_u - middle_u for position in chain])
+
+
+def windows_light(gray, angle, centre, height, bars):
+    """Die Fenster zwischen den Stegen sind heller als die Stege und untereinander ähnlich hell."""
+    ux, uy = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+
+    def level(u_from, u_to):
+        values = []
+        steps = max(2, round(u_to - u_from))
+        for i in range(steps + 1):
+            u = u_from + (u_to - u_from) * i / steps
+            for k in range(-3, 4):
+                v = .1 * k * height
+                x, y = round(centre[0] + u * ux - v * uy), round(centre[1] + u * uy + v * ux)
+                if 0 <= x < gray.width and 0 <= y < gray.height:
+                    values.append(gray.getpixel((x, y)))
+        return sum(values) / len(values) if values else None
+
+    cells, steps = [], []
+    for first, last in zip(bars, bars[1:]):
+        pitch = last - first
+        cells.append(level(first + .25 * pitch, last - .25 * pitch))
+        steps.append(level(first - .05 * pitch, first + .05 * pitch))
+    steps.append(level(bars[-1] - .05 * (bars[-1] - bars[-2]), bars[-1] + .05 * (bars[-1] - bars[-2])))
+    if None in cells or None in steps:
+        return False
+    light = sorted(cells)[len(cells) // 2]
+    dark = sorted(steps)[len(steps) // 2]
+    if light - dark < LADDER_WINDOW:
+        return False
+    # Höchstens ein Fenster darf deutlich abweichen (Nachkommarolle in anderer Farbe).
+    return sum(1 for cell in cells if abs(cell - light) > .35 * (light - dark) + 12) <= 1
 
 
 def ladders(frame, digits, stopped=lambda: False):
@@ -243,6 +318,8 @@ def ladders(frame, digits, stopped=lambda: False):
             if shape is None:
                 continue
             quality, angle, centre, length, height, bars = shape
+            if not windows_light(gray, angle, centre, height, bars[:digits + 1]):
+                continue
             # Stehende Zählwerke: Winkel zwischen -90° und 90°, die Fenster laufen von links nach rechts.
             first, last = bars[0], bars[digits]
             ux, uy = math.cos(math.radians(angle)), math.sin(math.radians(angle))

@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.32 – 17.12.2026
+
+- **Suche nach Fensterleisten an vielen Wasserzählern geprüft und verbessert.** Die Suche aus 0.7.31 wurde an Fotos vieler Wasserzähler verschiedener Bauarten erprobt. Sie findet das Zählwerk jetzt auch, wenn etwas Dunkles daran anstößt (Rand des Gehäuses, Kabel, Schatten) oder die Kamera schräg darauf schaut: Gezählt werden nur gleich weit auseinanderliegende Stege, und es werden mehrere Richtungen geprüft. Zusätzlich müssen die Fenster zwischen den Stegen deutlich heller sein als die Stege und untereinander ähnlich hell. Damit fallen Fehltreffer auf Rohrisolierung, Schatten und Aufdruck weg.
+- *English:* The search for window strips was tried on photos of many water meters of different makes and improved. It now also finds the counter when something dark touches it (housing rim, cable, shadow) or the camera looks at it at an angle: only equally spaced bars count, and several directions are tried. The windows between the bars must also be clearly lighter than the bars and similar to each other. This drops false hits on pipe insulation, shadows and print.
+
 ## 0.7.31 – 17.12.2026
 
 - **Einrichtung findet Zählwerke mit dunklen Ziffern in hellen Fenstern.** Viele Wasserzähler zeigen schwarze Ziffern auf weißen Rollen, jede Rolle in einem eigenen Fenster mit dunklem Steg und Rahmen. Die automatische Suche war auf helle Ziffern ausgelegt und griff bei solchen Zählern auf fetten Aufdruck neben dem Zählwerk, etwa den Herstellernamen; dort las sie dann nur Fragezeichen. Die Einrichtung mit eingegebenem Zählerstand sucht jetzt zuerst nach einer Leiste aus gleich breiten hellen Fenstern mit dunklen Stegen, in jeder Drehung, und prüft diese Stelle vor allen anderen. Bei Zählern ohne solche Fensterleiste ändert sich nichts.

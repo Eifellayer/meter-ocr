@@ -2057,6 +2057,11 @@ def next_standalone(history, latest, lower_recovered=False):
         step = 10 ** (3 - decimals)
         if prefix is not None and prefix * step + max(step, shown[1]) <= shown[0]:
             return None
+        # 0.7.34: a finer reading just below a coarser shown one (10800.8 shown after a check with
+        # one decimal less, then 10800.79 read) does not step the shown reading back either; it
+        # stays until a reading reaches it.
+        if prefix is not None and step < shown[1] and prefix * step < shown[0]:
+            return None
     return keep_finer_reading(history.get("standalone_reading"), latest)
 
 

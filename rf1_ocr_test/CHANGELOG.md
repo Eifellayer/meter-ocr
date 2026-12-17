@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.34 – 17.12.2026
+
+- **Angezeigter Zählerstand springt nach einer verkürzten Prüfung nicht mehr zurück.** Sind die letzten Stellen gerade nicht lesbar, wird mit einer Nachkommastelle weniger geprüft und der gröbere Wert angezeigt. Las die nächste vollständige Prüfung knapp darunter, fiel der angezeigte Stand um diesen kleinen Betrag zurück. Er bleibt jetzt stehen, bis eine Ablesung ihn erreicht. Der gebuchte Verbrauch war und ist davon nicht betroffen.
+- *English:* The shown reading no longer steps back after a check with fewer decimals. When the next complete check read slightly below the coarser value shown, the reading dropped by that small amount. It now stays until a reading reaches it. Booked consumption was and is not affected.
+
 ## 0.7.33 – 17.12.2026
 
 - **Einrichtung findet auch Zählwerke ohne Stege und klein abgebildete Zählwerke.** Die Suche nach Fensterleisten braucht dunkle Stege zwischen den Ziffern. Manche Wasserzähler zeigen ihre Ziffern aber auf einem durchgehenden hellen Streifen, bei anderen sind die Stege im Kamerabild nur haarfein, und aus größerem Abstand ist das Zählwerk sehr klein. Die Einrichtung mit eingegebenem Zählerstand sucht jetzt zusätzlich nach einer Reihe gleich großer Zeichen in gleichem Abstand, über und unter der eine Kante läuft – dunkle Ziffern auf hellen Rollen, helle Ziffern auf dunklen Rollen oder die hellen Fenster selbst, in jeder Drehung. Eng gesetzter Aufdruck, lange Textzeilen und Strichcodes zählen nicht. Die Suche wurde an Fotos vieler Wasserzähler verschiedener Bauarten erprobt und findet das Zählwerk dort deutlich öfter als bisher.

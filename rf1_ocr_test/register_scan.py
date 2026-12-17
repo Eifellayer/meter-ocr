@@ -9,7 +9,7 @@ meter's face is; without them the middle of the picture is searched.
 
 import math
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 import pointer_dials
 from calibration import glyph_register_layout
@@ -27,6 +27,20 @@ LADDER_SPREAD = .3       # erlaubte Streuung der Fensterbreiten
 MAX_LADDERS = 2
 LADDER_WINDOW = 25        # so viel heller als die Stege sind die Fenster mindestens
 LADDER_TURN = 10          # Abstand der zusätzlich geprüften Richtungen in Grad
+# 0.7.33: Suche nach einer Reihe gleich großer dunkler Ziffern in gleichem Abstand, für Zählwerke
+# ohne oder mit sehr dünnen Stegen und für klein abgebildete Zählwerke.
+ROW_CONTRAST = (26, 14)
+ROW_GLYPH = (8, .2)       # Ziffernhöhe: mindestens so viele Punkte, höchstens dieser Anteil der kurzen Bildseite
+# Je Art: helle Zeichen?, Abstand in Zeichenhöhen von/bis (enger steht nur Aufdruck), größte
+# Zeichenbreite in Abständen (Aufdruck steht dichter). Dunkle Zeichen sind Ziffern auf hellen
+# Rollen; helle Zeichen sind Ziffern auf dunklen Rollen oder die hellen Fenster selbst.
+ROW_KINDS = ((False, .75, 1.7, .7), (True, .5, 1.7, 1.05))
+ROW_SIZE = .3             # erlaubter Größenunterschied der Ziffern einer Reihe
+ROW_THIN = .25            # schmaler als dieser Anteil der Höhe: Striche eines Strichcodes
+ROW_OFF = .3              # erlaubte Abweichung vom erwarteten Platz in Abständen
+ROW_LONGEST = 5           # so viele Zeichen mehr als erwartet: eine Textzeile, kein Zählwerk
+ROW_EDGE = (12, .4, 1.3)  # Fensterkante über und unter den Ziffern: Helligkeitssprung, Anteil der Reihe je Seite, beide zusammen
+MAX_ROWS = 3
 
 
 def face_box(frame):
@@ -90,6 +104,11 @@ def places(frame, digits, stopped=lambda: False):
     # 0.7.31: Zählwerke mit dunklen Ziffern in hellen Fenstern (viele Wasserzähler) zuerst; die
     # Suche nach hellen Ziffern greift dort auf Aufdruck daneben.
     ladder_found = ladder_places(picture, digits, stopped)
+    # 0.7.33: danach Reihen gleich großer Ziffern oder Fenster in gleichem Abstand - auch ohne
+    # Stege, klein abgebildet oder mit hellen Ziffern auf dunklen Rollen.
+    for place in row_places(picture, digits, stopped):
+        if not any(same_place(place[0], other[0]) for other in ladder_found):
+            ladder_found.append(place)
     outer = face_box(picture)
     face = picture.crop(outer)
     hits = []
@@ -123,9 +142,7 @@ def places(frame, digits, stopped=lambda: False):
         y = (size[1] - (wide[3] - wide[1])) / 2 + (top - wide[1])
         row = (max(0, round(x * 1000 / size[0])), max(0, round(y * 1000 / size[1])),
                min(1000, round((x + right - left) * 1000 / size[0])), min(1000, round((y + height) * 1000 / size[1])))
-        box_centre = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
-        if any(math.dist(box_centre, ((other[0] + other[2]) / 2, (other[1] + other[3]) / 2))
-               < .25 * (box[2] - box[0]) for other, _turn, _row in ladder_found):
+        if any(same_place(box, other) for other, _turn, _row in ladder_found):
             continue
         result.append((box, rotation, row))
         if len(result) >= MAX_PLACES:
@@ -133,13 +150,20 @@ def places(frame, digits, stopped=lambda: False):
     return [*ladder_found, *result]
 
 
-def dark_parts(gray, contrast):
+def same_place(box, other):
+    """Zwei Ausschnitte zeigen dieselbe Stelle: ihre Mitten liegen nah beieinander."""
+    return math.dist(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2),
+                     ((other[0] + other[2]) / 2, (other[1] + other[3]) / 2)) < .25 * (box[2] - box[0])
+
+
+def dark_parts(gray, contrast, smallest=None):
     """Zusammenhängende Flächen, die deutlich dunkler als ihre Umgebung sind, als Punktlisten."""
     width, height = gray.size
     radius = max(4, min(width, height) // 25)
     surrounding = gray.filter(ImageFilter.BoxBlur(radius))
     mask = bytearray(ImageChops.subtract(surrounding, gray).point(lambda value: int(value >= contrast)).tobytes())
-    smallest = max(30, (min(width, height) // 40) ** 2)
+    if smallest is None:
+        smallest = max(30, (min(width, height) // 40) ** 2)
     parts = []
     for start, present in enumerate(mask):
         if not present:
@@ -331,10 +355,213 @@ def ladders(frame, digits, stopped=lambda: False):
     return sorted(found, key=lambda item: item[0], reverse=True)[:MAX_LADDERS]
 
 
+def glyph_rows(frame, digits, stopped=lambda: False):
+    """Reihen gleich großer dunkler Ziffern in gleichem Abstand, die besten zuerst.
+
+    Rückgabe wie ``ladders``: (Güte, Winkel, Mitte, Breite, Höhe) der ersten ``digits`` Plätze
+    von links. Gesucht wird ohne Rahmen und Stege: zusammenhängende dunkle Zeichen, deren
+    Mittelpunkte auf einer Geraden in gleichem Abstand liegen. Eng gesetzter Aufdruck und lange
+    Textzeilen zählen nicht.
+    """
+    gray = frame.convert("L")
+    scale = min(1.0, LADDER_SIDE / max(gray.size))
+    if scale < 1:
+        gray = gray.resize((max(1, round(gray.width * scale)), max(1, round(gray.height * scale))),
+                           Image.Resampling.BILINEAR)
+    short_side = min(gray.size)
+    lowest, highest = ROW_GLYPH[0], ROW_GLYPH[1] * short_side
+    found = []
+    for bright, closest, widest, broadest in ROW_KINDS:
+        source = ImageOps.invert(gray) if bright else gray
+        for contrast in ROW_CONTRAST:
+            if stopped():
+                return []
+            glyphs = []
+            for points in dark_parts(source, contrast, smallest=lowest):
+                xs, ys = [x for x, _ in points], [y for _, y in points]
+                wide, high = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+                size = max(wide, high)
+                if not lowest <= size <= highest or len(points) < .12 * wide * high:
+                    continue
+                glyphs.append(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, size, points))
+            for chain, pitch in glyph_chains(glyphs, digits):
+                if stopped():
+                    return []
+                first, last = chain[0], chain[-1]
+                angle = math.atan2(last[1] - first[1], last[0] - first[0])
+                ux, uy = math.cos(angle), math.sin(angle)
+                if ux < 0:
+                    chain, ux, uy = chain[::-1], -ux, -uy
+                    first, angle = chain[0], math.atan2(uy, ux)
+                # Höhe der Ziffern quer zur Reihe; die Reihe läuft durch ihre Mitten.
+                spans, widths = [], []
+                for _x, _y, _size, points in chain:
+                    across = [(y - first[1]) * ux - (x - first[0]) * uy for x, y in points]
+                    along = [(x - first[0]) * ux + (y - first[1]) * uy for x, y in points]
+                    spans.append((min(across), max(across)))
+                    widths.append(max(along) - min(along))
+                if sorted(widths)[len(widths) // 2] > broadest * pitch:
+                    continue
+                heights = sorted(high - low for low, high in spans)
+                height = heights[len(heights) // 2]
+                if sorted(widths)[len(widths) // 2] < ROW_THIN * height:
+                    continue
+                # Ein abweichendes Zeichen am Ende (Nachbar des Zählwerks) fällt weg; mittendrin
+                # verwirft es die Reihe.
+                fits = [abs(high - low - height) <= ROW_SIZE * height for low, high in spans]
+                while len(fits) > max(4, digits - 1) and not fits[-1]:
+                    chain, spans, widths, fits = chain[:-1], spans[:-1], widths[:-1], fits[:-1]
+                if not all(fits):
+                    continue
+                if not closest * height <= pitch <= widest * height:
+                    continue
+                middles = sorted((low + high) / 2 for low, high in spans)
+                lift = middles[len(middles) // 2]
+                half = (digits - 1) * pitch / 2
+                spot = ((first[0] + half * ux - lift * uy) / scale, (first[1] + half * uy + lift * ux) / scale)
+                edges = window_edges(gray, (first[0] - lift * uy, first[1] + lift * ux), (ux, uy),
+                                     math.dist(first[:2], chain[-1][:2]), height)
+                if min(edges) < ROW_EDGE[1] or sum(edges) < ROW_EDGE[2]:
+                    continue
+                spread = sum(abs(high - low - height) for low, high in spans) / (len(spans) * height)
+                quality = sum(edges) + .1 * len(chain) - spread + 4 * height / short_side
+                # Ziffern stehen mit Luft in ihrem Fenster; ein breites Zeichen ist das Fenster selbst.
+                room = 1.5 if sorted(widths)[len(widths) // 2] <= .7 * pitch else 1.1
+                found.append((quality, math.degrees(angle), spot, digits * pitch / scale, room * height / scale))
+    result = []
+    for shape in sorted(found, key=lambda item: item[0], reverse=True):
+        if not any(math.dist(shape[2], other[2]) < other[3] / digits for other in result):
+            result.append(shape)
+    return result[:MAX_ROWS]
+
+
+def window_edges(gray, start, direction, length, height):
+    """Wie durchgehend über und unter einer Ziffernreihe eine Kante läuft (Anteil 0 bis 1, je Seite).
+
+    Ziffern eines Zählwerks stehen in einem Fenster oder Rahmen: gleich über und unter ihnen
+    wechselt die Helligkeit entlang der ganzen Reihe. Um Aufdruck herum ist die Fläche glatt.
+    """
+    ux, uy = direction
+    pixels, (width, tall) = gray.load(), gray.size
+    steps = max(8, round(length))
+    result = []
+    for side in (-1, 1):
+        best = 0.0
+        for offset in range(round(.55 * height), round(1.5 * height) + 1):
+            hits = total = 0
+            for index in range(steps + 1):
+                u = length * index / steps
+                values = []
+                for v in (side * (offset - 2), side * (offset + 2)):
+                    x, y = round(start[0] + u * ux - v * uy), round(start[1] + u * uy + v * ux)
+                    if 0 <= x < width and 0 <= y < tall:
+                        values.append(pixels[x, y])
+                if len(values) == 2:
+                    total += 1
+                    hits += abs(values[0] - values[1]) >= ROW_EDGE[0]
+            if total > steps // 2:
+                best = max(best, hits / total)
+        result.append(best)
+    return result
+
+
+def glyph_chains(glyphs, digits):
+    """Ketten von mindestens ``digits`` Zeichen ähnlicher Größe auf einer Geraden in gleichem Abstand.
+
+    Ein Platz in der Kette darf leer sein (eine Ziffer, die am Rahmen hängt oder zwischen zwei
+    Stellungen steht). Rückgabe: Liste aus (Zeichen der Kette in Reihenfolge, Abstand).
+    """
+    chains, used = [], set()
+    order = sorted(range(len(glyphs)), key=lambda index: glyphs[index][0])
+    for a in order:
+        ax, ay, size_a, _ = glyphs[a]
+        for b in order:
+            bx, by, size_b, _ = glyphs[b]
+            if b == a or bx < ax or (a, b) in used:
+                continue
+            pitch = math.hypot(bx - ax, by - ay)
+            size = (size_a + size_b) / 2
+            if abs(size_a - size_b) > ROW_SIZE * size or not .4 * size <= pitch <= 2 * size:
+                continue
+            # Plätze der Kette: (Platznummer, Zeichen). Der nächste Platz wird aus allen bisherigen
+            # vorhergesagt, damit eine schmale, in ihrem Fenster verschobene Ziffer nichts verzieht.
+            slots, missing = [(0, a), (1, b)], 0
+            for forward in (True, False):
+                while True:
+                    (low, start), (high, end) = slots[0], slots[-1]
+                    span = math.dist(glyphs[start][:2], glyphs[end][:2])
+                    ux = (glyphs[end][0] - glyphs[start][0]) / span
+                    uy = (glyphs[end][1] - glyphs[start][1]) / span
+                    step = span / (high - low)
+                    base_x = sum(glyphs[index][0] - slot * step * ux for slot, index in slots) / len(slots)
+                    base_y = sum(glyphs[index][1] - slot * step * uy for slot, index in slots) / len(slots)
+                    members = {index for _slot, index in slots}
+                    nearest = None
+                    for skip in (1, 2):
+                        if skip == 2 and missing:
+                            break
+                        slot = high + skip if forward else low - skip
+                        tx, ty = base_x + slot * step * ux, base_y + slot * step * uy
+                        # Zweite Vorhersage vom letzten Zeichen aus: folgt einer Reihe, deren
+                        # Abstand sich über die Länge ändert (schräger Blick).
+                        edge = glyphs[end if forward else start]
+                        way = skip if forward else -skip
+                        nx, ny = edge[0] + way * step * ux, edge[1] + way * step * uy
+                        for c in order:
+                            cx, cy, size_c, _ = glyphs[c]
+                            if c in members or abs(size_c - size) > ROW_SIZE * size:
+                                continue
+                            off = min(math.hypot(cx - tx, cy - ty), math.hypot(cx - nx, cy - ny))
+                            if off <= ROW_OFF * pitch and (nearest is None or off < nearest[0]):
+                                nearest = (off, c, skip, slot)
+                        if nearest is not None:
+                            break
+                    if nearest is None:
+                        break
+                    missing += nearest[2] - 1
+                    if forward:
+                        slots.append((nearest[3], nearest[1]))
+                    else:
+                        slots.insert(0, (nearest[3], nearest[1]))
+            chain = [index for _slot, index in slots]
+            # Stehen zwischen den Plätzen weitere gleich große Zeichen, ist es eine dichtere Zeile,
+            # aus der nur jedes zweite Zeichen getroffen wurde.
+            (low, start), (high, end) = slots[0], slots[-1]
+            span = math.dist(glyphs[start][:2], glyphs[end][:2])
+            ux, uy = (glyphs[end][0] - glyphs[start][0]) / span, (glyphs[end][1] - glyphs[start][1]) / span
+            between = 0
+            for c in order:
+                cx, cy, size_c, _ = glyphs[c]
+                if c in chain or abs(size_c - size) > ROW_SIZE * size:
+                    continue
+                along = (cx - glyphs[start][0]) * ux + (cy - glyphs[start][1]) * uy
+                across = (cy - glyphs[start][1]) * ux - (cx - glyphs[start][0]) * uy
+                between += 0 < along < span and abs(across) <= ROW_OFF * pitch
+            for one, two in zip(chain, chain[1:]):
+                used.add((one, two))
+            places = len(chain) + missing
+            if (len(chain) >= digits - (1 if missing else 0) and len(chain) >= 4
+                    and places <= digits + ROW_LONGEST and between < len(chain) / 2):
+                members = [glyphs[index] for index in chain]
+                span = math.dist(members[0][:2], members[-1][:2])
+                chains.append((members, span / (places - 1)))
+    return chains
+
+
+def row_places(frame, digits, stopped=lambda: False):
+    """Orte von Reihen dunkler Ziffern im Format von ``places``."""
+    return shaped_places(frame, glyph_rows(frame, digits, stopped))
+
+
 def ladder_places(frame, digits, stopped=lambda: False):
     """Orte von Zählwerken mit hellen Fenstern im Format von ``places``: (box, rotation, row)."""
+    return shaped_places(frame, ladders(frame, digits, stopped))
+
+
+def shaped_places(frame, shapes):
+    """Macht aus (Güte, Winkel, Mitte, Breite, Höhe) die Orte im Format von ``places``."""
     result = []
-    for _quality, angle, (cx, cy), length, height in ladders(frame, digits, stopped):
+    for _quality, angle, (cx, cy), length, height in shapes:
         rotation = round(-angle) % 360
         # Ausschnitt mit Rand um die Fenster; nach dem Drehen liegt die Reihe in seiner Mitte.
         half = .5 * math.hypot(1.3 * length, 2.2 * height)

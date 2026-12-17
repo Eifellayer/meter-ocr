@@ -53,7 +53,8 @@ from checks import (
 from calibration import (Calibration, Layout, CAPTURE_INTERVAL, PERFECT_CONFIRMATION_INTERVAL, DEFAULT_LIMIT, MIN_IMAGES, MIN_IMAGE_LIMIT, MAX_IMAGES, MAX_ATTEMPTS,
                          DEFAULT_INTENSIVE_AGREEMENT, SHORTLIST_LIMIT, TIME_LIMIT, LAST_DIGIT_CAPTURE_INTERVAL,
                          image_quality_hints, orientation_agreement, presort_ranks, register_light_hints, two_decimal_reading,
-                         counter_layout, glyph_register_layout, uncertain_slots, valid_intensive_agreement)
+                         counter_layout, glyph_register_layout, setup_reading_fits, uncertain_slots,
+                         valid_intensive_agreement)
 from consumption import (DEFAULT_FLOW_LPH, LOWER_READING, LOWER_PENDING, LOWER_RECOVERED, MAX_FLOW_LPH,
                          CALORIFIC_RANGE, CONVERSION_RANGE, STATE_FACTOR_RANGE, ImplausibleReading, energy_kwh, plausible_lower_drop, track_lower_series,
                          valid_energy_factor, BASE_PRICE_RANGE, WORK_PRICE_RANGE, kwh_factor, period_values,
@@ -908,6 +909,83 @@ def capture_light(source, camera, token, *, post=None):
     return camera_light(camera, token, post=post)
 
 
+# 0.7.36: light test in the setup – one picture without and one with the capture light.
+LIGHT_TEST_GAIN = 12       # brightness (0–255) a working light adds at least
+LIGHT_TEST_DARK = 60       # a picture darker than this is too dark to read
+LIGHT_TEST_GLARE = .03     # share of blown-out pixels the light may add
+LIGHT_TEST_SECONDS = 30
+
+
+def blown_share(content):
+    """Share of nearly white pixels of a picture (0–1), or None."""
+    try:
+        with Image.open(io.BytesIO(content)) as image:
+            small = image.convert("L").resize((160, 120))
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return None
+    levels = small.tobytes()
+    return sum(level >= 250 for level in levels) / len(levels)
+
+
+def light_test_verdict(dark, lit, dark_glare, lit_glare):
+    """What the two pictures of the light test say: ok, glare, dim, no_effect, no_effect_dark."""
+    if dark is None or lit is None:
+        return "no_picture"
+    gain = lit - dark
+    if gain < LIGHT_TEST_GAIN:
+        return "no_effect_dark" if lit < LIGHT_TEST_DARK else "no_effect"
+    if (lit_glare or 0) - (dark_glare or 0) >= LIGHT_TEST_GLARE:
+        return "glare"
+    return "dim" if lit < LIGHT_TEST_DARK else "ok"
+
+
+def light_test(source, camera, token, *, fetch=None, post=None, sleep=time.sleep):
+    """Take a picture without and with the capture light and compare them.
+
+    Uses the external light when one is set, otherwise the camera's own. The light is left as
+    it was found. Returns the verdict with the two brightness values (0–255).
+    """
+    fetch, post = fetch or get_bytes, post or post_json
+    base = "http://supervisor/core/api"
+    light = capture_light(source, camera, token, post=post)
+    if not light:
+        return {"verdict": "no_light"}
+    kind = "external" if (source or {}).get("light") else "camera"
+
+    def switch(on):
+        post(f"{base}/services/light/turn_{'on' if on else 'off'}", token, {"entity_id": light})
+
+    def take():
+        # The camera hands out its newest stored frame first; that one is dropped.
+        try:
+            fetch(f"{base}/camera_proxy/{camera}", token, timeout=6)
+        except (OSError, ValueError):
+            pass
+        return fetch(f"{base}/camera_proxy/{camera}", token, timeout=6)
+
+    try:
+        was_on = json.loads(fetch(f"{base}/states/{light}", token, timeout=4)).get("state") == "on"
+    except (OSError, ValueError, TypeError, AttributeError):
+        was_on = False
+    try:
+        if was_on:
+            switch(False)
+            sleep(LIGHT_DELAY)
+        dark = take()
+        switch(True)
+        sleep(LIGHT_DELAY)
+        lit = take()
+    finally:
+        try:
+            switch(was_on)
+        except OSError as error:
+            print(f"Licht nach dem Lichttest nicht zurückgestellt: {type(error).__name__}")
+    before, after = picture_brightness(dark), picture_brightness(lit)
+    verdict = light_test_verdict(before, after, blown_share(dark), blown_share(lit))
+    return {"verdict": verdict, "light": kind,
+            "before": None if before is None else round(before), "after": None if after is None else round(after)}
+
+
 def capture_camera(camera, reference, token, zone, timeout=8, *, fetch=None, light="", post=None):
     fetch = fetch or get_bytes
     base = "http://supervisor/core/api"
@@ -1493,6 +1571,30 @@ def usable_cores():
     return max(1, cores)
 
 
+# 0.7.36: power-saving mode for small machines (a setting of the automatic checks).
+POWER_SAVING_INTERVAL_MINUTES = 15
+POWER_SAVING_SETUP_PAUSE = 20
+POWER_SAVING_FINE_SEARCH_EVERY = 4
+_power_saving = {"on": False}
+
+
+def power_saving(rules):
+    return isinstance(rules, dict) and rules.get("power_saving_enabled") is True
+
+
+def power_saving_interval(minutes, rules):
+    """The check interval in power-saving mode: never shorter than a quarter of an hour."""
+    return max(minutes, POWER_SAVING_INTERVAL_MINUTES) if power_saving(rules) else minutes
+
+
+def setup_capture_pause(pause, round_seconds, rules):
+    """Pause before the next setup picture: in power-saving mode at least as long as the work on
+    the last picture took, so the machine computes at most half of the time."""
+    if not power_saving(rules):
+        return pause
+    return max(pause, POWER_SAVING_SETUP_PAUSE, round_seconds)
+
+
 def digit_workers():
     """Parallel single-digit reads, sized by the free CPU and memory right now.
 
@@ -1500,6 +1602,8 @@ def digit_workers():
     keeps a core of its own; fewer when the load is high or memory runs short (each Tesseract
     process needs up to about 100 MB).
     """
+    if _power_saving["on"]:
+        return 1
     cores = usable_cores()
     workers = min(MAX_DIGIT_WORKERS, cores - 1)
     try:
@@ -2703,6 +2807,28 @@ def factory_reset_history(history, keep_statistics=False):
     return retained
 
 
+def setup_save_fits(attempt, history, source_key, rules):
+    """False when the frame the setup is about to save contradicts the counted reading (0.7.36).
+
+    The counted reading is the consumption of this image source, or the one kept with the
+    statistics over a factory reset (same meter). A reading typed in for this setup wins over it.
+    """
+    consumption = history.get("consumption")
+    reading = attempt.save_reading()
+    if (reading is None or not isinstance(consumption, dict)
+            or not (consumption.get("source") == source_key
+                    or history.get("statistics_preserved_after_reset") is True)):
+        return True
+    counted_at = next((consumption[key] for key in ("anchor_time", "timestamp")
+                       if type(consumption.get(key)) in (int, float)), None)
+    typed = attempt.known_reading
+    if (isinstance(typed, dict) and type(typed.get("time")) in (int, float)
+            and (counted_at is None or typed["time"] > counted_at)):
+        return True
+    litres, stamp, step = reading
+    return setup_reading_fits(litres, stamp, step, consumption, rules.get("max_flow_lph"))
+
+
 def publish_energy(history, token, rules):
     """Consumption in kWh, only once both billing factors are set."""
     consumption = history.get("consumption")
@@ -3324,6 +3450,18 @@ def main():
         if not camera or not CAMERA.fullmatch(camera) or source.get("mode") in ("slfork", "slfork_camera"):
             raise ValueError("Alignment needs a Home Assistant camera")
         now = time.monotonic()
+        if action == "light-test":
+            # 0.7.36: one picture without and one with the light; checks wait meanwhile.
+            if alignment["until"] or (calibration is not None and calibration.state in ("waiting", "testing")
+                                      and not calibration.background):
+                raise RuntimeError("Busy")
+            alignment.update(until=now + LIGHT_TEST_SECONDS, lights={"switch": "", "light": ""})
+            try:
+                result = light_test(source, camera, token)
+            finally:
+                alignment.update(until=0.0, lights={})
+            debug_log.record(kind="light_test", **result)
+            return {"active": False, **result}
         if action == "start":
             if calibration is not None and calibration.state in ("waiting", "testing") and not calibration.background:
                 raise RuntimeError("Setup is running")
@@ -3467,6 +3605,18 @@ def main():
                 running = False
                 action = "start"
                 limit, region = mirrored_restart
+            if action in ("pause", "resume"):
+                # 0.7.36: halt the running setup and go on later with everything found so far.
+                if not running or calibration.background or calibration.automatic:
+                    raise ValueError("No running setup to pause")
+                if action == "pause":
+                    calibration.pause(time.monotonic())
+                else:
+                    calibration.resume(time.monotonic())
+                    calibration_next = time.monotonic()
+                debug_log.record(kind="setup_pause", paused=action == "pause")
+                wake_worker.set()
+                return True
             if action == "cancel":
                 if running:
                     calibration.state = "cancelled"
@@ -3652,6 +3802,8 @@ def main():
                 job.state = "cancelled"
                 return False
             configured_rules, (configured_camera, _) = calibration_configuration
+            if job.paused_at is not None:
+                return True
             if now < calibration_next or (active_rules, active_source) != (configured_rules, configured_camera):
                 return True
             shared_result = None
@@ -3661,6 +3813,10 @@ def main():
                 # Lowest priority: waiting-time work and shadow experiments first, and only with
                 # spare CPU capacity. Otherwise the last digit stays open.
                 if any(idle_state["jobs"]) or not system_idle():
+                    return True
+                if (power_saving(active_rules)
+                        and automatic_capture["seq"] - job.automatic_seq < POWER_SAVING_FINE_SEARCH_EVERY):
+                    # 0.7.36: in power-saving mode only every fourth check picture is searched.
                     return True
                 job.automatic_seq = automatic_capture["seq"]
                 picture, drawn, sample = automatic_capture["result"]
@@ -3684,7 +3840,7 @@ def main():
             # 0.5.32: "turn by 180°" ends the evaluation of this picture at once; the next picture
             # is taken right away in the turned direction.
             return (time.monotonic() >= deadline or calibration is not job or job.state != "testing"
-                    or get_auto_paused() or orientation_flip["requested"])
+                    or job.paused_at is not None or get_auto_paused() or orientation_flip["requested"])
 
         def fetch(url, token=None, timeout=8):
             if stopped():
@@ -4371,6 +4527,8 @@ def main():
                 attempt.last_image_at = now
             if calibration is not job or job.state != "testing":
                 return True
+            # 0.7.36: a pause pressed while this picture was evaluated belongs to the shown job.
+            attempt.paused_at, attempt.started = job.paused_at, max(attempt.started, job.started)
             if digital_found["now"]:
                 # 0.7.8: the display is digital. The roller search ends; a digital display needs
                 # no frame, its digit row is found with every check.
@@ -4393,6 +4551,14 @@ def main():
                     save_calibration_candidates(scope, attempt.shortlist)
                 except OSError:
                     print("Zwischenkandidaten konnten nicht gespeichert werden.")
+            if selected and not setup_save_fits(attempt, history, source_key, get_auto_rules()):
+                # 0.7.36: a frame whose reading contradicts the counted consumption is never
+                # saved, however often it was confirmed; the search goes on without it.
+                print("Selbsteinrichtung: Rahmen passt nicht zum gezählten Stand und wird verworfen")
+                debug_log.record(kind="setup_implausible", provisional=provisional, reflected=reflected,
+                                 known_good=selected == attempt.known_good_layout)
+                attempt.drop_candidate(selected)
+                selected, provisional, reflected = None, False, False
             if attempt.expired(now):
                 attempt.state = "timeout"
             elif calibration_configuration_now() != calibration_configuration or get_auto_paused():
@@ -4475,6 +4641,8 @@ def main():
                     pass
             capture_interval = LAST_DIGIT_CAPTURE_INTERVAL if attempt.intensive else (
                 PERFECT_CONFIRMATION_INTERVAL if attempt.full_hits else CAPTURE_INTERVAL)
+            if not attempt.background:
+                capture_interval = setup_capture_pause(capture_interval, now - round_started, get_auto_rules())
             calibration_next = now if orientation_flip["requested"] else now + capture_interval
             wake_worker.set()
         write_setup_log(setup_entries)
@@ -4594,11 +4762,13 @@ def main():
         # Frames the user placed by hand stay as they are: no fine tuning, no learned shifts.
         optimization_paused = now.timestamp() < optimization_until
         frames_fixed = frames_locked(active_rules)
-        adaptive = active_rules["adaptive_interval_enabled"]
+        adaptive = active_rules["adaptive_interval_enabled"] and not power_saving(active_rules)
         if adaptive:
             interval_minutes = suggested_interval(interval_minutes, history.get("adaptive_flow", {}), source_key, now.month)
         interval_minutes = stabilization_interval(interval_minutes, stabilizing_until, now.timestamp())
         interval_minutes = hidden_roller_cadence(interval_minutes, active_rules, active_source, history)
+        interval_minutes = power_saving_interval(interval_minutes, active_rules)
+        _power_saving["on"] = power_saving(active_rules)
         history["failure_pause_minutes"] = active_rules.get("failure_pause_minutes", DEFAULT_FAILURE_PAUSE_MINUTES)
         if not run_automatic_now and reschedule_next_check(history, interval_minutes):
             try:
@@ -6372,7 +6542,8 @@ def main():
                                 else:
                                     setup_finished_in_check = True
                                     stabilizing_until, _ = setup_deadlines(get_auto_rules(), active_source)
-                                    interval_minutes = stabilization_interval(interval_minutes, stabilizing_until, now.timestamp())
+                                    interval_minutes = power_saving_interval(stabilization_interval(
+                                        interval_minutes, stabilizing_until, now.timestamp()), active_rules)
                                     optimization_paused = True
                     # A frame that reads a value confirmed by a second picture is the starting point
                     # for any later setup (also when the setup wizard is run again).
@@ -6405,7 +6576,8 @@ def main():
                         interval_minutes = suggested_interval(
                             automatic_interval_minutes(active_rules["interval_minutes"], mode), flow, source_key, now.month,
                         )
-                        interval_minutes = hidden_roller_cadence(interval_minutes, active_rules, active_source, updated)
+                        interval_minutes = power_saving_interval(
+                            hidden_roller_cadence(interval_minutes, active_rules, active_source, updated), active_rules)
                     local_backup = updated.get("local_geometry_backup", {})
                     if (not optimization_paused and not frames_fixed and (active_rules["fine_alignment_enabled"] or local_backup.get("optimizer"))
                             and local_backup.get("revision") == active_rules["crop_revision"]
@@ -6647,7 +6819,8 @@ def main():
                 # 0.5.15: one task per pause, taking turns when several are due.
                 idle_state["turn"] += 1
                 idle_state["jobs"][:] = idle_work.keep_recent(idle_state["jobs"], idle_job(
-                    idle_work.next_reason([
+                    # 0.7.36: power-saving mode leaves the work between the checks out.
+                    "" if power_saving(active_rules) else idle_work.next_reason([
                         *(["unclear_check"] if "?" in (ocr or "") and not local.get("turning_roller") else []),
                         *(["experiment"] if experiment and experiment.get("skipped") else []),
                     ], idle_state["turn"]),

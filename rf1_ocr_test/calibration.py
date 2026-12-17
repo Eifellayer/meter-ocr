@@ -1043,6 +1043,39 @@ def baseline_litres(baseline):
     return reading, lowest if type(lowest) is int else reading
 
 
+def setup_reading_fits(reading, stamp, step, anchor, flow):
+    """False when a reading the setup wants to save contradicts the counted reading (0.7.36).
+
+    ``anchor`` is the consumption state kept with the statistics. The reading may not lie below
+    its lowest allowed value and not further above it than the maximum flow allows since then.
+    Without a usable anchor everything fits.
+    """
+    known = baseline_litres(anchor)
+    if type(reading) is not int or known is None:
+        return True
+    last, lowest = known
+    step = step if type(step) is int and step > 0 else 0
+    if reading + step <= lowest:
+        return False
+    since = next((anchor[key] for key in ("anchor_time", "timestamp")
+                  if type(anchor.get(key)) in (int, float)), None)
+    if since is None or type(stamp) not in (int, float) or type(flow) not in (int, float) or flow <= 0:
+        return True
+    return reading - last - step <= flow * max(0.0, stamp - since) / 3600
+
+
+def rise_too_fast(previous, counter, flow):
+    """True when two readings of one setup frame lie further apart than the flow allows (0.7.36)."""
+    if not isinstance(previous, dict) or type(flow) not in (int, float) or flow <= 0:
+        return False
+    before, since = previous.get("reading_litres"), previous.get("timestamp")
+    if type(before) is not int or type(since) not in (int, float):
+        return False
+    elapsed = counter["timestamp"] - since
+    step = max(counter["step_litres"], previous.get("step_litres", 0))
+    return elapsed > 0 and counter["reading_litres"] - before - step > flow * elapsed / 3600
+
+
 def digit_count(readings):
     """How many digits the best of the readings shows (0.5.31)."""
     return max((sum(char.isdigit() for char in str(value)) for value in readings), default=0)
@@ -1388,6 +1421,8 @@ class Calibration:
     spent: float = 0
     searching_since: float | None = None
     last_image_at: float | None = None
+    # 0.7.36: set while the user has paused the setup (monotonic time of the pause).
+    paused_at: float | None = None
     refinement_seen: set = field(default_factory=set)
     angle_compared: set = field(default_factory=set)
     rejected_regions: list = field(default_factory=list)
@@ -1701,6 +1736,49 @@ class Calibration:
     def expired(self, now):
         return self.remaining(now) <= 0
 
+    def save_reading(self):
+        """Reading (litres), time and step of the frame about to be saved, or None (0.7.36)."""
+        if isinstance(self.counter, dict) and type(self.counter.get("reading_litres")) is int:
+            return (self.counter["reading_litres"], self.counter.get("timestamp"),
+                    self.counter.get("step_litres") or 0)
+        if self.partial_prefix is not None:
+            return self.partial_prefix * 100, self.partial_stamp, 100
+        return None
+
+    def drop_candidate(self, layout):
+        """Forget a frame whose readings do not fit the counted reading; the search goes on (0.7.36)."""
+        reading = self.save_reading()
+        self.note_rejection(layout, "implausible", None if reading is None else f"{reading[0] / 1000:.2f}")
+        self.rejected_regions = [*self.rejected_regions[-15:], layout.box]
+        if layout == self.known_good_layout:
+            self.known_good_layout = None
+        self.candidate, self.counter = None, {}
+        self.best, self.best_confirmations = None, 0
+        self.confirmations, self.anchored, self.advanced = 0, False, False
+        self.full_hits = self.unclear_frames = 0
+        self.partial_hits, self.partial_prefix = 0, None
+        self.verification_pending, self.verification_deadline = False, None
+        self.focused = False
+
+    def pause(self, now):
+        """Halt the setup; everything found so far is kept (0.7.36)."""
+        if self.paused_at is None:
+            if self.searching_since is not None:
+                self.spent += now - self.searching_since
+                self.searching_since = None
+            self.paused_at = now
+
+    def resume(self, now):
+        """Go on after a pause; the paused time does not count."""
+        if self.paused_at is not None:
+            waited = max(0.0, now - self.paused_at)
+            self.started += waited
+            if self.verification_deadline is not None:
+                self.verification_deadline += waited
+            if self.last_image_at is not None:
+                self.last_image_at += waited
+            self.paused_at = None
+
     def stationary_crop_ready(self):
         if not self.simplified or self.automatic or self.candidate is None:
             return False
@@ -1827,6 +1905,8 @@ class Calibration:
         return None
 
     def remaining(self, now):
+        if self.paused_at is not None:
+            now = self.paused_at
         if self.verification_deadline is not None:
             remaining = self.verification_deadline - now
             return min(remaining, self.duration - (now - self.started)) if self.setup_last_digit else remaining
@@ -1835,6 +1915,8 @@ class Calibration:
         return self.duration - self.spent - (now - self.searching_since if self.searching_since is not None else 0)
 
     def image_wait_expired(self, now):
+        if self.paused_at is not None:
+            return False
         return now - (self.last_image_at if self.last_image_at is not None else self.started) >= IMAGE_WAIT_LIMIT
 
     def precision(self, rules, has_reference):
@@ -1934,6 +2016,7 @@ class Calibration:
                 "tested": len(self.seen), "limit": self.limit,
                 "duration": INTENSIVE_VERIFICATION_SECONDS if self.verification_deadline is not None else self.duration,
                 "attempts": self.attempts, "max_attempts": self.attempt_limit, "automatic": self.automatic,
+                "paused": self.paused_at is not None,
                 "confirmations": self.confirmations, "required": MIN_IMAGES,
                 "reflected_confirmations": self.glare_hits(),
                 "glare_prompt": self.glare_prompt(),
@@ -3108,6 +3191,11 @@ class Calibration:
             contradicted = (type(previous_reading) is int and
                             counter["reading_litres"] + max(counter["step_litres"], self.counter.get("step_litres", 0))
                             <= previous_reading)
+            # 0.7.36: the same holds for a jump no flow can explain. Two readings of one frame that
+            # lie further apart than the maximum flow allows do not confirm each other.
+            if not contradicted and same and rise_too_fast(self.counter, counter, flow):
+                contradicted = True
+                self.note_rejection(layout, "implausible", readings[0])
             if contradicted:
                 self.partial_hits, self.partial_prefix = 0, None
             self.confirmations = self.confirmations + 1 if same and not contradicted else 1

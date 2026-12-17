@@ -1019,6 +1019,13 @@ body{{max-width:100rem}}
 </form>
 <p id="calibration-overview-state" role="status"></p>
 <progress id="calibration-overview-progress" aria-label="Verstrichene Zeit der Selbsteinrichtung"></progress>
+<form method="post" action="selbsteinrichtung" class="crop-actions" id="calibration-run-actions" hidden>
+<input type="hidden" name="lang" value="{language}"><input type="hidden" name="mode" value="{language_mode}">
+<input type="hidden" name="csrf" value="{csrf}"><input type="hidden" name="view" value="overview">
+<button type="submit" name="action" value="pause" id="calibration-pause" title="Hält die Einrichtung an. Mit „Weiter“ geht sie mit dem bisherigen Stand weiter.">⏸ Pause</button>
+<button type="submit" name="action" value="resume" id="calibration-resume" hidden>▶ Weiter</button>
+<button type="submit" name="action" value="cancel" id="calibration-stop" title="Bricht die Einrichtung ab.">⏹ Stopp</button>
+</form>
 <p class="calibration-last-digit-note settings-note" hidden></p>
 <div class="reflection-suggestion action-needed glare-confirm" hidden>
 <p><strong>Spiegelung erkannt.</strong> <span class="glare-confirm-text"></span> Bitte bestätige das und trag den aktuellen Zählerstand ein. Die App übernimmt dann den Rahmen und nutzt den Stand in den weiteren Prüfungen, um die verdeckte Stelle zu ergänzen.</p>
@@ -1256,7 +1263,8 @@ name: Zählerstand (OCR)</code></pre>
 <details id="camera-alignment">
 <summary>Kamera ausrichten</summary>
 <p class="settings-note">Zum Aufhängen oder Nachrichten der Kamera: Das Licht bleibt an und das Bild erneuert sich alle zwei Sekunden. Richte die Kamera so aus, dass die Ziffernreihe groß, scharf und ohne Lichtfleck im Bild liegt. Solange das läuft, pausieren die automatischen Prüfungen. Danach am besten „Selbsteinrichtung starten“.</p>
-<div class="crop-actions"><button type="button" id="alignment-start">Ausrichten starten</button><button type="button" id="alignment-stop" hidden>Fertig, Licht aus</button></div>
+<div class="crop-actions"><button type="button" id="alignment-start">Ausrichten starten</button><button type="button" id="alignment-stop" hidden>Fertig, Licht aus</button><button type="button" id="light-test" title="Macht ein Bild ohne und eines mit Licht und vergleicht beide. Dauert einige Sekunden.">Licht testen</button></div>
+<p id="light-test-result" class="settings-note" role="status" aria-live="polite" hidden></p>
 <p id="alignment-status" class="settings-note" role="status" aria-live="polite"></p>
 <img id="alignment-image" alt="Live-Bild der Kamera" style="width:100%;max-width:60rem;height:auto;border-radius:.6rem" hidden>
 <dl class="consumption-summary" id="alignment-values" hidden>
@@ -1845,6 +1853,9 @@ name: Zählerstand (OCR)</code></pre>
 <input type="hidden" name="extra_readers_option_present" value="1">
 <label class="check-option"><input type="checkbox" name="extra_readers_enabled" value="1" {extra_readers_checked}> Zusätzliche Leser für unklare Ziffern (empfohlen)</label>
 <p>Bleibt eine Ziffer unklar, lesen zwei weitere Leser das Bild: einer erkennt die Stellung jeder Rolle, der andere die ganze Ziffernreihe. Die Ziffer wird nur ergänzt, wenn beide dasselbe lesen und keiner einer sicher erkannten Ziffer widerspricht. Danach wird der Stand wie jede Ablesung geprüft.</p>
+<input type="hidden" name="power_saving_option_present" value="1">
+<label class="check-option" id="power-saving-option"><input type="checkbox" name="power_saving_enabled" value="1" {power_saving_checked}> Energiesparmodus (für kleine Rechner)</label>
+<p>Die App rechnet deutlich weniger: Sie liest die Ziffern nacheinander statt gleichzeitig, prüft höchstens alle 15 Minuten, lässt Zusatzarbeiten in den Pausen weg und macht in der Selbsteinrichtung längere Pausen zwischen den Bildern. Einrichtung und Feinsuche dauern dadurch länger.</p>
 </details>
 <details class="help setup-help experiments-box" id="experiments-settings">
 <summary>Experimentelle Funktionen (Schattenbetrieb)</summary>
@@ -3305,6 +3316,37 @@ alignmentStart.addEventListener('click', async () => {{
   alignmentTimer = setTimeout(alignmentPicture, 1200);
   loadAlignmentControls();
 }});
+// 0.7.36: light test – one picture without and one with the light, compared by brightness.
+const lightTest = document.querySelector('#light-test');
+const lightTestResult = document.querySelector('#light-test-result');
+const lightTestTexts = {{
+  ok: 'Das Licht funktioniert: Das Bild wird damit deutlich heller.',
+  glare: 'Das Licht funktioniert, macht aber einen hellen Fleck im Bild. Kamera oder Licht etwas schräger stellen oder die Blitz-Helligkeit verringern.',
+  dim: 'Das Licht geht an, das Bild bleibt aber dunkel. Licht näher an den Zähler bringen oder heller stellen.',
+  no_effect: 'Mit und ohne Licht sieht das Bild fast gleich aus. Es ist entweder schon hell genug, oder das Licht geht nicht an.',
+  no_effect_dark: 'Das Licht bringt nichts: Das Bild bleibt dunkel. Bitte Licht, Kabel und die Einstellung „Externes Licht“ prüfen.',
+  no_light: 'Es ist kein Licht eingerichtet. Unter „Bildquelle“ den Blitz der Kamera einschalten oder ein externes Licht eintragen.',
+  no_picture: 'Die Kamera hat kein Bild geliefert. Bitte die Bildquelle prüfen.',
+}};
+const lightTestKinds = {{external: 'Getestet: externes Licht.', camera: 'Getestet: Blitz der Kamera.'}};
+lightTest.addEventListener('click', async () => {{
+  lightTest.disabled = true;
+  lightTestResult.hidden = false;
+  lightTestResult.textContent = 'Lichttest läuft …';
+  try {{
+    const data = await alignmentCall('light-test');
+    const values = data.before == null || data.after == null ? '' :
+      ' ' + 'Helligkeit ohne Licht: ' + data.before + ', ' + 'mit Licht: ' + data.after + '.';
+    lightTestResult.textContent = (lightTestKinds[data.light] ? lightTestKinds[data.light] + ' ' : '') +
+      (lightTestTexts[data.verdict] || lightTestTexts.no_picture) + values;
+  }} catch (error) {{
+    lightTestResult.textContent = error.message === '409'
+      ? 'Gerade läuft das Ausrichten oder die Selbsteinrichtung. Bitte danach noch einmal testen.'
+      : error.message === '400' ? 'Der Lichttest braucht eine Kamera aus Home Assistant als Bildquelle.'
+      : 'Der Lichttest hat nicht geklappt. Bitte die Kamera prüfen.';
+  }}
+  lightTest.disabled = false;
+}});
 alignmentStop.addEventListener('click', async () => {{
   alignmentEnded('Beendet. Das Licht ist aus, die Prüfungen laufen weiter.');
   try {{ await alignmentCall('stop'); }} catch (_) {{ alignmentStatus.textContent = 'Das Licht ließ sich nicht ausschalten. Es geht nach kurzer Zeit von selbst aus.'; }}
@@ -4398,6 +4440,9 @@ function refreshCalibration(status) {{
   if (active && status.simplified) {{
     message += ' Für die Rahmenwahl werden die ersten zwei Nachkommastellen verglichen.';
   }}
+  if (active && status.paused) {{
+    message = 'Einrichtung pausiert. Mit „Weiter“ geht sie mit dem bisherigen Stand weiter.';
+  }}
   const confirmationLabel = status.followup ? ' · Feinprüfung der dritten Stelle: ' : ' · Bestätigungen: ';
   const detail = 'Bilder geprüft: ' + status.tested +
     ' · Rahmen getestet: ' + status.attempts +
@@ -4446,6 +4491,10 @@ function refreshCalibration(status) {{
   }}
   document.querySelector('#calibration-overview-state').textContent =
     message + (!background && active && status.confirmations ? ' · ' + status.confirmations + '/' + status.required : '');
+  // 0.7.36: pause and stop right where the running setup is shown.
+  document.querySelector('#calibration-run-actions').hidden = !active || background || !!status.automatic;
+  document.querySelector('#calibration-pause').hidden = !!status.paused;
+  document.querySelector('#calibration-resume').hidden = !status.paused;
   // Full calibration steps stay visible on Overview only until the first seven
   // digits have been saved. The optional eighth digit must not hide normal activity.
   document.querySelector('.activity-status').hidden = active && !background;
@@ -6727,6 +6776,7 @@ def start_panel(
                 calibration_restore_hidden="" if has_calibration_backup and has_calibration_backup() else "hidden",
                 self_repair_checked="checked" if auto_rules.get("self_repair_enabled") else "",
                 extra_readers_checked="checked" if auto_rules.get("extra_readers_enabled", True) is not False else "",
+                power_saving_checked="checked" if auto_rules.get("power_saving_enabled") is True else "",
                 wizard_fine_alignment_checked="checked" if setup_pending or auto_rules.get("fine_alignment_enabled") else "",
                 wizard_self_repair_checked="checked" if setup_pending or auto_rules.get("self_repair_enabled") else "",
                 calibration_min=MIN_IMAGE_LIMIT, calibration_max=MAX_IMAGES,
@@ -7033,7 +7083,7 @@ def start_panel(
             if path == "/kamera-ausrichten":
                 # 0.6.5: live picture with the light kept on while the camera is being hung up.
                 action = form.get("action", [""])[0]
-                if camera_alignment is None or action not in ("start", "picture", "stop", "controls", "set"):
+                if camera_alignment is None or action not in ("start", "picture", "stop", "controls", "set", "light-test"):
                     problem(400)
                     return
                 setting, wanted = form.get("key", [""])[0], form.get("value", [""])[0]
@@ -7540,7 +7590,7 @@ def start_panel(
                 action = field("action")
                 try:
                     if action not in ("start", "intensive", "cancel", "restore", "skip-verification", "confirm-reflection",
-                                      "mirror", "turn-left", "turn-right"):
+                                      "mirror", "turn-left", "turn-right", "pause", "resume"):
                         raise ValueError("Invalid calibration action")
                     starting = action in ("start", "intensive")
                     limit = int(field("image_limit", str(DEFAULT_LIMIT))) if starting else 0
@@ -7553,7 +7603,7 @@ def start_panel(
                                                    datetime.now(statistics_zone).strftime("%Y-%m-%dT%H:%M"),
                                                    rules["decimals"], rules["integer_digits"], rules["fraction_digits"])
                         control_calibration(action, 0, verification_id=field("glare_id"), reading=reading)
-                    elif action in ("mirror", "turn-left", "turn-right"):
+                    elif action in ("mirror", "turn-left", "turn-right", "pause", "resume"):
                         control_calibration(action, 0)
                     elif action == "skip-verification":
                         verification_id = field("verification_id")
@@ -7577,6 +7627,9 @@ def start_panel(
                         problem(409, "Die Einrichtung läuft nicht mehr. Starte sie neu, um das Bild zu drehen oder zu spiegeln.",
                                 "The setup is no longer running. Start it again to turn or mirror the picture.")
                         return
+                    if action in ("pause", "resume"):
+                        problem(409, "Die Einrichtung läuft nicht mehr.", "The setup is no longer running.")
+                        return
                     if action == "intensive":
                         problem(400, "Für die Feinprüfung muss ein Ziffernrahmen gespeichert und die Automatik aktiv sein.",
                                 "The fine check needs a saved digit crop and enabled automatic checks.")
@@ -7590,7 +7643,8 @@ def start_panel(
                 saved = ("crop-restored" if action == "restore" else "turn" if action in ("turn-left", "turn-right")
                          else action if action == "mirror" else "calibration")
                 view = ("overview" if action in ("start", "intensive", "skip-verification", "confirm-reflection",
-                                                 "mirror", "turn-left", "turn-right") else "settings")
+                                                 "mirror", "turn-left", "turn-right", "pause", "resume")
+                        or field("view") == "overview" else "settings")
                 self.redirect(f"?saved={saved}&ui={view}" + keep_mode)
                 return
             if path == "/ziffernrahmen":
@@ -7739,6 +7793,8 @@ def start_panel(
                                          **experiment_settings(field),
                                          **({"extra_readers_enabled": field("extra_readers_enabled") == "1"}
                                             if field("extra_readers_option_present") == "1" else {}),
+                                         **({"power_saving_enabled": field("power_saving_enabled") == "1"}
+                                            if field("power_saving_option_present") == "1" else {}),
                                          "reflection_suggestion_hidden": field("reflection_suggestion_hidden") == "1",
                                          "quality_hint_hidden": field("quality_hint_hidden") == "1",
                                          "polarity": polarity[0], "crop_mode": crop_mode[0],

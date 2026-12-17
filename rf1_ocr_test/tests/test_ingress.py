@@ -90,6 +90,11 @@ class IngressFixture(TestCase):
                 raise ValueError("Verification is no longer pending")
             self.calibration.update(state="saved_without_verification", skip_verification_id=None)
             return
+        if action in ("pause", "resume"):
+            if not self.calibration or self.calibration.get("state") not in ("waiting", "testing"):
+                raise ValueError("No running setup to pause")
+            self.calibration["paused"] = action == "pause"
+            return
         self.calibration = {"state": "waiting" if action in ("start", "setup", "intensive") else "cancelled",
                             "action": action,
                             "limit": limit, "tested": 0, "confirmations": 0, "required": 3,

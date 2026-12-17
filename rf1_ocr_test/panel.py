@@ -64,6 +64,8 @@ from meter_learning import suggest_single_digit_box
 from notification_settings import notification_rules
 from source_settings import CAMERA, CameraOffline, source_check_key, source_rules
 from kit_camera import EXTRAS as KIT_EXTRAS
+# 0.7.35: picture settings of the camera that may be changed while aligning (as in run.py).
+ALIGNMENT_CONTROL_KEYS = ("flash", "exposure", "gain", "brightness", "auto_exposure", "flip", "mirror")
 
 SUPERVISOR_ADDRESS = "172.30.32.2"
 # Installer page for the ready-made meter camera firmware (esphome/ in the repository).
@@ -404,6 +406,11 @@ input{{font:inherit;border-radius:.55rem;padding:.62rem .8rem;min-height:2.55rem
 .crop-draw{{grid-column:1/-1;padding:.85rem;border:1px solid var(--edge);border-radius:.65rem}}
 .crop-draw > p{{margin:.3rem 0 .7rem}}
 .crop-actions{{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.55rem}}
+.alignment-controls{{display:grid;gap:.5rem;max-width:36rem;margin:.5rem 0}}
+.alignment-control{{display:grid;grid-template-columns:minmax(6.5rem,1fr) minmax(0,2fr) 2.8rem;align-items:center;gap:.6rem;min-height:2.75rem}}
+.alignment-control input[type=range]{{width:100%;min-width:0}}
+.alignment-control input[type=checkbox]{{justify-self:start;width:1.4rem;height:1.4rem}}
+.alignment-control output{{text-align:right;font-variant-numeric:tabular-nums}}
 .discovered-row{{display:flex;gap:.5rem;align-items:flex-end}}.discovered-row label{{flex:1 1 auto;min-width:0}}.discovered-row select{{width:100%}}.icon-refresh,form:not(.language-bar) button.icon-refresh{{flex:0 0 44px;width:44px;min-width:44px;max-width:44px;height:44px;min-height:44px;padding:0;font-size:1.2rem}}
 .crop-reset{{background:transparent}}
 .crop-draw-image{{position:relative;max-width:700px;touch-action:none;user-select:none;cursor:crosshair}}
@@ -1257,6 +1264,11 @@ name: Zählerstand (OCR)</code></pre>
 <div><dt>Helligkeit</dt><dd id="alignment-brightness">–</dd></div>
 <div><dt>Kontrast</dt><dd id="alignment-contrast">–</dd></div>
 </dl>
+<div id="alignment-controls" hidden>
+<h4>Licht und Bild der Kamera</h4>
+<p class="settings-note">Diese Einstellungen gelten sofort und bleiben in der Kamera gespeichert. Belichtung und Verstärkung wirken nur, wenn die automatische Belichtung aus ist. Nach „Bild umdrehen“ oder „Bild spiegeln“ bitte die Selbsteinrichtung neu starten.</p>
+<div id="alignment-control-list" class="alignment-controls"></div>
+</div>
 </details>
 <details id="camera-firmware">
 <summary>Zählerkamera-Firmware</summary>
@@ -3201,14 +3213,58 @@ const alignmentStop = document.querySelector('#alignment-stop');
 const alignmentStatus = document.querySelector('#alignment-status');
 const alignmentImage = document.querySelector('#alignment-image');
 let alignmentTimer = 0;
-async function alignmentCall(action) {{
+async function alignmentCall(action, extra = {{}}) {{
   const body = new URLSearchParams({{action, csrf: document.querySelector('#auto-form input[name="csrf"]').value, lang,
-                                    mode: document.querySelector('#auto-form input[name="mode"]').value}});
+                                    mode: document.querySelector('#auto-form input[name="mode"]').value, ...extra}});
   const response = await fetch('kamera-ausrichten', {{method: 'POST', body}});
   if (!response.ok) throw new Error(String(response.status));
   return response.json();
 }}
+// 0.7.35: the camera's own picture settings (exposure, gain, flash …), shown while aligning.
+const alignmentControlNames = [['flash', 'Blitz-Helligkeit'], ['auto_exposure', 'Automatische Belichtung'],
+  ['exposure', 'Belichtung'], ['gain', 'Verstärkung'], ['brightness', 'Helligkeit'],
+  ['flip', 'Bild umdrehen'], ['mirror', 'Bild spiegeln']];
+function showAlignmentControls(controls) {{
+  const box = document.querySelector('#alignment-controls');
+  const list = document.querySelector('#alignment-control-list');
+  list.replaceChildren();
+  for (const [key, name] of alignmentControlNames) {{
+    const control = (controls || {{}})[key];
+    if (!control) continue;
+    const row = document.createElement('label');
+    row.className = 'alignment-control';
+    row.dataset.key = key;
+    const title = Object.assign(document.createElement('span'), {{textContent: name}});
+    const input = document.createElement('input');
+    const shown = document.createElement('output');
+    if (control.kind === 'switch') {{
+      input.type = 'checkbox';
+      input.checked = control.value === true;
+    }} else {{
+      Object.assign(input, {{type: 'range', min: control.min, max: control.max, step: control.step}});
+      input.value = control.value;
+      shown.textContent = String(control.value);
+      input.addEventListener('input', () => {{ shown.textContent = input.value; }});
+    }}
+    input.addEventListener('change', async () => {{
+      const value = control.kind === 'switch' ? (input.checked ? '1' : '0') : input.value;
+      try {{
+        showAlignmentControls((await alignmentCall('set', {{key, value}})).controls);
+      }} catch (error) {{
+        alignmentStatus.textContent = 'Die Einstellung ließ sich nicht ändern.';
+        loadAlignmentControls();
+      }}
+    }});
+    row.append(title, input, shown);
+    list.append(row);
+  }}
+  box.hidden = !list.children.length;
+}}
+async function loadAlignmentControls() {{
+  try {{ showAlignmentControls((await alignmentCall('controls')).controls); }} catch (_) {{ showAlignmentControls({{}}); }}
+}}
 function alignmentEnded(message) {{
+  document.querySelector('#alignment-controls').hidden = true;
   clearTimeout(alignmentTimer);
   alignmentTimer = 0;
   alignmentStart.hidden = false;
@@ -3247,6 +3303,7 @@ alignmentStart.addEventListener('click', async () => {{
   alignmentStart.hidden = true;
   alignmentStop.hidden = false;
   alignmentTimer = setTimeout(alignmentPicture, 1200);
+  loadAlignmentControls();
 }});
 alignmentStop.addEventListener('click', async () => {{
   alignmentEnded('Beendet. Das Licht ist aus, die Prüfungen laufen weiter.');
@@ -6976,12 +7033,23 @@ def start_panel(
             if path == "/kamera-ausrichten":
                 # 0.6.5: live picture with the light kept on while the camera is being hung up.
                 action = form.get("action", [""])[0]
-                if camera_alignment is None or action not in ("start", "picture", "stop"):
+                if camera_alignment is None or action not in ("start", "picture", "stop", "controls", "set"):
+                    problem(400)
+                    return
+                setting, wanted = form.get("key", [""])[0], form.get("value", [""])[0]
+                if action == "set" and (setting not in ALIGNMENT_CONTROL_KEYS
+                                        or not re.fullmatch(r"-?\d{1,5}(?:\.\d{1,3})?", wanted)):
                     problem(400)
                     return
                 try:
-                    outcome = camera_alignment(action)
+                    outcome = camera_alignment(action, setting, wanted) if action == "set" else camera_alignment(action)
+                except LookupError:
+                    problem(404, "Diese Einstellung hat die Kamera nicht.", "The camera has no such setting.")
+                    return
                 except ValueError:
+                    if action == "set":
+                        problem(400, "Der Wert liegt außerhalb des erlaubten Bereichs.", "The value is out of range.")
+                        return
                     problem(400, "Das Ausrichten braucht eine Kamera aus Home Assistant als Bildquelle.",
                             "Aligning needs a Home Assistant camera as image source.")
                     return

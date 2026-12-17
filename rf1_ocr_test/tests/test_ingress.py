@@ -130,7 +130,7 @@ class IngressFixture(TestCase):
             automatic_preview=self.automatic_preview, get_activity=lambda: dict(self.activity),
             discover_sources=lambda: self.suggestions,
             get_wizard_image=wizard_image,
-            camera_alignment=lambda action: self.camera_alignment(action),
+            camera_alignment=lambda action, *more: self.camera_alignment(action, *more),
             test_source_image=getattr(self, "test_source", None),
             get_calibration=lambda: self.calibration, control_calibration=self.control_calibration,
             get_calibration_image=lambda kind, version: self.calibration_images.get((kind, version)),

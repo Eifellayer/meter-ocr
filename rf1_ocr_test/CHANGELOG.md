@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.35 – 17.12.2026
+
+- **Beim Ausrichten der Kamera lassen sich Licht und Bild einstellen.** Unter „Werkzeuge → Kamera ausrichten“ erscheinen neben dem Live-Bild jetzt Regler und Schalter für die Kamera selbst: Helligkeit des Blitzes, automatische Belichtung, Belichtung, Verstärkung, Helligkeit sowie Bild umdrehen und Bild spiegeln. Jede Änderung gilt sofort und ist im Live-Bild zu sehen. Die App findet diese Einstellungen selbst am Gerät der Kamera in Home Assistant; angezeigt wird nur, was die Kamera anbietet. Belichtung und Verstärkung wirken nur bei ausgeschalteter automatischer Belichtung; nach Umdrehen oder Spiegeln die Selbsteinrichtung neu starten.
+- *English:* While aligning the camera, its light and picture can now be adjusted. “Tools → Align the camera” shows sliders and switches for the camera itself next to the live picture: flash brightness, automatic exposure, exposure, gain, brightness, flip and mirror. Changes apply at once. The app finds these settings on the camera's device in Home Assistant and only shows what the camera offers.
+
 ## 0.7.34 – 17.12.2026
 
 - **Angezeigter Zählerstand springt nach einer verkürzten Prüfung nicht mehr zurück.** Sind die letzten Stellen gerade nicht lesbar, wird mit einer Nachkommastelle weniger geprüft und der gröbere Wert angezeigt. Las die nächste vollständige Prüfung knapp darunter, fiel der angezeigte Stand um diesen kleinen Betrag zurück. Er bleibt jetzt stehen, bis eine Ablesung ihn erreicht. Der gebuchte Verbrauch war und ist davon nicht betroffen.

@@ -987,6 +987,13 @@ EN_UI = {
     "Schärfe (höher ist besser)": "Sharpness (higher is better)",
     "'Live-Bild läuft. Das Licht bleibt an.'": "'Live picture running. The light stays on.'",
     "'Das Ausrichten wurde beendet.'": "'Aligning has ended.'",
+    "<h4>Licht und Bild der Kamera</h4>": "<h4>Light and picture of the camera</h4>",
+    "Diese Einstellungen gelten sofort und bleiben in der Kamera gespeichert. Belichtung und Verstärkung wirken nur, wenn die automatische Belichtung aus ist. Nach „Bild umdrehen“ oder „Bild spiegeln“ bitte die Selbsteinrichtung neu starten.":
+        "These settings apply at once and stay stored in the camera. Exposure and gain only take effect while automatic exposure is off. After “Flip picture” or “Mirror picture”, please start the self-setup again.",
+    "'Blitz-Helligkeit'": "'Flash brightness'", "'Automatische Belichtung'": "'Automatic exposure'",
+    "'Belichtung'": "'Exposure'", "'Verstärkung'": "'Gain'", "'Helligkeit'": "'Brightness'",
+    "'Bild umdrehen'": "'Flip picture'", "'Bild spiegeln'": "'Mirror picture'",
+    "'Die Einstellung ließ sich nicht ändern.'": "'The setting could not be changed.'",
     "'Kein Bild von der Kamera. Neuer Versuch …'": "'No picture from the camera. Trying again …'",
     "'Licht wird eingeschaltet …'": "'Switching the light on …'",
     "'Gerade läuft die Selbsteinrichtung. Bitte danach noch einmal starten.'": "'The self-setup is running. Please start again afterwards.'",

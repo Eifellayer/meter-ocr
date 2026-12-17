@@ -12,6 +12,7 @@ from itertools import chain
 import json
 import os
 from pathlib import Path
+import math
 import re
 import signal
 from statistics import median
@@ -797,6 +798,104 @@ def alignment_lights(state, source, token, on, *, post=None):
         except OSError as error:
             print(f"Licht zum Ausrichten konnte nicht geschaltet werden: {type(error).__name__}")
     return done
+
+
+# 0.7.35: the camera's own picture settings, shown while aligning. Found among the entities of
+# the camera's Home Assistant device by domain and name, nothing is configured.
+ALIGNMENT_CONTROLS_TEMPLATE = (
+    "{% set d = device_id('CAMERA') %}{% set ns = namespace(items=[]) %}"
+    "{% for e in (device_entities(d) if d else []) %}{% if e.split('.')[0] in ('number', 'switch', 'light') %}"
+    "{% set ns.items = ns.items + [{'id': e, 'state': states(e), 'min': state_attr(e, 'min'), "
+    "'max': state_attr(e, 'max'), 'step': state_attr(e, 'step'), 'brightness': state_attr(e, 'brightness')}] %}"
+    "{% endif %}{% endfor %}{{ ns.items | tojson }}")
+ALIGNMENT_CONTROL_KINDS = (
+    ("flash", "light", re.compile(r".")),
+    ("exposure", "number", re.compile(r"belichtung|exposure")),
+    ("gain", "number", re.compile(r"verst(?:ae|a|ä)rkung|gain")),
+    ("brightness", "number", re.compile(r"helligkeit|brightness")),
+    ("auto_exposure", "switch", re.compile(r"automatische_belichtung|auto_?belichtung|auto_?exposure")),
+    ("flip", "switch", re.compile(r"umdrehen|flip")),
+    ("mirror", "switch", re.compile(r"spiegeln|mirror")),
+)
+ALIGNMENT_CONTROL_KEYS = tuple(key for key, _domain, _name in ALIGNMENT_CONTROL_KINDS)
+ALIGNMENT_ENTITY = re.compile(r"(?:number|switch|light)\.[a-z0-9_]+")
+
+
+def finite_number(value):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def alignment_controls(camera, token, *, post=None):
+    """Picture settings of the camera's own device: {key: {entity, kind, value, min, max, step}}.
+
+    Exposure, gain and brightness are numbers, automatic exposure, flip and mirror are switches,
+    the flash is the camera's light with its brightness. A camera without such entities gives {}.
+    """
+    if not camera or not CAMERA.fullmatch(camera):
+        return {}
+    try:
+        answer = (post or post_json)("http://supervisor/core/api/template", token,
+                                     {"template": ALIGNMENT_CONTROLS_TEMPLATE.replace("CAMERA", camera)})
+        items = json.loads(answer.decode("utf-8") if isinstance(answer, bytes) else str(answer or ""))
+    except (OSError, ValueError, UnicodeDecodeError) as error:
+        print(f"Einstellungen der Kamera konnten nicht ermittelt werden: {type(error).__name__}")
+        return {}
+    found = {}
+    for item in items if isinstance(items, list) else []:
+        entity = str(item.get("id") or "") if isinstance(item, dict) else ""
+        if not ALIGNMENT_ENTITY.fullmatch(entity) or item.get("state") in ("unavailable", "unknown", None):
+            continue
+        domain, name = entity.split(".", 1)
+        key = next((key for key, kind, pattern in ALIGNMENT_CONTROL_KINDS
+                    if kind == domain and pattern.search(name) and key not in found), None)
+        if key is None:
+            continue
+        if domain == "switch":
+            found[key] = {"entity": entity, "kind": "switch", "value": item.get("state") == "on"}
+        elif domain == "light":
+            level = finite_number(item.get("brightness"))
+            found[key] = {"entity": entity, "kind": "light", "min": 1, "max": 255, "step": 1,
+                          "value": round(level) if level is not None and item.get("state") == "on" else 0}
+        else:
+            value, low, high = (finite_number(item.get(name)) for name in ("state", "min", "max"))
+            step = finite_number(item.get("step")) or 1
+            if value is None or low is None or high is None or high <= low or step <= 0:
+                continue
+            found[key] = {"entity": entity, "kind": "number", "value": value, "min": low, "max": high, "step": step}
+    return found
+
+
+def set_alignment_control(camera, token, key, value, *, post=None):
+    """Set one picture setting of the camera's own device. Only an entity alignment_controls()
+    lists right now is touched. LookupError: no such setting; ValueError: value out of range."""
+    post = post or post_json
+    control = alignment_controls(camera, token, post=post).get(key)
+    if control is None:
+        raise LookupError("This camera has no such setting")
+    base = "http://supervisor/core/api/services"
+    if control["kind"] == "switch":
+        if value not in ("0", "1"):
+            raise ValueError("A switch is 0 or 1")
+        post(f"{base}/switch/turn_{'on' if value == '1' else 'off'}", token, {"entity_id": control["entity"]})
+        return True
+    number = finite_number(value)
+    if number is None or not control["min"] <= number <= control["max"]:
+        raise ValueError("Value out of range")
+    if control["kind"] == "light":
+        post(f"{base}/light/turn_on", token, {"entity_id": control["entity"], "brightness": round(number)})
+    else:
+        post(f"{base}/number/set_value", token, {"entity_id": control["entity"], "value": number})
+    return True
+
+
+def public_alignment_controls(controls):
+    """The settings for the web page, without entity names."""
+    return {key: {name: value for name, value in control.items() if name != "entity"}
+            for key, control in controls.items()}
 
 
 def capture_light(source, camera, token, *, post=None):
@@ -3214,8 +3313,9 @@ def main():
             alignment["lights"] = {}
             debug_log.record(kind="alignment", state="ended")
 
-    def control_alignment(action):
-        """start / picture / stop. "picture" returns (jpeg, values) and keeps the mode alive."""
+    def control_alignment(action, key=None, value=None):
+        """start / picture / stop / controls / set. "picture" returns (jpeg, values) and keeps the
+        mode alive; "controls" lists the camera's picture settings, "set" changes one (0.7.35)."""
         source = get_source()[0] or {}
         camera = source.get("camera") or ""
         if action == "stop":
@@ -3235,6 +3335,12 @@ def main():
         if not alignment["until"]:
             raise RuntimeError("Alignment is not active")
         alignment["until"] = now + ALIGNMENT_IDLE_SECONDS
+        if action in ("controls", "set"):
+            if action == "set":
+                set_alignment_control(camera, token, key, value)
+                debug_log.record(kind="alignment", state="setting", key=key)
+                time.sleep(.4)  # the camera reports its new state a moment later
+            return {"active": True, "controls": public_alignment_controls(alignment_controls(camera, token))}
         if not alignment["lights"].get("switch") and now - alignment["light_at"] >= ALIGNMENT_LIGHT_REPEAT:
             alignment_lights(alignment["lights"], source, token, True)
             alignment["light_at"] = now

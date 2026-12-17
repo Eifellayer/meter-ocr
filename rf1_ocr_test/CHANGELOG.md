@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.33 – 17.12.2026
+
+- **Einrichtung findet auch Zählwerke ohne Stege und klein abgebildete Zählwerke.** Die Suche nach Fensterleisten braucht dunkle Stege zwischen den Ziffern. Manche Wasserzähler zeigen ihre Ziffern aber auf einem durchgehenden hellen Streifen, bei anderen sind die Stege im Kamerabild nur haarfein, und aus größerem Abstand ist das Zählwerk sehr klein. Die Einrichtung mit eingegebenem Zählerstand sucht jetzt zusätzlich nach einer Reihe gleich großer Zeichen in gleichem Abstand, über und unter der eine Kante läuft – dunkle Ziffern auf hellen Rollen, helle Ziffern auf dunklen Rollen oder die hellen Fenster selbst, in jeder Drehung. Eng gesetzter Aufdruck, lange Textzeilen und Strichcodes zählen nicht. Die Suche wurde an Fotos vieler Wasserzähler verschiedener Bauarten erprobt und findet das Zählwerk dort deutlich öfter als bisher.
+- *English:* Setup now also finds counters without bars between the digits and counters that appear small in the picture. In addition to the window strip search, the setup with an entered reading looks for a row of equally sized, equally spaced characters with an edge running above and below it – dark digits on light rollers, light digits on dark rollers, or the light windows themselves, at any rotation. Tightly set print, long text lines and barcodes do not count.
+
 ## 0.7.32 – 17.12.2026
 
 - **Suche nach Fensterleisten an vielen Wasserzählern geprüft und verbessert.** Die Suche aus 0.7.31 wurde an Fotos vieler Wasserzähler verschiedener Bauarten erprobt. Sie findet das Zählwerk jetzt auch, wenn etwas Dunkles daran anstößt (Rand des Gehäuses, Kabel, Schatten) oder die Kamera schräg darauf schaut: Gezählt werden nur gleich weit auseinanderliegende Stege, und es werden mehrere Richtungen geprüft. Zusätzlich müssen die Fenster zwischen den Stegen deutlich heller sein als die Stege und untereinander ähnlich hell. Damit fallen Fehltreffer auf Rohrisolierung, Schatten und Aufdruck weg.

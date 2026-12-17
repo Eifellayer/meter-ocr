@@ -995,6 +995,37 @@ EN_UI = {
     "'Bild umdrehen'": "'Flip picture'", "'Bild spiegeln'": "'Mirror picture'",
     "'Die Einstellung ließ sich nicht ändern.'": "'The setting could not be changed.'",
     "'Kein Bild von der Kamera. Neuer Versuch …'": "'No picture from the camera. Trying again …'",
+    # 0.7.36
+    "Hält die Einrichtung an. Mit „Weiter“ geht sie mit dem bisherigen Stand weiter.":
+        "Halts the setup. “Continue” goes on with everything found so far.",
+    "▶ Weiter": "▶ Continue", "⏹ Stopp": "⏹ Stop", "Bricht die Einrichtung ab.": "Cancels the setup.",
+    "'Einrichtung pausiert. Mit „Weiter“ geht sie mit dem bisherigen Stand weiter.'":
+        "'Setup paused. “Continue” goes on with everything found so far.'",
+    "Energiesparmodus (für kleine Rechner)": "Power-saving mode (for small machines)",
+    "Die App rechnet deutlich weniger: Sie liest die Ziffern nacheinander statt gleichzeitig, prüft höchstens alle 15 Minuten, lässt Zusatzarbeiten in den Pausen weg und macht in der Selbsteinrichtung längere Pausen zwischen den Bildern. Einrichtung und Feinsuche dauern dadurch länger.":
+        "The app computes much less: it reads the digits one after the other instead of side by side, checks every 15 minutes at most, leaves out extra work between the checks and pauses longer between the pictures of the self-setup. Setup and fine search take longer that way.",
+    "Macht ein Bild ohne und eines mit Licht und vergleicht beide. Dauert einige Sekunden.":
+        "Takes one picture without and one with the light and compares them. Takes a few seconds.",
+    ">Licht testen</button>": ">Test the light</button>",
+    "'Das Licht funktioniert: Das Bild wird damit deutlich heller.'": "'The light works: the picture gets clearly brighter with it.'",
+    "'Das Licht funktioniert, macht aber einen hellen Fleck im Bild. Kamera oder Licht etwas schräger stellen oder die Blitz-Helligkeit verringern.'":
+        "'The light works but leaves a bright spot in the picture. Tilt the camera or the light a little or lower the flash brightness.'",
+    "'Das Licht geht an, das Bild bleibt aber dunkel. Licht näher an den Zähler bringen oder heller stellen.'":
+        "'The light comes on but the picture stays dark. Move the light closer to the meter or make it brighter.'",
+    "'Mit und ohne Licht sieht das Bild fast gleich aus. Es ist entweder schon hell genug, oder das Licht geht nicht an.'":
+        "'The picture looks almost the same with and without the light. Either it is bright enough already or the light does not come on.'",
+    "'Das Licht bringt nichts: Das Bild bleibt dunkel. Bitte Licht, Kabel und die Einstellung „Externes Licht“ prüfen.'":
+        "'The light has no effect: the picture stays dark. Please check the light, the cable and the setting “External light”.'",
+    "'Es ist kein Licht eingerichtet. Unter „Bildquelle“ den Blitz der Kamera einschalten oder ein externes Licht eintragen.'":
+        "'No light is set up. Switch on the camera flash under “Image source” or enter an external light.'",
+    "'Die Kamera hat kein Bild geliefert. Bitte die Bildquelle prüfen.'": "'The camera delivered no picture. Please check the image source.'",
+    "'Getestet: externes Licht.'": "'Tested: external light.'", "'Getestet: Blitz der Kamera.'": "'Tested: camera flash.'",
+    "'Lichttest läuft …'": "'Light test running …'",
+    "'Helligkeit ohne Licht: '": "'Brightness without light: '", "'mit Licht: '": "'with light: '",
+    "'Gerade läuft das Ausrichten oder die Selbsteinrichtung. Bitte danach noch einmal testen.'":
+        "'Aligning or the self-setup is running. Please test again afterwards.'",
+    "'Der Lichttest braucht eine Kamera aus Home Assistant als Bildquelle.'": "'The light test needs a Home Assistant camera as image source.'",
+    "'Der Lichttest hat nicht geklappt. Bitte die Kamera prüfen.'": "'The light test did not work. Please check the camera.'",
     "'Licht wird eingeschaltet …'": "'Switching the light on …'",
     "'Gerade läuft die Selbsteinrichtung. Bitte danach noch einmal starten.'": "'The self-setup is running. Please start again afterwards.'",
     "'Das Ausrichten braucht eine Kamera aus Home Assistant als Bildquelle.'": "'Aligning needs a Home Assistant camera as image source.'",

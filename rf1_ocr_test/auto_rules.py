@@ -61,6 +61,7 @@ def default_rules(options):
                   "intensive_agreement": DEFAULT_INTENSIVE_AGREEMENT,
                   "precision_mode": default_decimals == 3, "fine_alignment_enabled": False, "adaptive_interval_enabled": True, "self_repair_enabled": False,
                   "experiments_enabled": False, "experiments": {}, "extra_readers_enabled": True,
+                  "power_saving_enabled": False,
                   "reflection_estimate_enabled": False, "reflection_suggestion_hidden": False,
             "quality_hint_hidden": False, "image_mirrored": False, "image_rotation": 0,
             "hidden_digit_prompt_hidden": False,
@@ -185,6 +186,8 @@ def stored_rules(saved_rules, options):
                       "experiments": valid_experiments(saved_rules.get("experiments")),
                       # 0.6.8: on unless switched off (also for installations from before 0.6.8).
                       "extra_readers_enabled": saved_rules.get("extra_readers_enabled") is not False,
+                      # 0.7.36: less computing for small machines, off unless switched on.
+                      "power_saving_enabled": saved_rules.get("power_saving_enabled") is True,
                       "reflection_estimate_enabled": saved_rules.get("reflection_estimate_enabled") is True,
                       "reflection_suggestion_hidden": saved_rules.get("reflection_suggestion_hidden") is True,
                 "quality_hint_hidden": saved_rules.get("quality_hint_hidden") is True,
@@ -257,6 +260,8 @@ def changed_rules(auto_rules, values):
                      "experiments": valid_experiments(values.get("experiments", auto_rules.get("experiments"))),
                      "extra_readers_enabled": values.get("extra_readers_enabled",
                                                          auto_rules.get("extra_readers_enabled")) is not False,
+                     "power_saving_enabled": values.get("power_saving_enabled",
+                                                        auto_rules.get("power_saving_enabled")) is True,
                      "reflection_estimate_enabled": reflection_estimate_enabled,
                      "reflection_suggestion_hidden": reflection_suggestion_hidden,
                      "quality_hint_hidden": values.get("quality_hint_hidden", auto_rules.get("quality_hint_hidden")) is True,

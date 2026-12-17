@@ -601,6 +601,7 @@ font:700 clamp(1.7rem,7.5vw,3rem)/1 ui-monospace,"SF Mono","Cascadia Mono",Menlo
 background:linear-gradient(#0d141a,#26323b 48%,#0d141a);color:#f4f7f9;box-shadow:inset 0 .08em .12em #0009,inset 0 -.08em .12em #0009,0 1px 0 light-dark(#fff,#ffffff14)}}
 .odometer .roller::after{{content:"";position:absolute;inset:48% 0 auto;height:1px;background:#0006}}
 .odometer .roller.fraction{{background:linear-gradient(#5d1116,#b3262e 48%,#5d1116)}}
+.odometer .roller.pointer{{min-width:.9em;font-size:.82em;align-self:end;border-radius:50% 50% .16em .16em}}
 .odometer .roller.unclear{{color:#ffcf53;background:linear-gradient(#3a2c06,#6d5410 48%,#3a2c06)}}
 .odometer .separator{{align-self:end;padding:0 .02em;color:var(--muted)}}
 .odometer .unit{{align-self:end;margin-left:.35rem;font:600 .38em/1.4 system-ui,sans-serif;color:var(--muted)}}
@@ -1107,6 +1108,10 @@ body{{max-width:100rem}}
 </details>
 <p class="legend" id="preview-legend" {preview_legend_hidden}><span class="green-key">Grün:</span> Ziffer gelesen · <span class="yellow-key">Gelb:</span> Ziffer schwankte zwischen OCR-Versuchen oder wurde aus mehreren Versuchen zusammengesetzt · <span class="red-key">Rot:</span> Ziffer weiterhin unklar · <span class="grey-key">Grau:</span> Stelle wurde nicht verglichen (z. B. drehende letzte Rolle). Die Farben zeigen OCR-Sicherheit, nicht die Übereinstimmung mit dem Referenzstand. Ohne automatisch erkannte Ziffernrahmen sind die Bereiche nur näherungsweise aufgeteilt.</p>
 </div>
+<figure class="pointer-figure" id="pointer-figure" hidden>
+<figcaption><strong>Kleine Zeiger</strong> So sieht die App die kleinen Zeiger bei der letzten Prüfung: jeder grüne Kreis ist eine erkannte Messuhr, der Strich darin ihr Zeiger. Daneben steht, die wievielte Nachkommastelle die Messuhr ist, und die Stellung des Zeigers mit einer Nachkommastelle. Oben links steht der Stand, den Rollen und Zeiger zusammen ergeben. Steht ein Zeiger kurz vor einer Zahl (zum Beispiel 3,9), zählt noch die Zahl davor, bis der nächstfeinere Zeiger seine Runde beendet hat. Zählerstand und Verbrauch zählen mit den Zeigern auf den Liter genau. Geprüft wird weiter über die Rollen; findet die App die Zeiger einmal nicht, bleibt der letzte genaue Wert stehen.</figcaption>
+<img id="pointer-picture" alt="Kleine Zeiger des Zählers mit eingezeichneter Erkennung">
+</figure>
 </div>
 </div>
 </details>
@@ -1165,10 +1170,6 @@ body{{max-width:100rem}}
 <table><thead><tr><th>Versuch</th><th>Erkannter Stand</th></tr></thead><tbody></tbody></table>
 </details>
 <p class="settings-note frames-note" id="frames-note-overview">{frames_note}</p>
-<figure class="pointer-figure" id="pointer-figure" hidden>
-<figcaption><strong>Kleine Zeiger</strong> So sieht die App die kleinen Zeiger bei der letzten Prüfung: jeder grüne Kreis ist eine erkannte Messuhr, der Strich darin ihr Zeiger. Daneben steht, die wievielte Nachkommastelle die Messuhr ist, und die Stellung des Zeigers mit einer Nachkommastelle. Oben links steht der Stand, den Rollen und Zeiger zusammen ergeben. Steht ein Zeiger kurz vor einer Zahl (zum Beispiel 3,9), zählt noch die Zahl davor, bis der nächstfeinere Zeiger seine Runde beendet hat. Zählerstand und Verbrauch zählen mit den Zeigern auf den Liter genau. Geprüft wird weiter über die Rollen; findet die App die Zeiger einmal nicht, bleibt der letzte genaue Wert stehen.</figcaption>
-<img id="pointer-picture" alt="Kleine Zeiger des Zählers mit eingezeichneter Erkennung">
-</figure>
 <section class="consumption-panel" aria-labelledby="consumption-title">
 <h2 id="consumption-title">Verbrauch</h2>
 <dl class="consumption-summary">
@@ -2754,6 +2755,8 @@ setupForm.querySelector('[name="fraction_digits"]').addEventListener('change', e
   const picture = figure.querySelector('img');
   picture.addEventListener('load', () => {{ figure.hidden = false; }});
   picture.src = 'zeiger.jpg?v=' + Date.now();
+  // 0.7.37: shown with the current check and renewed with it.
+  setInterval(() => {{ if (!document.hidden) picture.src = 'zeiger.jpg?v=' + Date.now(); }}, 60000);
 }})();
 // 0.7.9: the meter is described with three questions and large buttons; the camera picture is
 // shown beside the digit count. 0.7.4: a water meter, and every counter with pointer dials,
@@ -4140,7 +4143,11 @@ function renderRejectedCandidates(list, rejected) {{
 }}
 // "Die letzten Leseversuche" (0.4.0): the attempts of the last finished check stay visible
 // and open until the next check starts; closing it is remembered like the check details.
-const lastReadingsKey = 'rf1-last-readings';
+// 0.7.37: kept per meter. All meters share one address in the browser, so with one common key
+// the page of one meter showed the attempts of another.
+const meterSlot = (location.pathname.match(/[/]z([0-9]+)[/][^/]*$/) || [])[1] || '1';
+const lastReadingsKey = 'rf1-last-readings-z' + meterSlot;
+try {{ localStorage.removeItem('rf1-last-readings'); }} catch (error) {{}}
 function rememberDetailsState(details, key) {{
   if (details.dataset.toggleBound) return;
   details.dataset.toggleBound = '1';
@@ -5152,12 +5159,14 @@ manualForm.addEventListener('invalid', () => {{
 tick(); setInterval(tick, 1000);
 const automaticBanner = document.querySelector('#automatic-banner');
 let filledSlots = [];
+// 0.7.37: decimals read from the small pointers of a water meter, shown behind the rollers.
+let pointerDecimals = '';
 function renderOdometer(reading) {{
   const box = document.querySelector('#meter-odometer');
   const text = String(reading || '').trim();
   // Rollers beyond the compared decimal places are not needed and not shown (0.5.0).
   const shown = Number.isInteger(configuredDecimals) ? configuredDecimals : 9;
-  const key = text + '|' + shown + '|' + filledSlots.join(',');
+  const key = text + '|' + shown + '|' + filledSlots.join(',') + '|' + pointerDecimals;
   if (box.dataset.rendered === key) return;
   box.dataset.rendered = key;
   box.setAttribute('aria-label', (lang === 'en' ? 'Meter reading ' : 'Zählerstand ') + (text || '–'));
@@ -5186,6 +5195,20 @@ function renderOdometer(reading) {{
     separator.className = 'separator';
     separator.textContent = lang === 'en' ? '.' : ',';
     cells.push(separator, ...Array.from(fraction, char => roller(char, true)));
+  }}
+  if (!fraction && pointerDecimals && /^[0-9]+$/.test(whole)) {{
+    const separator = document.createElement('span');
+    separator.className = 'separator';
+    separator.textContent = lang === 'en' ? '.' : ',';
+    cells.push(separator, ...Array.from(pointerDecimals, char => {{
+      const cell = document.createElement('span');
+      cell.className = 'roller fraction pointer';
+      cell.title = lang === 'en' ? 'Read from the small pointers' : 'Von den kleinen Zeigern abgelesen';
+      cell.textContent = char;
+      return cell;
+    }}));
+    box.setAttribute('aria-label', (lang === 'en' ? 'Meter reading ' : 'Zählerstand ') + whole +
+      (lang === 'en' ? '.' : ',') + pointerDecimals);
   }}
   const unit = document.createElement('span');
   unit.className = 'unit';
@@ -5640,6 +5663,7 @@ async function refreshAutomatic() {{
     if (detail.textContent !== sample.detail) detail.textContent = sample.detail;
     updateBannerVisibility();
     document.querySelector('#automatic-ocr').textContent = sample.ocr;
+    pointerDecimals = /^[0-9]{{1,4}}$/.test(sample.pointer_decimals || '') ? sample.pointer_decimals : '';
     const activityStatus = document.querySelector('.activity-status');
     activityStatus.dataset.offline = 'false';
     activityStatus.dataset.state = sample.activity_state;
@@ -5879,6 +5903,21 @@ def experiment_options(auto_rules, language="de"):
         rows.append(f'<label class="experiment-option">{html.escape(label)}\n'
                     f'<select name="experiment_{name}">{experiment_level_options(shadow, language)}</select></label>')
     return "\n".join(rows)
+
+
+def pointer_decimals(history, ocr):
+    """The decimals read from the small pointers, for the shown reading (0.7.37), or "".
+
+    Only for a confirmed pointer reading that belongs to the whole cubic metres on the rollers.
+    """
+    known = history.get("pointer_reading") if isinstance(history, dict) else None
+    whole = str(ocr if ocr is not None else "")
+    if (not isinstance(known, dict) or type(known.get("published")) not in (int, float)
+            or "accepted_time" not in known or type(known.get("dials")) is not int
+            or not 1 <= known["dials"] <= 4 or not whole.isdigit()):
+        return ""
+    shown, _, fraction = f"{known['published']:.{known['dials']}f}".partition(".")
+    return fraction if int(shown) == int(whole) else ""
 
 
 def visible_reading(value, decimals):
@@ -6321,6 +6360,7 @@ def start_panel(
             "incident": incident,
             "ocr": (visible_reading(history["ocr_value"], shown_decimals)
                     if history.get("ocr_value") is not None else "–"),
+            "pointer_decimals": pointer_decimals(history, history.get("ocr_value")),
             "reference": str(history["last_reference"]) if history.get("last_reference") is not None else "–",
             "reference_time": history.get("last_reference_time"),
             "reference_is_fallback": history.get("last_reference_is_fallback", False),

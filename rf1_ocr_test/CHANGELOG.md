@@ -2,6 +2,13 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.37 – 18.12.2026
+
+- **Zählerstand mit den Stellen der kleinen Zeiger.** Bei Zählern mit kleinen Zeigern (meist Wasserzähler) zeigt die Übersicht hinter den Rollen jetzt auch die Nachkommastellen, die von den Zeigern abgelesen wurden, zum Beispiel 00504,4317 m³ statt nur 00504 m³. Angezeigt werden sie nur, wenn die Zeigerablesung bestätigt ist und zu den Rollen passt.
+- **„Die letzten Leseversuche“ gehören jetzt zum richtigen Zähler.** Bei mehreren Zählern merkte sich die Seite die Leseversuche für alle Zähler an derselben Stelle. Dadurch standen beim einen Zähler die Versuche eines anderen. Jeder Zähler hat jetzt seinen eigenen Merkplatz.
+- **Bild der kleinen Zeiger bei der aktuellen Prüfung.** Das Bild mit den erkannten Zeigern steht jetzt im Bereich „Aktuelle Prüfung“ direkt unter dem Testbild und erneuert sich von selbst.
+- *English:* On meters with small pointers the overview now shows the decimals read from the pointers behind the rollers (for example 00504.4317 m³). “Latest reading attempts” are now remembered per meter; with several meters one page could show the attempts of another meter. The picture of the recognised pointers moved into “Current check” below the test picture and refreshes by itself.
+
 ## 0.7.36 – 17.12.2026
 
 - **Selbsteinrichtung speichert keinen Rahmen mehr, dessen Lesungen nicht zusammenpassen.** Zwei Lesungen desselben Rahmens, die weiter auseinanderliegen, als der höchste Durchfluss erlaubt, bestätigen sich nicht mehr gegenseitig. Vor dem Speichern wird der Stand außerdem mit dem zuletzt gezählten Stand verglichen, auch wenn die Statistik beim Zurücksetzen behalten wurde. Passt er nicht, wird der Rahmen verworfen und die Suche geht weiter; das gilt auch für den zuletzt bestätigten Rahmen und für das vorläufige Speichern bei stehendem Zähler. Ein danach von Hand eingegebener Zählerstand geht vor.

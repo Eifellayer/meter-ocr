@@ -1857,6 +1857,9 @@ name: Zählerstand (OCR)</code></pre>
 <input type="hidden" name="power_saving_option_present" value="1">
 <label class="check-option" id="power-saving-option"><input type="checkbox" name="power_saving_enabled" value="1" {power_saving_checked}> Energiesparmodus (für kleine Rechner)</label>
 <p>Die App rechnet deutlich weniger: Sie liest die Ziffern nacheinander statt gleichzeitig, prüft höchstens alle 15 Minuten, lässt Zusatzarbeiten in den Pausen weg und macht in der Selbsteinrichtung längere Pausen zwischen den Bildern. Einrichtung und Feinsuche dauern dadurch länger.</p>
+<input type="hidden" name="mqtt_sensors_option_present" value="1">
+<label class="check-option" id="mqtt-sensors-option"><input type="checkbox" name="mqtt_sensors_enabled" value="1" {mqtt_sensors_checked}> Sensoren zusätzlich über MQTT anlegen (mit eindeutiger ID)</label>
+<p>Die App legt ihre Sensoren ein zweites Mal über den MQTT-Dienst von Home Assistant an. Diese Sensoren haben eine eindeutige ID: Du kannst sie in Home Assistant umbenennen, einem Bereich zuordnen oder ausblenden, und sie hängen an einem Gerät je Zähler. Ihr Name endet auf „_mqtt“. Die bisherigen Sensoren bleiben unverändert. Voraussetzung ist ein eingerichteter MQTT-Dienst (zum Beispiel Mosquitto). Nach dem Ausschalten verschwinden die zusätzlichen Sensoren wieder.</p>
 </details>
 <details class="help setup-help experiments-box" id="experiments-settings">
 <summary>Experimentelle Funktionen (Schattenbetrieb)</summary>
@@ -6817,6 +6820,7 @@ def start_panel(
                 self_repair_checked="checked" if auto_rules.get("self_repair_enabled") else "",
                 extra_readers_checked="checked" if auto_rules.get("extra_readers_enabled", True) is not False else "",
                 power_saving_checked="checked" if auto_rules.get("power_saving_enabled") is True else "",
+                mqtt_sensors_checked="checked" if auto_rules.get("mqtt_sensors_enabled") is True else "",
                 wizard_fine_alignment_checked="checked" if setup_pending or auto_rules.get("fine_alignment_enabled") else "",
                 wizard_self_repair_checked="checked" if setup_pending or auto_rules.get("self_repair_enabled") else "",
                 calibration_min=MIN_IMAGE_LIMIT, calibration_max=MAX_IMAGES,
@@ -7835,6 +7839,8 @@ def start_panel(
                                             if field("extra_readers_option_present") == "1" else {}),
                                          **({"power_saving_enabled": field("power_saving_enabled") == "1"}
                                             if field("power_saving_option_present") == "1" else {}),
+                                         **({"mqtt_sensors_enabled": field("mqtt_sensors_enabled") == "1"}
+                                            if field("mqtt_sensors_option_present") == "1" else {}),
                                          "reflection_suggestion_hidden": field("reflection_suggestion_hidden") == "1",
                                          "quality_hint_hidden": field("quality_hint_hidden") == "1",
                                          "polarity": polarity[0], "crop_mode": crop_mode[0],

@@ -86,6 +86,7 @@ import register_scan
 import meters
 import pointer_dials
 import leak_watch
+import mqtt_sensors
 from layout import (MANUAL_ROW_UNCLEAR, PARTLY_UNCLEAR, RAW_ROW_UNCLEAR, digit_row_tilt, fine_rotation as valid_fine_rotation, crop_coordinates, find_digit_row,
                     digit_box_settings, find_raw_digit_row, normalize_digit_boxes, glyph_clipped, glare_slots, roll_center, rotated_width, scale_digit_boxes, turn_crop)
 import digit_library
@@ -3057,6 +3058,8 @@ def core_backoff_active(now=None):
 
 def publish_state(url, payload, token):
     """Write one state to Home Assistant; returns False if it was unchanged and therefore skipped."""
+    # 0.7.38: with the switch on, the same state also goes out over MQTT (sensor with unique ID).
+    mqtt_sensors.MIRROR.mirror(url, payload, token)
     body = json.dumps(payload).encode("utf-8")
     now = time.monotonic()
     with _published_lock:
@@ -4769,6 +4772,7 @@ def main():
         interval_minutes = hidden_roller_cadence(interval_minutes, active_rules, active_source, history)
         interval_minutes = power_saving_interval(interval_minutes, active_rules)
         _power_saving["on"] = power_saving(active_rules)
+        mqtt_sensors.MIRROR.set_enabled(active_rules.get("mqtt_sensors_enabled") is True)
         history["failure_pause_minutes"] = active_rules.get("failure_pause_minutes", DEFAULT_FAILURE_PAUSE_MINUTES)
         if not run_automatic_now and reschedule_next_check(history, interval_minutes):
             try:

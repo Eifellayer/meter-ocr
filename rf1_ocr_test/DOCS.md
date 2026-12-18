@@ -4,7 +4,7 @@
 
 ## Deutsch
 
-**Version 0.7.37 vom 18.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
+**Version 0.7.38 vom 18.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
 
 ### Einrichtung
 
@@ -180,11 +180,17 @@ Ausgewertet werden nur bestätigte Ablesungen mit ihrem Aufnahmezeitpunkt; ausge
 
 Die Namen gelten für den ersten Zähler; bei weiteren Zählern steht die Nummer im Namen (`sensor.rf1_z2_…`, `binary_sensor.rf1_z2_…`).
 
+#### Sensoren mit eindeutiger ID (MQTT)
+
+Die App schreibt ihre Sensoren direkt in Home Assistant. Solche Sensoren haben keine eindeutige ID: Sie lassen sich in Home Assistant nicht umbenennen, keinem Bereich zuordnen und nicht ausblenden. Für Langzeitstatistik, Energie-Dashboard und InfluxDB spielt das keine Rolle; dort zählt der Name der Entität.
+
+Wer die eindeutige ID braucht, schaltet unter **Einstellungen → Automatik im Hintergrund verbessern** den Punkt **Sensoren zusätzlich über MQTT anlegen** ein. Voraussetzung ist ein eingerichteter MQTT-Dienst in Home Assistant, zum Beispiel die App Mosquitto mit der Integration MQTT. Die App legt dann jeden Sensor ein zweites Mal an: mit eindeutiger ID, an einem Gerät je Zähler und mit einem Namen, der auf `_mqtt` endet (zum Beispiel `sensor.rf1_verbrauch_gesamt_mqtt`). Das Kontrollbild wird nicht doppelt angelegt. Die bisherigen Sensoren bleiben unverändert, ihre Statistik läuft weiter; die zusätzlichen Sensoren beginnen mit einer eigenen Statistik. Nach dem Ausschalten entfernt die App die zusätzlichen Sensoren wieder. Der Schalter gilt je Zähler. Findet die App keinen MQTT-Dienst, bleibt alles wie bisher; der Grund steht im Protokoll der App.
+
 Nach einem App-Update oder Neustart lädt die geöffnete Weboberfläche selbst neu. Ist die App nicht erreichbar, steht „Nicht aktuell“ am Zählerstand.
 
 ## English
 
-**Version 0.7.37 (18 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
+**Version 0.7.38 (18 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
 
 ### Setup
 
@@ -357,6 +363,12 @@ Only confirmed readings with their capture time are used, so failed checks do no
 | `sensor.rf1_zaehlerstand_live` | with a pulse counter: reading carried forward pulse by pulse between photos |
 | `sensor.rf1_pruefstatus` | result of the last check |
 | `sensor.rf1_kontrollbild` | latest control image |
+
+#### Sensors with a unique ID (MQTT)
+
+The app writes its sensors straight into Home Assistant. Such sensors have no unique ID: they cannot be renamed, assigned to an area or hidden in Home Assistant. Long-term statistics, the Energy dashboard and InfluxDB do not need it; they go by the name of the entity.
+
+If you need the unique ID, switch on **Also create the sensors over MQTT** under **Settings → Improve automatic checks in the background**. This needs a configured MQTT service in Home Assistant, for example the Mosquitto app with the MQTT integration. The app then creates every sensor a second time: with a unique ID, on one device per meter and with a name ending in `_mqtt` (for example `sensor.rf1_verbrauch_gesamt_mqtt`). The control image is not created twice. The existing sensors stay unchanged and keep their statistics; the additional sensors start statistics of their own. After switching it off the app removes the additional sensors again. The switch applies per meter. If the app finds no MQTT service, everything stays as before; the reason is in the log of the app.
 
 The names are those of the first meter; further meters carry their number (`sensor.rf1_z2_…`, `binary_sensor.rf1_z2_…`).
 

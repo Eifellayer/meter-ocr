@@ -1858,8 +1858,8 @@ name: Zählerstand (OCR)</code></pre>
 <label class="check-option" id="power-saving-option"><input type="checkbox" name="power_saving_enabled" value="1" {power_saving_checked}> Energiesparmodus (für kleine Rechner)</label>
 <p>Die App rechnet deutlich weniger: Sie liest die Ziffern nacheinander statt gleichzeitig, prüft höchstens alle 15 Minuten, lässt Zusatzarbeiten in den Pausen weg und macht in der Selbsteinrichtung längere Pausen zwischen den Bildern. Einrichtung und Feinsuche dauern dadurch länger.</p>
 <input type="hidden" name="mqtt_sensors_option_present" value="1">
-<label class="check-option" id="mqtt-sensors-option"><input type="checkbox" name="mqtt_sensors_enabled" value="1" {mqtt_sensors_checked}> Sensoren zusätzlich über MQTT anlegen (mit eindeutiger ID)</label>
-<p>Die App legt ihre Sensoren ein zweites Mal über den MQTT-Dienst von Home Assistant an. Diese Sensoren haben eine eindeutige ID: Du kannst sie in Home Assistant umbenennen, einem Bereich zuordnen oder ausblenden, und sie hängen an einem Gerät je Zähler. Ihr Name endet auf „_mqtt“. Die bisherigen Sensoren bleiben unverändert. Voraussetzung ist ein eingerichteter MQTT-Dienst (zum Beispiel Mosquitto). Nach dem Ausschalten verschwinden die zusätzlichen Sensoren wieder.</p>
+<label class="check-option" id="mqtt-sensors-option"><input type="checkbox" name="mqtt_sensors_enabled" value="1" {mqtt_sensors_checked}> Sensoren über MQTT anlegen (mit eindeutiger ID, umbenennbar)</label>
+<p>Die Sensoren der App laufen dann über den MQTT-Dienst von Home Assistant und bekommen eine eindeutige ID: Du kannst sie in Home Assistant umbenennen, einem Bereich zuordnen oder ausblenden, und sie hängen an einem Gerät je Zähler. Namen und Statistik bleiben erhalten. Voraussetzung ist ein eingerichteter MQTT-Dienst (zum Beispiel Mosquitto mit der Integration MQTT); ohne ihn bleibt alles wie bisher. Nach dem Ausschalten schreibt die App die Sensoren wieder direkt; Umbenennungen gehen dabei verloren.</p>
 </details>
 <details class="help setup-help experiments-box" id="experiments-settings">
 <summary>Experimentelle Funktionen (Schattenbetrieb)</summary>

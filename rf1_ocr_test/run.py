@@ -3058,8 +3058,13 @@ def core_backoff_active(now=None):
 
 def publish_state(url, payload, token):
     """Write one state to Home Assistant; returns False if it was unchanged and therefore skipped."""
-    # 0.7.38: with the switch on, the same state also goes out over MQTT (sensor with unique ID).
-    mqtt_sensors.MIRROR.mirror(url, payload, token)
+    # 0.7.38: with the switch on, the MQTT service owns the sensor (unique ID); it must then not
+    # be written directly as well.
+    if mqtt_sensors.BRIDGE.deliver(url, payload, token):
+        with _published_lock:
+            _published_states.pop(url, None)
+            _last_bodies.pop(url, None)
+        return True
     body = json.dumps(payload).encode("utf-8")
     now = time.monotonic()
     with _published_lock:
@@ -3103,7 +3108,7 @@ def restore_lost_states(token, now=None):
         return 0
     with _published_lock:
         recent = [(url, body) for url, (body, stamp) in _last_bodies.items()
-                  if now - stamp < STATE_RESTORE_MAX_AGE]
+                  if now - stamp < STATE_RESTORE_MAX_AGE and not mqtt_sensors.BRIDGE.owns(url)]
     if not recent:
         return 0
     try:
@@ -4772,7 +4777,7 @@ def main():
         interval_minutes = hidden_roller_cadence(interval_minutes, active_rules, active_source, history)
         interval_minutes = power_saving_interval(interval_minutes, active_rules)
         _power_saving["on"] = power_saving(active_rules)
-        mqtt_sensors.MIRROR.set_enabled(active_rules.get("mqtt_sensors_enabled") is True)
+        mqtt_sensors.BRIDGE.set_enabled(active_rules.get("mqtt_sensors_enabled") is True)
         history["failure_pause_minutes"] = active_rules.get("failure_pause_minutes", DEFAULT_FAILURE_PAUSE_MINUTES)
         if not run_automatic_now and reschedule_next_check(history, interval_minutes):
             try:

@@ -1004,6 +1004,10 @@ EN_UI = {
     "Energiesparmodus (für kleine Rechner)": "Power-saving mode (for small machines)",
     "Die App rechnet deutlich weniger: Sie liest die Ziffern nacheinander statt gleichzeitig, prüft höchstens alle 15 Minuten, lässt Zusatzarbeiten in den Pausen weg und macht in der Selbsteinrichtung längere Pausen zwischen den Bildern. Einrichtung und Feinsuche dauern dadurch länger.":
         "The app computes much less: it reads the digits one after the other instead of side by side, checks every 15 minutes at most, leaves out extra work between the checks and pauses longer between the pictures of the self-setup. Setup and fine search take longer that way.",
+    # 0.7.38
+    "Sensoren über MQTT anlegen (mit eindeutiger ID, umbenennbar)": "Create the sensors over MQTT (with a unique ID, can be renamed)",
+    "Die Sensoren der App laufen dann über den MQTT-Dienst von Home Assistant und bekommen eine eindeutige ID: Du kannst sie in Home Assistant umbenennen, einem Bereich zuordnen oder ausblenden, und sie hängen an einem Gerät je Zähler. Namen und Statistik bleiben erhalten. Voraussetzung ist ein eingerichteter MQTT-Dienst (zum Beispiel Mosquitto mit der Integration MQTT); ohne ihn bleibt alles wie bisher. Nach dem Ausschalten schreibt die App die Sensoren wieder direkt; Umbenennungen gehen dabei verloren.":
+        "The sensors of the app then run over the MQTT service of Home Assistant and get a unique ID: you can rename them in Home Assistant, assign them to an area or hide them, and they belong to one device per meter. Names and statistics are kept. This needs a configured MQTT service (for example Mosquitto with the MQTT integration); without it everything stays as before. After switching it off the app writes the sensors directly again; renamed sensors lose their new names.",
     "Macht ein Bild ohne und eines mit Licht und vergleicht beide. Dauert einige Sekunden.":
         "Takes one picture without and one with the light and compares them. Takes a few seconds.",
     ">Licht testen</button>": ">Test the light</button>",

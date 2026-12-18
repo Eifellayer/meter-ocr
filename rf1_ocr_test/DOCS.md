@@ -4,7 +4,7 @@
 
 ## Deutsch
 
-**Version 0.7.37 vom 18.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
+**Version 0.7.38 vom 18.12.2026.** Die App liest deinen Zähler lokal aus dem Kamerabild. Sie ist keine geeichte Messung.
 
 ### Einrichtung
 
@@ -180,11 +180,19 @@ Ausgewertet werden nur bestätigte Ablesungen mit ihrem Aufnahmezeitpunkt; ausge
 
 Die Namen gelten für den ersten Zähler; bei weiteren Zählern steht die Nummer im Namen (`sensor.rf1_z2_…`, `binary_sensor.rf1_z2_…`).
 
+#### Sensoren mit eindeutiger ID (MQTT)
+
+Die App schreibt ihre Sensoren direkt in Home Assistant. Solche Sensoren haben keine eindeutige ID: Sie lassen sich in Home Assistant nicht umbenennen, keinem Bereich zuordnen und nicht ausblenden. Für Langzeitstatistik, Energie-Dashboard und InfluxDB spielt das keine Rolle; dort zählt der Name der Entität.
+
+Wer die eindeutige ID braucht, schaltet unter **Einstellungen → Automatik im Hintergrund verbessern** den Punkt **Sensoren über MQTT anlegen** ein. Voraussetzung ist ein eingerichteter MQTT-Dienst in Home Assistant, zum Beispiel die App Mosquitto mit der Integration MQTT. Die Sensoren gehen dann nach und nach, jeweils mit ihrem nächsten Wert, an den MQTT-Dienst über. Sie behalten ihren Namen und ihre Statistik, bekommen eine eindeutige ID und hängen an einem Gerät je Zähler; der angezeigte Name beginnt danach mit dem Namen des Geräts. Das Kontrollbild bleibt beim bisherigen Weg. Der Schalter gilt je Zähler und ist anfangs aus.
+
+Die App prüft nach der Übergabe, ob Home Assistant die Sensoren anzeigt. Wenn nicht (etwa weil die Integration MQTT fehlt), nimmt sie alles zurück und schreibt die Sensoren wieder direkt; der Grund steht im Protokoll der App. Für einen neuen Versuch den Schalter aus- und wieder einschalten. Findet die App keinen MQTT-Dienst, bleibt alles wie bisher. Nach dem Ausschalten schreibt die App die Sensoren wieder direkt; in Home Assistant vergebene Namen und Bereiche gehen dabei verloren. Wer einen Sensor umbenennt, muss den neuen Namen auch in eigenen Dashboards und Automationen eintragen.
+
 Nach einem App-Update oder Neustart lädt die geöffnete Weboberfläche selbst neu. Ist die App nicht erreichbar, steht „Nicht aktuell“ am Zählerstand.
 
 ## English
 
-**Version 0.7.37 (18 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
+**Version 0.7.38 (18 Dec 2026).** The app reads your meter locally from a camera image. It is not a certified measurement.
 
 ### Setup
 
@@ -357,6 +365,14 @@ Only confirmed readings with their capture time are used, so failed checks do no
 | `sensor.rf1_zaehlerstand_live` | with a pulse counter: reading carried forward pulse by pulse between photos |
 | `sensor.rf1_pruefstatus` | result of the last check |
 | `sensor.rf1_kontrollbild` | latest control image |
+
+#### Sensors with a unique ID (MQTT)
+
+The app writes its sensors straight into Home Assistant. Such sensors have no unique ID: they cannot be renamed, assigned to an area or hidden in Home Assistant. Long-term statistics, the Energy dashboard and InfluxDB do not need it; they go by the name of the entity.
+
+If you need the unique ID, switch on **Create the sensors over MQTT** under **Settings → Improve automatic checks in the background**. This needs a configured MQTT service in Home Assistant, for example the Mosquitto app with the MQTT integration. The sensors then move to the MQTT service one after the other, each with its next value. They keep their names and statistics, get a unique ID and belong to one device per meter; the shown name then starts with the name of the device. The control image stays on the present way. The switch applies per meter and starts switched off.
+
+After the handover the app checks whether Home Assistant shows the sensors. If not (for example because the MQTT integration is missing), it takes everything back and writes the sensors directly again; the reason is in the log of the app. Switch off and on again for a new attempt. If the app finds no MQTT service, everything stays as before. After switching it off the app writes the sensors directly again; names and areas given in Home Assistant are lost. If you rename a sensor, enter the new name in your own dashboards and automations as well.
 
 The names are those of the first meter; further meters carry their number (`sensor.rf1_z2_…`, `binary_sensor.rf1_z2_…`).
 

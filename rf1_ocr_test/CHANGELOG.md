@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.38 – 18.12.2026
+
+- **Sensoren wahlweise mit eindeutiger ID.** Die Sensoren der App haben in Home Assistant keine eindeutige ID und lassen sich dort deshalb nicht umbenennen oder einem Bereich zuordnen. Neuer Schalter unter „Einstellungen → Automatik im Hintergrund verbessern“: **Sensoren über MQTT anlegen**. Eingeschaltet übernimmt der MQTT-Dienst die Sensoren unter ihrem bisherigen Namen: Sie bekommen eine eindeutige ID, hängen an einem Gerät je Zähler, und die Statistik läuft weiter. Voraussetzung ist ein eingerichteter MQTT-Dienst. Zeigt Home Assistant die Sensoren danach nicht an, nimmt die App die Umstellung selbst zurück. Ausgeschaltet (Standard) ändert sich nichts. Einzelheiten in der Anleitung unter „Sensoren mit eindeutiger ID (MQTT)“.
+- *English:* Sensors optionally with a unique ID. New switch under “Settings → Improve automatic checks in the background”: **Create the sensors over MQTT**. Switched on, the MQTT service takes the sensors over under their present names: they get a unique ID, belong to one device per meter, and statistics go on. This needs a configured MQTT service. If Home Assistant does not show the sensors afterwards, the app takes the change back by itself. Switched off (default) nothing changes.
+
 ## 0.7.37 – 18.12.2026
 
 - **Zählerstand mit den Stellen der kleinen Zeiger.** Bei Zählern mit kleinen Zeigern (meist Wasserzähler) zeigt die Übersicht hinter den Rollen jetzt auch die Nachkommastellen, die von den Zeigern abgelesen wurden, zum Beispiel 00504,4317 m³ statt nur 00504 m³. Angezeigt werden sie nur, wenn die Zeigerablesung bestätigt ist und zu den Rollen passt.

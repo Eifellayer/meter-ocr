@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.39 – 22.12.2026
+
+- **Bildabruf wird nach kurzer Pause wiederholt.** Liefert eine Home-Assistant-Kamera bei der automatischen Prüfung nicht rechtzeitig ein Bild, fragt die App nach etwa 20 Sekunden erneut nach, höchstens zweimal. Bisher wartete sie bis zur nächsten Prüfung, und eine Kamera, die nur ab und zu zu spät antwortet, konnte so stundenlang ohne neuen Zählerstand bleiben. Das Licht für die Aufnahme geht zwischen den Versuchen aus. Pausiert die Automatik in der Zwischenzeit, unterbleiben weitere Versuche. Prüfungen von Hand bleiben unverändert.
+- *English:* The picture fetch is repeated after a short pause. If a Home Assistant camera does not deliver a picture in time during an automatic check, the app asks again after about 20 seconds, at most twice. Before, it waited for the next check, so a camera that answers late now and then could leave the meter without a new reading for hours. The capture light goes off between tries. Manual checks are unchanged.
+
 ## 0.7.38 – 18.12.2026
 
 - **Sensoren wahlweise mit eindeutiger ID.** Die Sensoren der App haben in Home Assistant keine eindeutige ID und lassen sich dort deshalb nicht umbenennen oder einem Bereich zuordnen. Neuer Schalter unter „Einstellungen → Automatik im Hintergrund verbessern“: **Sensoren über MQTT anlegen**. Eingeschaltet übernimmt der MQTT-Dienst die Sensoren unter ihrem bisherigen Namen: Sie bekommen eine eindeutige ID, hängen an einem Gerät je Zähler, und die Statistik läuft weiter. Voraussetzung ist ein eingerichteter MQTT-Dienst. Zeigt Home Assistant die Sensoren danach nicht an, nimmt die App die Umstellung selbst zurück. Ausgeschaltet (Standard) ändert sich nichts. Einzelheiten in der Anleitung unter „Sensoren mit eindeutiger ID (MQTT)“.

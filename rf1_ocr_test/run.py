@@ -987,6 +987,32 @@ def light_test(source, camera, token, *, fetch=None, post=None, sleep=time.sleep
             "before": None if before is None else round(before), "after": None if after is None else round(after)}
 
 
+CAPTURE_RETRIES = 2
+CAPTURE_RETRY_PAUSE = 20
+
+
+def retry_capture(take, *, retries=CAPTURE_RETRIES, pause=CAPTURE_RETRY_PAUSE, sleep=time.sleep,
+                  stopped=lambda: False, before_retry=lambda: None):
+    """Take a camera picture; after a failed fetch wait a little and try again.
+
+    A Home Assistant camera that answers late now and then (seen: ESP32 camera that often did not
+    deliver within 8 seconds for several hours) otherwise left the meter without a new reading
+    for a whole check interval. The last error is raised when every try failed.
+    """
+    for attempt in range(retries + 1):
+        try:
+            return take()
+        except OSError as error:
+            if attempt >= retries or stopped():
+                raise
+            print(f"Bildabruf fehlgeschlagen: {type(error).__name__} – neuer Versuch in {pause} Sekunden "
+                  f"({attempt + 2}/{retries + 1}).")
+            sleep(pause)
+            if stopped():
+                raise
+            before_retry()
+
+
 def capture_camera(camera, reference, token, zone, timeout=8, *, fetch=None, light="", post=None):
     fetch = fetch or get_bytes
     base = "http://supervisor/core/api"
@@ -5085,11 +5111,25 @@ def main():
                     set_activity("working", "Kamerabild wird angefordert …" if camera or esp_camera_only else
                                  "Die App wartet auf Bild und Messwerte vom ESP …")
                 if camera:
-                    result = capture_camera(
-                        camera, reference, token, zone,
-                        timeout=min(8, max(0.2, live_deadline - time.monotonic())) if live_deadline else 8,
-                        light=capture_light(active_source, camera, token),
-                    )
+                    def take_camera():
+                        return capture_camera(
+                            camera, reference, token, zone,
+                            timeout=min(8, max(0.2, live_deadline - time.monotonic())) if live_deadline else 8,
+                            light=capture_light(active_source, camera, token),
+                        )
+
+                    if manual:
+                        result = take_camera()
+                    else:
+                        # 0.7.39: a camera that answers late now and then no longer costs a whole
+                        # check interval; the fetch is repeated after a short pause.
+                        def restart_window():
+                            nonlocal live_deadline
+                            if live_deadline is not None:
+                                live_deadline = time.monotonic() + LIVE_CAPTURE_WINDOW_SECONDS
+
+                        result = retry_capture(take_camera, before_retry=restart_window,
+                                               stopped=get_auto_paused)
                 elif esp_camera_only:
                     result = capture_edge_camera(base, zone)
                 else:

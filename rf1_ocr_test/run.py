@@ -2493,6 +2493,11 @@ def rollers_by_pointers(history, picture, rules, reading, captured, rotation_adj
         return reading, None
     # A run of lower readings that is being checked (correction of an earlier misread) is the
     # better reference: the stored total may be the misread.
+    # 0.7.40: the stored total itself is kept as ``stored``. A filled last roller is worked out
+    # from it alone, so a fill never gives less than the stored total: a single misread lower
+    # number started such a series once, every following fill took that lower number, and the
+    # fills themselves confirmed the misread as a correction.
+    stored = previous
     series = history.get("lower_series")
     if isinstance(series, list) and series and isinstance(series[-1], list) and len(series[-1]) >= 2 \
             and type(series[-1][1]) is int and series[-1][1] // 1000 < int(previous):
@@ -2514,8 +2519,16 @@ def rollers_by_pointers(history, picture, rules, reading, captured, rotation_adj
     complete = (result is not None and len(result["digits"]) >= (known.get("dials") or 0)
                 and not (result.get("completed") and result.get("crossed")))
     if unreadable:
-        return roller_from_pointers(reading, previous, result if complete else None, hours, flow)
+        return roller_from_pointers(reading, stored, result if complete else None, hours, flow)
     read = int(reading)
+    # 0.7.40: a reading that fits the stored total and the pointers is not made unreadable by a
+    # lower series that lies two or more whole cubic metres below: that is no turning roller
+    # read as its neighbour, the lower number was the misread.
+    if (complete and previous < stored and int(stored) - int(previous) >= 2
+            and read in pointer_dials.possible_wholes(stored, result["fraction"], hours, flow)):
+        debug_log.record(kind="rollers_by_pointers", read=read, previous=round(stored, 4),
+                         fraction=round(result["fraction"], 4), hours=round(hours, 2), how="fits_stored")
+        return reading, None
     if not complete:
         # Without the pointers a roller step is taken only where the dials stood in the second
         # half of their turn; more than half a cubic metre needs the pointers or the time.

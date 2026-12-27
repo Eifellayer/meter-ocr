@@ -726,6 +726,9 @@ STANDALONE_PENDING = "standalone_pending"
 STANDALONE_PENDING_NOTICE = "Erstes Bild gelesen. Die App wartet auf eine zweite Aufnahme zur Gegenprüfung."
 STANDALONE_VERIFIED_NOTICE = "Zählerstand mit einer zweiten Aufnahme gegengeprüft."
 STANDALONE_REJECTED_NOTICE = "Die zweite Aufnahme passt nicht zum ersten Zählerstand."
+# 0.7.41: a reading confirmed with fewer decimals is only kept until a complete check confirms it.
+COARSE_HELD_NOTICE = ("Die letzte Rolle war unklar, vermutlich drehte sie sich gerade. Der Zählerstand wird erst "
+                      "angezeigt, wenn eine vollständige Prüfung ihn bestätigt. Die App sieht gleich noch einmal nach.")
 REFLECTION_SUGGEST_AFTER = 3
 
 

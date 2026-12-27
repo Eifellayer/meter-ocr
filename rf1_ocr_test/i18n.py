@@ -7,7 +7,7 @@ The language only affects text shown in the ingress interface.
 import re
 
 from checks import (FALLBACK_NOTICE, LAST_DIGIT_NOTICE, LAST_DIGIT_PASS,
-                    SEVENTH_DIGIT_PASS, SEVENTH_DIGIT_WAIT_NOTICE, STANDALONE_PENDING_NOTICE,
+                    SEVENTH_DIGIT_PASS, SEVENTH_DIGIT_WAIT_NOTICE, STANDALONE_PENDING_NOTICE, COARSE_HELD_NOTICE,
                     STANDALONE_REJECTED_NOTICE, STANDALONE_VERIFIED_NOTICE, uncertain_positions)
 from layout import MANUAL_ROW_UNCLEAR, PARTLY_UNCLEAR, RAW_ROW_UNCLEAR
 
@@ -481,6 +481,8 @@ EN_UI = {
     "Zählerstand gegengeprüft": "Meter reading cross-checked",
     "Aufnahmen stimmen nicht plausibel überein": "The two images suggest an implausible change",
     STANDALONE_PENDING_NOTICE: "First image read. Waiting for a second snapshot to cross-check the reading.",
+    COARSE_HELD_NOTICE: ("The last roller was unclear, probably turning. The reading is shown once a complete "
+                         "check confirms it. The app looks again shortly."),
     STANDALONE_VERIFIED_NOTICE: "Meter reading cross-checked against a second snapshot.",
     STANDALONE_REJECTED_NOTICE: "The second image does not confirm the first meter reading.",
     "Vergleichswert": "Reference reading",
@@ -1302,7 +1304,7 @@ def english_result(detail, status=None, decimals=0, readings=None):
         return "No result available."
     if detail in (LAST_DIGIT_NOTICE, LAST_DIGIT_PASS, SEVENTH_DIGIT_PASS,
                   RAW_ROW_UNCLEAR, MANUAL_ROW_UNCLEAR, PARTLY_UNCLEAR,
-                  STANDALONE_PENDING_NOTICE, STANDALONE_VERIFIED_NOTICE):
+                  STANDALONE_PENDING_NOTICE, STANDALONE_VERIFIED_NOTICE, COARSE_HELD_NOTICE):
         return EN_UI[detail]
     if detail.startswith(STANDALONE_REJECTED_NOTICE):
         reason = detail.removeprefix(STANDALONE_REJECTED_NOTICE).strip()

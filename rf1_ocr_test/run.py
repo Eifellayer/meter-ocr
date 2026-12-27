@@ -33,6 +33,7 @@ from app_channel import APP_NAME, CHECK_ENTITY, DATA_ROOT, LABEL_SUFFIX, NAMESPA
 from checks import (
     DEFAULT_INTERVAL_MINUTES, FRESH_SAMPLE_AGE, RETRY_INTERVAL, REVIEW_AFTER, OCR_PROFILES,
     STANDALONE_PENDING, STANDALONE_PENDING_NOTICE, STANDALONE_REJECTED_NOTICE, STANDALONE_VERIFIED_NOTICE,
+    COARSE_HELD_NOTICE,
     STANDALONE_CACHED_CAPTURE_DELAY, MAX_OCR_ATTEMPTS, DEFAULT_FAILURE_PAUSE_MINUTES, MAX_FAILURE_PAUSE_MINUTES, MIN_FAILURE_PAUSE_MINUTES, SHIFTED_DIGIT_POSITIONS, ROW_SHIFT_READS, ROW_SHIFT_TRIALS, plausible_integer_digits, note_skew, skew_offset, SHIFTED_DIGIT_READS, missing_digit_pattern, single_missing_digit, disputed_digit_pattern, resolve_ocr_readings,
     compare_sample, crop_register, lighting_ocr_profiles, read_cell_row, read_register, read_with_retries, record_sample,
     anchored_leading_digits, leading_digit_misread, anchored_hidden_digits, within_anchor_bounds, anchor_bounds,
@@ -6150,6 +6151,7 @@ def main():
                                                            integer_digits=integer_digits, exact_prefix=stationary_partial)
                         reduced_precision = False
                         reduced_by = 0
+                        coarse_held = False
                         drop = (unclear_trailing_decimals(ocr, decimals, integer_digits)
                                 if reading_status == "ocr_unclear" and decimals > 0 and not ocr_error else 0)
                         if drop:
@@ -6240,6 +6242,16 @@ def main():
                                     if setup_reference:
                                         standalone_reference = setup_reference
                                         updated.pop("standalone_candidate", None)
+                                    elif standalone and reduced_precision:
+                                        # 0.7.41: a reading confirmed with fewer decimals is neither shown
+                                        # nor booked. A misread in exactly the compared roller would pass
+                                        # such a check; only a complete check commits the reading. The
+                                        # waiting first image stays for the next complete check.
+                                        print(f"Verkürzt bestätigter Stand {ocr} wird erst nach einer "
+                                              f"vollständigen Prüfung übernommen")
+                                        debug_log.record(kind="coarse_held", ocr=ocr, decimals=decimals)
+                                        coarse_held = True
+                                        new_standalone = new_consumption = None
                                     elif standalone:
                                         candidate = updated.get("standalone_candidate")
                                         if (candidate and candidate.get("crop") == (rotation_key or custom_boxes)
@@ -6435,7 +6447,8 @@ def main():
                     if standalone and outcome == "ocr_only":
                         if standalone_reference is None:
                             outcome = updated["status"] = STANDALONE_PENDING
-                            updated["check_detail"] = STANDALONE_PENDING_NOTICE
+                            updated["check_detail"] = (COARSE_HELD_NOTICE if locals().get("coarse_held")
+                                                       else STANDALONE_PENDING_NOTICE)
                         else:
                             updated["check_detail"] = STANDALONE_VERIFIED_NOTICE
                     if new_consumption is not None and not raw_fallback:
@@ -6491,7 +6504,7 @@ def main():
                     elif validation_detail:
                         updated["check_detail"] = validation_detail
                     if ((locals().get("reduced_precision") and locals().get("reduced_by") == 1
-                            and outcome in SUCCESSFUL_CHECKS)
+                            and (outcome in SUCCESSFUL_CHECKS or locals().get("coarse_held")))
                             or updated.get("check_detail") == MOVING_DIGIT_NOTICE):
                         streak = updated.get("last_position_unclear_streak", 0)
                         # A turning roller says nothing about its frame (0.5.50).

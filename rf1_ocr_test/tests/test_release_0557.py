@@ -92,7 +92,9 @@ class CheckCostTests(TestCase):
 
         start = check_cost.begin()
         with patch.object(checks.subprocess, "run", fake_run):
-            value = checks.read_register(Image.new("L", (40, 60), 255), False, 1, force_polarity=True)
+            digit = Image.new("L", (40, 60), 255)
+            digit.paste(0, (16, 10, 24, 50))  # a dark stroke: a flat crop is no longer read (0.7.42)
+            value = checks.read_register(digit, False, 1, force_polarity=True)
         self.assertEqual("7", value)
         self.assertEqual(len(calls), check_cost.finish(start)["ocr_starts"])
         self.assertGreaterEqual(len(calls), 3)

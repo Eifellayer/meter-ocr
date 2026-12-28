@@ -18,6 +18,7 @@ import subprocess
 from PIL import Image, ImageOps, ImageStat
 
 import check_cost
+import checks
 
 OSD_TIMEOUT = 20
 # OSD confidence below which its answer carries no evidence.
@@ -44,6 +45,9 @@ def osd(image):
                                     input=data, capture_output=True, timeout=OSD_TIMEOUT)
     except (OSError, subprocess.SubprocessError) as error:
         return {"error": type(error).__name__}
+    if result.returncode < 0:
+        checks.note_ocr_crash(result.returncode, picture.size, 0)
+        return {"error": "crash"}
     text = result.stdout.decode("utf-8", errors="ignore")
     rotate = re.search(r"Rotate:\s*(\d+)", text)
     confidence = re.search(r"Orientation confidence:\s*([0-9.]+)", text)

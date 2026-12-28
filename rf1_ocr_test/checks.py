@@ -15,6 +15,7 @@ import time
 from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat
 
 import check_cost
+import debug_log
 
 WINDOW_SECONDS = 24 * 60 * 60
 REQUIRED_MATCHES = 5
@@ -165,6 +166,62 @@ def cell_row_sheet(register, boxes, dark_ink_from_light, trim, scale):
     return sheet
 
 
+# 0.7.42: Tesseract can end by a signal instead of an answer (seen as signal 8, a floating-point
+# error, on some crops). Such a run counts as "nothing read" for this one variant; the other
+# variants still decide, and the debug log notes the crash with the size of the crop. Crops that
+# are almost empty (a side of a few pixels, or one flat shade) are not handed to Tesseract at all:
+# they hold no digit, and they are the typical trigger of such crashes.
+MIN_OCR_SIDE = 4
+MIN_OCR_RANGE = 6
+MAX_CRASH_NOTES_PER_HOUR = 20
+_crash_notes = {"hour": None, "count": 0}
+
+
+def ocr_worth_running(image):
+    """False for a crop that cannot hold a digit: a side below MIN_OCR_SIDE pixels or one flat shade."""
+    try:
+        if image.width < MIN_OCR_SIDE or image.height < MIN_OCR_SIDE:
+            return False
+        low, high = image.convert("L").getextrema()
+    except (OSError, ValueError):
+        return False
+    return high - low >= MIN_OCR_RANGE
+
+
+def note_ocr_crash(returncode, size, segmentation, *, clock=time.time):
+    """Note one Tesseract run that ended by a signal (negative return code). Never raises."""
+    hour = int(clock() // 3600)
+    if _crash_notes["hour"] != hour:
+        _crash_notes.update(hour=hour, count=0)
+    _crash_notes["count"] += 1
+    if _crash_notes["count"] > MAX_CRASH_NOTES_PER_HOUR:
+        return
+    debug_log.record(kind="ocr_crash", signal=-returncode, psm=segmentation,
+                     size=list(size), detail="Tesseract wurde mit einem Signal beendet; "
+                     "diese Lesevariante zählt als nicht gelesen.")
+
+
+def run_tesseract(png, size, segmentation, timeout, process_env=None):
+    """Digits Tesseract reads in one PNG; "" when the run ended by a signal (noted in the debug log).
+
+    Other failures (missing program, timeout, an error exit) raise as before.
+    """
+    try:
+        with check_cost.ocr_run():
+            result = subprocess.run(
+                ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", str(segmentation),
+                 "-c", "tessedit_char_whitelist=0123456789"],
+                input=png, capture_output=True, timeout=timeout, check=True,
+                **({"env": process_env} if process_env is not None else {}),
+            )
+    except subprocess.CalledProcessError as error:
+        if error.returncode is not None and error.returncode < 0:
+            note_ocr_crash(error.returncode, size, segmentation)
+            return ""
+        raise
+    return result.stdout.decode("ascii", errors="ignore").strip()
+
+
 def read_cell_row(register, boxes, light_digits, *, force_polarity=False, deadline=None):
     """Digits of all cells read as one line; "?" wherever the variants do not all agree.
 
@@ -185,15 +242,12 @@ def read_cell_row(register, boxes, light_digits, *, force_polarity=False, deadli
             if timeout <= 0:
                 raise TimeoutError("OCR deadline reached")
             sheet = cell_row_sheet(register, boxes, light, trim, scale)
+            if not ocr_worth_running(sheet):
+                continue
             with io.BytesIO() as png:
                 sheet.save(png, "PNG")
                 try:
-                    with check_cost.ocr_run():
-                        text = subprocess.run(
-                            ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", str(segmentation),
-                             "-c", "tessedit_char_whitelist=0123456789"],
-                            input=png.getvalue(), capture_output=True, timeout=timeout, check=True,
-                        ).stdout.decode("ascii", errors="ignore").strip()
+                    text = run_tesseract(png.getvalue(), sheet.size, segmentation, timeout)
                 except (OSError, subprocess.SubprocessError):
                     text = ""
             if len(text) == len(boxes) and text.isdigit():
@@ -240,19 +294,15 @@ def read_polarity(image, digits, profile, *, deadline=None, process_env=None, is
         timeout = min(12, deadline - time.monotonic()) if deadline is not None else 12
         if timeout <= 0:
             raise TimeoutError("OCR deadline reached")
+        if not ocr_worth_running(variant):
+            return None
         scale = min(3, 2200 / variant.width, 700 / variant.height)
         resized = variant.resize((max(1, round(variant.width * scale)),
                                   max(1, round(variant.height * scale))))
         prepared = ImageOps.expand(resized, border=24, fill=255)
         with io.BytesIO() as png:
             prepared.save(png, "PNG")
-            with check_cost.ocr_run():
-                result = subprocess.run(
-                    ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", str(segmentation),
-                     "-c", "tessedit_char_whitelist=0123456789"],
-                    input=png.getvalue(), capture_output=True, timeout=timeout, check=True,
-                    **({"env": process_env} if process_env is not None else {}),
-                ).stdout.decode("ascii", errors="ignore").strip()
+            result = run_tesseract(png.getvalue(), variant.size, segmentation, timeout, process_env)
         return result if len(result) == digits and result.isascii() and result.isdigit() else None
 
     votes = Counter(filter(None, (read_variant(variant, 10 if digits == 1 else 7) for variant in variants)))

@@ -2,6 +2,11 @@
 
 Das Datum ist der Tag der Veröffentlichung. Die Versionen bis 0.5.18 entstanden zwischen dem 18. und 22.11.2026; für sie ist kein einzelnes Datum mehr erhalten. · *The date is the day of release. Versions up to 0.5.18 were made between 18 and 22 November 2026; no single date has been kept for them.*
 
+## 0.7.43 – 30.12.2026
+
+- **Abgebrochene Lesevarianten werden noch einmal gelesen.** Die Texterkennung brach bei einzelnen Bildausschnitten mit einem Rechenfehler ab, und zwar bei genau diesem Bild immer wieder. Nachgestellt zeigte sich: Dasselbe Bild mit einem etwas breiteren weißen Rand liest sie normal. Die App wiederholt eine abgebrochene Lesevariante deshalb mit breiterem Rand (zuerst 8, dann 16 Pixel), statt sie verloren zu geben. Im Debug-Protokoll steht beim Eintrag „ocr_crash“ jetzt, ob die Wiederholung geklappt hat.
+- *English:* Stopped reading variants are read again. The text recognition stopped with an arithmetic error on single crops, and always again on exactly that picture. Reproduced, the same picture with a slightly wider white margin is read normally. The app therefore repeats a stopped reading variant with a wider margin (first 8, then 16 pixels) instead of giving it up. The debug log entry "ocr_crash" now says whether the repeat worked.
+
 ## 0.7.42 – 28.12.2026
 
 - **Abstürze der Texterkennung kosten keine ganze Ablesung mehr.** Die Texterkennung brach bei einzelnen Bildausschnitten gelegentlich mit einem Rechenfehler ab. Bisher galt dann die ganze Ziffer als unlesbar, obwohl die übrigen Lesevarianten sie meist richtig erkannt hätten. Jetzt zählt nur die abgebrochene Variante als nicht gelesen, die anderen entscheiden wie sonst. Fast leere Ausschnitte (nur wenige Pixel breit oder hoch, oder durchgehend eine Farbe) werden gar nicht erst an die Texterkennung gegeben, weil sie keine Ziffer enthalten können. Jeder Abbruch steht mit der Größe des Ausschnitts im Debug-Protokoll (höchstens 20 Einträge je Stunde), damit sich die Ursache weiter eingrenzen lässt.

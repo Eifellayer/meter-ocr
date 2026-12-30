@@ -188,17 +188,46 @@ def ocr_worth_running(image):
     return high - low >= MIN_OCR_RANGE
 
 
-def note_ocr_crash(returncode, size, segmentation, *, clock=time.time):
-    """Note one Tesseract run that ended by a signal (negative return code). Never raises."""
+def note_ocr_crash(returncode, size, segmentation, *, clock=time.time, retry=None):
+    """Note one Tesseract run that ended by a signal (negative return code). Never raises.
+
+    ``retry`` is "ok" when the same picture with a wider white margin was read after all,
+    "crash" when that failed too, None when no second run was made.
+    """
     hour = int(clock() // 3600)
     if _crash_notes["hour"] != hour:
         _crash_notes.update(hour=hour, count=0)
     _crash_notes["count"] += 1
     if _crash_notes["count"] > MAX_CRASH_NOTES_PER_HOUR:
         return
-    debug_log.record(kind="ocr_crash", signal=-returncode, psm=segmentation,
-                     size=list(size), detail="Tesseract wurde mit einem Signal beendet; "
-                     "diese Lesevariante zählt als nicht gelesen.")
+    if retry == "ok":
+        detail = "Tesseract wurde mit einem Signal beendet; mit breiterem Rand gelesen."
+    else:
+        detail = "Tesseract wurde mit einem Signal beendet; diese Lesevariante zählt als nicht gelesen."
+    entry = {"kind": "ocr_crash", "signal": -returncode, "psm": segmentation, "size": list(size), "detail": detail}
+    if retry is not None:
+        entry["retry"] = retry
+    debug_log.record(**entry)
+
+
+# 0.7.43: The crash depends on the exact picture (seen with Tesseract 5.3 on amd64, mostly on a
+# sharpened variant of the light-on-dark polarity). The same picture with a slightly wider white
+# margin is read normally, so a crashed run is repeated once or twice with a wider margin.
+CRASH_RETRY_MARGINS = (8, 16)
+
+
+def with_margin(png, margin):
+    """The PNG with an extra white margin of ``margin`` pixels, or None if it cannot be decoded."""
+    try:
+        with Image.open(io.BytesIO(png)) as picture:
+            picture.load()
+            fill = 255 if picture.mode in ("L", "1", "P") else "white"
+            wider = ImageOps.expand(picture.convert("L") if picture.mode == "P" else picture, border=margin, fill=fill)
+        with io.BytesIO() as out:
+            wider.save(out, "PNG")
+            return out.getvalue()
+    except (OSError, ValueError):
+        return None
 
 
 def run_tesseract(png, size, segmentation, timeout, process_env=None):
@@ -206,20 +235,36 @@ def run_tesseract(png, size, segmentation, timeout, process_env=None):
 
     Other failures (missing program, timeout, an error exit) raise as before.
     """
-    try:
+    def run_once(picture):
         with check_cost.ocr_run():
             result = subprocess.run(
                 ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", str(segmentation),
                  "-c", "tessedit_char_whitelist=0123456789"],
-                input=png, capture_output=True, timeout=timeout, check=True,
+                input=picture, capture_output=True, timeout=timeout, check=True,
                 **({"env": process_env} if process_env is not None else {}),
             )
+        return result.stdout.decode("ascii", errors="ignore").strip()
+
+    try:
+        return run_once(png)
     except subprocess.CalledProcessError as error:
-        if error.returncode is not None and error.returncode < 0:
-            note_ocr_crash(error.returncode, size, segmentation)
-            return ""
-        raise
-    return result.stdout.decode("ascii", errors="ignore").strip()
+        if error.returncode is None or error.returncode >= 0:
+            raise
+        first_crash = error.returncode
+    for margin in CRASH_RETRY_MARGINS:
+        wider = with_margin(png, margin)
+        if wider is None:
+            break
+        try:
+            text = run_once(wider)
+        except subprocess.CalledProcessError as error:
+            if error.returncode is None or error.returncode >= 0:
+                raise
+            continue
+        note_ocr_crash(first_crash, size, segmentation, retry="ok")
+        return text
+    note_ocr_crash(first_crash, size, segmentation, retry="crash")
+    return ""
 
 
 def read_cell_row(register, boxes, light_digits, *, force_polarity=False, deadline=None):
